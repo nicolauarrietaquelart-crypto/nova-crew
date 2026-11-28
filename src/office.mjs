@@ -459,7 +459,7 @@ async function serviceCreateCore(db,actor,b){
       const info=b.service||{},quoteId=text(b.quoteId),quote=quoteId?await record(db,'quotes',quoteId):null;
       if(quote){
         if(quote.archived||!['draft','issued','accepted'].includes(quote.status))fail('Este presupuesto está rechazado o anulado.',409);
-        if(quote.serviceId)fail('Este presupuesto ya tiene un servicio.',409);
+        if(quote.serviceId&&(await db.get(key('services',quote.serviceId)))?.archived!==true&&await db.get(key('services',quote.serviceId)))fail('Este presupuesto ya tiene un servicio.',409);
         if(info.clientId&&info.clientId!==quote.clientId)fail('El cliente no coincide con el presupuesto.');
       }
       let items=Array.isArray(b.positions)?b.positions:[];
@@ -884,6 +884,8 @@ export function createOfficeApi(storage,env={}){
      for(const a of as){if(a.vehicle)await syncAssignmentVehicle(db,actor,{...a,archived:true},'');await arch('assignments',a);}
      for(const kind of ['orderLines','serviceBlocks','serviceDays','servicePlaces','serviceBlockOperators','offers'])for(const r of (await rows(db,kind)).filter(r=>r.serviceId===s.id&&!r.archived))await arch(kind,r);
      for(const r of (await rows(db,'vehicleBookings')).filter(r=>r.serviceId===s.id&&!r.archived))await arch('vehicleBookings',r);
+     /* v77 · El presupuesto vuelve a quedar aceptado sin servicio, para poder crearlo de nuevo. */
+     for(const q of (await rows(db,'quotes')).filter(q=>q.serviceId===s.id&&!q.archived))await db.put(key('quotes',q.id),{...q,serviceId:'',revision:(q.revision||0)+1,updatedAt:stamp});
      await arch('services',s);await audit(db,actor,'service-delete','services',s.id,(s.ref?s.ref+' · ':'')+s.name);return {};
     }
     if(op==='assignment-regularize'){
@@ -1740,7 +1742,15 @@ export function createOfficeApi(storage,env={}){
     managerOnly(actor);const r=await record(db,'invoices',b.id);revision(r,b);if(!['issued','partial','paid'].includes(r.status))fail('Emite la factura antes de registrar un cobro.');const amount=money(number(b.amount,0.01)),paid=money(r.paid+amount);if(paid>r.total)fail('El cobro supera el importe pendiente.');const payments=[...r.payments,{id:uid(),date:date(b.date),amount,reference:text(b.reference),createdBy:actor.id}];await db.put(key('invoices',r.id),{...r,paid,payments,status:paid===r.total?'paid':'partial',revision:r.revision+1,updatedAt:now()});await audit(db,actor,'payment','invoices',r.id);return {};
    }
    if(op==='quote-status'){
-    managerOnly(actor);const q=await record(db,'quotes',b.id);revision(q,b);if(q.status!=='issued'||!['accepted','rejected'].includes(b.status))fail('Solo se puede responder a un presupuesto emitido.');await db.put(key('quotes',q.id),{...q,status:b.status,revision:q.revision+1,updatedAt:now()});await audit(db,actor,b.status,'quotes',q.id);return {};
+    managerOnly(actor);const q=await record(db,'quotes',b.id);revision(q,b);
+    /* v77 · Aceptar un presupuesto (también desde Office) crea el servicio con sus puestos. Un aceptado sin servicio se puede completar. */
+    const linked=q.serviceId?await db.get(key('services',q.serviceId)):null;if(q.serviceId&&(!linked||linked.archived))q.serviceId='';
+    const repair=q.status==='accepted'&&b.status==='accepted'&&!q.serviceId;
+    if(!repair&&(q.status!=='issued'||!['accepted','rejected'].includes(b.status)))fail('Solo se puede responder a un presupuesto emitido.');
+    if(!repair){await db.put(key('quotes',q.id),{...q,status:b.status,revision:q.revision+1,updatedAt:now()});await audit(db,actor,b.status,'quotes',q.id);}
+    if(b.status==='accepted'&&!q.serviceId&&(q.staffPlan||[]).length){const res=await serviceCreateCore(db,actor,{quoteId:q.id,service:{notes:q.contactName?'Contacto del cliente: '+q.contactName+(q.contactPhone?' · '+q.contactPhone:''):''}});const sv=await db.get(key('services',res.record.id));if(sv&&q.requestId)await db.put(key('services',sv.id),{...sv,fromClientArea:true,contactName:q.contactName||'',contactPhone:q.contactPhone||''});return {service:res.record};}
+    if(repair)fail('Este presupuesto no tiene plan de personal: crea el servicio desde «Nuevo servicio» eligiendo el presupuesto.',409);
+    return {};
    }
    if(op==='document-upload'||op==='employee-document-upload'){
     const personal=op==='employee-document-upload';

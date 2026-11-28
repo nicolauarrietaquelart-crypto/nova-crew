@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v77
+
+- **NOVA Clientes**: «Mis pedidos» pasa a llamarse **Servicios** y «Nuevo pedido» **Nuevo servicio**.
+- **Presupuesto aceptado sin servicio**: si se borraba el servicio, su presupuesto se quedaba «Aceptado» apuntando a un servicio inexistente y el cliente solo veía el presupuesto. Ahora al borrar un servicio el presupuesto queda libre, y en Office › Presupuestos aparece «Crear servicio» en los aceptados sin servicio (también para los casos ya existentes). Aceptar un presupuesto desde Office también crea el servicio.
+
 ## Novedades v76
 
 - **Tarifas con las mismas categorías**: añadir o eliminar una categoría siempre lo hace en todas las tarifas. Los nombres se comparan sin distinguir mayúsculas, acentos ni espacios. Si alguna tarifa no tiene una categoría que sí tienen otras, aparece un aviso con «Añadir a todas» (precios por definir) o «Eliminar de todas». Al crear una tarifa nueva se copian todas las categorías, también las inactivas.
