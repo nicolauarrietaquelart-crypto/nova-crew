@@ -108,7 +108,7 @@ function serviceCard(a,opts={}){
  const when=a.date===today()?'Hoy':a.date===new Date(Date.now()+864e5).toLocaleDateString('en-CA')?'Mañana':human(a.date);
  const ph=shiftPhase(a);const text='<div class="service-info"><strong>'+esc(s.name||'Servicio')+'</strong><small>'+esc(when)+' · '+esc(a.start)+'–'+esc(a.end)+(a.endDate&&a.endDate!==a.date?' (fin '+human(a.endDate)+')':'')+'</small><small>'+esc(place?.name||s.venue||'')+' · '+esc(a.role||'')+(a.team?' · '+esc(a.team):'')+'</small>'+shiftStepper(ph,true)+'<small class="flow-label '+ph.tone+'">'+esc(ph.label)+'</small></div>';
  const badges=(st==='live'?status('live'):'')+(st==='done'?status('done'):'')+status(a.status);
- const acts='<div class="service-actions"><div class="badges">'+badges+'</div><div class="actions-row">'+(a.status==='pending'?btn('confirm','Confirmar',a.id,'primary')+btn('reject','No puedo',a.id):'')+(canClock(a)?btn('open-clock',a.checkIn?'Fichar salida':'Fichar entrada',a.id,'primary'):'')+btn('detail','Detalles',a.id)+'</div></div>';
+ const acts='<div class="service-actions"><div class="badges">'+badges+'</div><div class="actions-row">'+(a.status==='pending'?btn('confirm','Confirmar',a.id,'primary')+btn('reject','No puedo',a.id):'')+(a.status==='confirmed'&&!a.checkIn&&startMs(a)>Date.now()?btn('withdraw','No puedo asistir',a.id,'ghost-danger'):'')+(canClock(a)?btn('open-clock',a.checkIn?'Fichar salida':'Fichar entrada',a.id,'primary'):'')+btn('detail','Detalles',a.id)+'</div></div>';
  return '<article class="service-card '+(st==='live'?'is-live':'')+'">'+dateTile+text+acts+'</article>';
 }
 function dashboard(){
@@ -482,6 +482,12 @@ function downloadIcs(list,filename){
  notice('Calendario descargado: ábrelo para añadirlo a tu móvil.');
 }
 
+/* v71 · Baja de un turno confirmado: motivo obligatorio; <48 h o fin de semana, por teléfono a guardia. */
+function withdrawModal(id){const a=myAssignments().find(x=>x.id===id);if(!a)return;const dow=new Date(a.date+'T12:00:00').getDay(),late=startMs(a)-Date.now()<48*3600000,weekend=dow===0||dow===6;
+ const phone=state.onCallPhone||'670 514 308';const head='<p class="muted">'+esc(service(a.serviceId).name||'Servicio')+' · '+human(a.date)+' '+esc(a.start)+'–'+esc(a.end)+'</p>';
+ if(late||weekend){modal('Avisa por teléfono',head+'<div class="wd-call"><b>'+(late?'Faltan menos de 48 horas para el turno.':'Es un turno de fin de semana.')+'</b><p>En estos casos no se puede dar de baja desde la app: llama al teléfono de guardia y explica el motivo.</p><a class="primary btn-link" href="tel:'+esc(phone.replace(/\s/g,''))+'">Llamar a guardia · '+esc(phone)+'</a></div>');return;}
+ modal('No puedo asistir',head+'<form id="wd-form" style="display:grid;gap:12px"><div class="wd-warn">Tienes que indicar un <b>motivo justificado</b>. Si la oficina considera que no lo es, contará como <b>no presentado</b> y puede afectar a que se cuente contigo en otros servicios.</div><label class="form-label">Motivo<select class="field" name="category" required><option value="">Elige el motivo…</option><option>Enfermedad</option><option>Accidente</option><option>Asunto familiar urgente</option><option>Fuerza mayor</option><option>Otro</option></select></label><label class="form-label">Explícalo<textarea class="field" name="reason" required maxlength="1000" placeholder="Explica qué ha pasado"></textarea></label><button class="primary" type="submit">Darme de baja del turno</button></form>');
+ $('#wd-form').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;if(!f.category.value||!f.reason.value.trim())return error(new Error('Indica el motivo y explícalo.'));try{await api('assignment-withdraw',{id,category:f.category.value,reason:f.reason.value.trim()});$('#employee-modal').close();await load();notice('Baja enviada. La oficina buscará un sustituto.')}catch(ex){error(ex)}};}
 function rejectModal(id){
  const a=myAssignments().find(x=>x.id===id);if(!a)return;
  modal('No puedo hacer este turno','<form id="reject-form" style="display:grid;gap:12px"><p class="muted">'+esc(service(a.serviceId).name||'Servicio')+' · '+human(a.date)+' '+esc(a.start)+'–'+esc(a.end)+'</p><p class="muted">La oficina recibirá tu respuesta. Si quieres, explica el motivo en un mensaje.</p><label class="form-label">Motivo (opcional, se enviará como mensaje)<textarea class="field" name="reason" maxlength="500"></textarea></label><button class="primary" type="submit">Confirmar que no puedo</button></form>');
@@ -1277,6 +1283,7 @@ document.addEventListener('click',async ev=>{
  if(action==='detail')return detail(id);
  if(action==='coord-open'){coordKey=id;coordSel.clear();coordFilter='all';page='coordination';render();return window.scrollTo({top:0})}
  if(action==='reject')return rejectModal(id);
+ if(action==='withdraw')return withdrawModal(id);
  if(action==='confirm'){const a=myAssignments().find(x=>x.id===id);if(a){if($('#employee-modal').open)$('#employee-modal').close();return mutation('confirm',{id,revision:a.revision,status:'confirmed'},'Turno confirmado')}}
  if(action==='qr')return showQR(id);
  if(action==='availability')return availabilityModal(el.dataset.date);

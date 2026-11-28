@@ -460,3 +460,15 @@ test('v58 · archiving a worker sends them to history and removes access; pendin
  const ok=await f.call('archive',{kind:'workers',id:w.id,revision:w.revision},f.g);assert.equal(ok.status,200,JSON.stringify(ok.body));
  const st=(await f.call('state',null,f.g)).body;const after=st.workers.find(x=>x.id===w.id);assert.equal(after.active,false);assert.ok(!after.archived);
 });
+
+test('v71 · a worker withdraws from a confirmed shift with a reason; <48 h or weekend must phone; office sees the alert',async()=>{
+ const f=await setup();
+ const mk=async d=>{const s=await f.save('services',{name:'Baja '+d,clientId:f.svc.clientId,venue:'X',date:d,endDate:d,start:'08:00',end:'12:00',required:1});const a=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:d,endDate:d,start:'08:00',end:'12:00',costRate:9.3,chargeRate:18.6});await f.call('confirm',{id:a.id,revision:a.revision,status:'confirmed'},f.h);return (await f.call('state',null,f.g)).body.assignments.find(x=>x.id===a.id);};
+ const wk=await mk('2030-01-09'),we=await mk('2030-01-12');
+ assert.equal((await f.call('confirm',{id:wk.id,revision:wk.revision,status:'rejected'},f.h)).status,409,'confirmed shifts cannot be silently rejected');
+ assert.equal((await f.call('assignment-withdraw',{id:wk.id,category:'Enfermedad'},f.h)).status,400);
+ assert.equal((await f.call('assignment-withdraw',{id:we.id,category:'Enfermedad',reason:'Fiebre'},f.h)).status,409,'weekend → phone');
+ const ok=await f.call('assignment-withdraw',{id:wk.id,category:'Enfermedad',reason:'Fiebre alta'},f.h);assert.equal(ok.status,200,JSON.stringify(ok.body));
+ const st=(await f.call('state',null,f.g)).body;const al=st.staffAlerts.find(x=>x.assignmentId===wk.id);assert.equal(al.status,'open');assert.equal(st.assignments.find(x=>x.id===wk.id).status,'rejected');
+ assert.equal((await f.call('staff-alert-resolve',{id:al.id,status:'unjustified'},f.g)).status,200);
+});

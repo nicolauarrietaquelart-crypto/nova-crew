@@ -255,7 +255,7 @@ async function view(db,actor){
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
  if(actor.role==='manager'){result.dietRates=await rows(db,'dietRates');result.vehicles=(await rows(db,'vehicles')).filter(v=>!v.archived);result.vehicleBookings=(await rows(db,'vehicleBookings')).filter(v=>!v.archived);}
- if(actor.role==='manager')Object.assign(result,{clientMessages:await rows(db,'clientMessages'),serviceRatings:await rows(db,'serviceRatings'),clientDayReports:await rows(db,'clientDayReports'),clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
+ if(actor.role==='manager')Object.assign(result,{staffAlerts:await rows(db,'staffAlerts'),clientMessages:await rows(db,'clientMessages'),serviceRatings:await rows(db,'serviceRatings'),clientDayReports:await rows(db,'clientDayReports'),clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
  return result;
 }
 function invoiceLines(input){if(!Array.isArray(input)||input.length<1||input.length>800)fail('Añade entre 1 y 800 líneas.');return input.map(l=>{const quantity=number(l.quantity,0.01,1e5),price=number(l.price,0,1e6),vat=number(l.vat,0,100);const net=money(quantity*price);return {description:required(l.description,'el concepto'),quantity,price,vat,net,tax:money(net*vat/100),...(l.sub===true||l.sub==='true'||l.sub==='1'?{sub:true}:{}),...(['day','diet'].includes(l.unit)?{unit:l.unit}:{})};});}
@@ -1379,7 +1379,31 @@ export function createOfficeApi(storage,env={}){
    }
    if(op==='confirm'){
     const a=await record(db,'assignments',b.id);revision(a,b);if(actor.role!=='manager'&&a.workerId!==actor.workerId)fail('Solo puedes responder a tus asignaciones.',403);
-    if(a.archived)fail('Asignación retirada.',409);if(!['confirmed','rejected'].includes(b.status))fail('Respuesta incorrecta.');await db.put(key('assignments',a.id),{...a,status:b.status,revision:a.revision+1,updatedAt:now()});await audit(db,actor,b.status,'assignments',a.id);return {};
+    if(a.archived)fail('Asignación retirada.',409);if(!['confirmed','rejected'].includes(b.status))fail('Respuesta incorrecta.');
+    if(actor.role!=='manager'&&a.status==='confirmed'&&b.status==='rejected')fail('Ya confirmaste este turno. Usa «No puedo asistir» e indica el motivo.',409);await db.put(key('assignments',a.id),{...a,status:b.status,revision:a.revision+1,updatedAt:now()});await audit(db,actor,b.status,'assignments',a.id);return {};
+   }
+   if(op==='assignment-withdraw'){
+    /* v71 · Baja de un turno ya confirmado: motivo obligatorio. Con menos de 48 h o en fin de semana, solo por teléfono a guardia. */
+    const a=await record(db,'assignments',required(b.id,'el turno'));if(!actor.workerId||a.workerId!==actor.workerId)fail('Solo puedes darte de baja de tus turnos.',403);
+    if(a.archived||a.status==='rejected')fail('Este turno ya no está asignado.',409);if(a.checkIn)fail('Ya has fichado en este turno.',409);
+    const startMs=Date.parse(madridISO(a.date,a.start)),dow=new Date(a.date+'T12:00:00Z').getUTCDay();
+    if(startMs-Date.now()<48*3600000||dow===0||dow===6)fail('Con menos de 48 h de antelación o en fin de semana tienes que avisar por teléfono a guardia: '+ON_CALL_PHONE+'.',409);
+    const category=required(b.category,'el motivo'),reason=required(b.reason,'la explicación del motivo').slice(0,1000);
+    const stamp=now(),value={...a,status:'rejected',withdrawn:true,withdrawCategory:text(category,60),withdrawReason:reason,withdrawnAt:stamp,revision:a.revision+1,updatedAt:stamp};
+    await db.put(key('assignments',a.id),value);if(a.vehicle)await syncAssignmentVehicle(db,actor,{...value,archived:true},'');
+    const s=await db.get(key('services',a.serviceId)),w=await db.get(key('workers',a.workerId));
+    const alert={id:uid(),type:'withdrawal',status:'open',assignmentId:a.id,workerId:a.workerId,serviceId:a.serviceId,date:a.date,start:a.start,end:a.end,role:a.role,category:value.withdrawCategory,reason,createdAt:stamp};
+    await db.put(key('staffAlerts',alert.id),alert);
+    const mgr=(await rows(db,'users')).find(u=>u.role==='manager'&&u.active);
+    if(mgr){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:mgr.id,content:'⚠️ BAJA: no podré asistir a '+(s?.name||'servicio')+' el '+dmy(a.date)+' ('+a.start+'–'+a.end+', '+(a.role||'')+'). Motivo: '+value.withdrawCategory+' — '+reason,createdAt:stamp});}
+    await audit(db,actor,'withdraw','assignments',a.id,value.withdrawCategory+': '+reason.slice(0,120)+(w?' · '+w.name:''));return {record:value};
+   }
+   if(op==='staff-alert-resolve'){
+    managerOnly(actor);const al=await record(db,'staffAlerts',required(b.id,'el aviso'));
+    if(!['justified','unjustified','replaced','open'].includes(b.status))fail('Estado no válido.');
+    const value={...al,status:b.status,resolvedBy:actor.name,resolvedAt:now(),note:text(b.note,500)};await db.put(key('staffAlerts',al.id),value);
+    const a=await db.get(key('assignments',al.assignmentId));if(a)await db.put(key('assignments',a.id),{...a,withdrawUnjustified:b.status==='unjustified',revision:a.revision+1,updatedAt:now()});
+    await audit(db,actor,'staff-alert-'+b.status,'workers',al.workerId,al.reason.slice(0,120));return {record:value};
    }
    if(op==='qr-issue'){
     const a=await record(db,'assignments',b.id);if(!actor.workerId||a.workerId!==actor.workerId||a.archived)fail('Solo puedes generar tu propio QR.',403);
