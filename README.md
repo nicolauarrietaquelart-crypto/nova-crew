@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v67
+
+- NOVA Clientes: **Mis pedidos** unifica peticiones, presupuestos y servicios. Cada pedido es una sola tarjeta que avanza Pedido → Presupuesto → Aceptado → Servicio → Facturado, con su estado y la acción que toca (modificar/anular, ver y responder el presupuesto, abrir el servicio, descargar la factura). Pestañas En curso / Terminados. El menú queda en Inicio, Nuevo pedido, Mis pedidos, Facturas y Datos fiscales.
+
 ## Novedades v66
 
 - NOVA Office · Peticiones más intuitivas: cada tarjeta dice quién y qué quiere («Quiere un presupuesto», «Quiere cambiar turnos», «Se ha registrado un cliente nuevo»…), resumen en etiquetas (días, personas, turnos, recinto, contacto), turnos día a día plegables y un botón principal según el caso (Crear presupuesto, Abrir servicio y aplicar, Mostrar nombres, Ver ficha). «Hecho/Visto» en un clic, «No se puede» pide el motivo para el cliente, y filtros por tipo.
