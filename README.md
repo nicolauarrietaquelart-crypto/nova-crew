@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v75
+
+- **Baja aceptada = puesto libre**: al aceptar la baja de un trabajador, el puesto vuelve a «Sin cubrir» (con la nota «Baja aceptada: nombre») y se puede asignar a otra persona. Los turnos rechazados ya no ocupan la plaza.
+- **No se puede fichar antes de tiempo**: ni el trabajador, ni el coordinador (marcar «Presente» en Coordinación), ni Crew Control, ni el QR pueden registrar una entrada más de 2 horas antes del inicio del turno ni horas de fichaje futuras. Solo la gestoría puede corregir fichajes en cualquier momento.
+
 ## Novedades v74
 
 - **NOVA Crew**: un turno ya fichado (entrada y salida) sigue en «Mis servicios» como «Turno terminado» hasta que acaba el día en que termina el turno. El servicio solo se cierra en la app cuando la gestoría certifica la liquidación (o si se cancela); que el coordinador cierre el día ya no lo oculta.

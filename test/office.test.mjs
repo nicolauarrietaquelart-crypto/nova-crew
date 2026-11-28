@@ -1,3 +1,5 @@
+// Estas pruebas fichan turnos con fechas futuras fijas: se desactiva la ventana horaria de fichaje (v75).
+globalThis.NOVA_CLOCK_WINDOW_OFF=true;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOfficeApi} from '../src/office.mjs';

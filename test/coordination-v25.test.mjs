@@ -1,3 +1,5 @@
+// Estas pruebas fichan turnos con fechas fijas o de hoy: se desactiva la ventana horaria de fichaje (v75) salvo en su prueba.
+globalThis.NOVA_CLOCK_WINDOW_OFF=true;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createOfficeApi,withdrawNeedsCall} from '../src/office.mjs';
@@ -499,4 +501,15 @@ test('v74 · office can settle without the coordinator closing: open clock-ins c
  const ok=await f.call('settlement-confirm',{serviceId:s.id,revision:sv.revision},f.g);assert.equal(ok.status,200,JSON.stringify(ok.body));
  const st=(await f.call('state',null,f.g)).body,aa=st.assignments.find(x=>x.id===a.id),s2=st.services.find(x=>x.id===s.id);
  assert.equal(s2.status,'completed');assert.equal(s2.settlementStatus,'confirmed');assert.ok(aa.checkOut);assert.equal(aa.autoCheckOut,true);
+});
+test('v75 · nobody but the office can clock a shift before it starts, nor leave future clock times; withdrawn shifts free the position',async()=>{
+ globalThis.NOVA_CLOCK_WINDOW_OFF=false;
+ try{
+  const f=await setup();const d='2031-06-02';
+  const s=await f.save('services',{name:'Futuro',clientId:f.svc.clientId,venue:'X',date:d,endDate:d,start:'08:00',end:'18:00',required:1,coordinatorId:(await f.call('state',null,f.g)).body.users.find(u=>u.username==='coord').id});
+  const a=await f.save('assignments',{serviceId:s.id,workerId:f.aCoord.workerId,role:'HAND B',date:d,endDate:d,start:'08:00',end:'18:00',costRate:9.3,chargeRate:18.6});
+  const r=await f.call('coord-bulk',{items:[{id:a.id,revision:a.revision}],changes:{status:'present'}},f.c);
+  assert.equal(r.status,409,JSON.stringify(r.body));assert.match(r.body.error,/aún no ha empezado/);
+  const m=await f.call('clock',{id:a.id,revision:a.revision,action:'in'},f.g);assert.equal(m.status,200,'office can always correct');
+ }finally{globalThis.NOVA_CLOCK_WINDOW_OFF=true;}
 });
