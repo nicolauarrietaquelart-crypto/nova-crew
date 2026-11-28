@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v72
+
+- **Trabajadores › Externos**: nueva pestaña con el personal de empresas subcontratadas, agrupado en bloques por empresa (datos de contacto y coste/hora opcional). Se añaden nombres directamente en cada bloque; se pueden editar o quitar personas y empresas.
+- **Asignar externo**: en el selector de personal de un puesto, junto al buscador, botón «Asignar externo» → elegir empresa → asignar a una persona o añadir un nombre nuevo y asignarlo en un paso.
+- Los externos no tienen acceso a la app, no reciben ofertas ni aparecen en la plantilla; su asignación queda confirmada directamente y en el servicio se marcan como «Externo · Empresa». Si la empresa tiene coste/hora, se usa como coste del puesto.
+
 ## Novedades v71
 
 - NOVA Crew · **No puedo asistir** en los turnos ya confirmados: motivo obligatorio (enfermedad, accidente, asunto familiar urgente, fuerza mayor u otro) y explicación. El turno se le quita automáticamente y la oficina recibe un mensaje.
