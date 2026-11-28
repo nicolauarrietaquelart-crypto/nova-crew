@@ -412,7 +412,7 @@ test('v53 · a manager deletes a service without clock-ins; with clock-ins it is
  const st=(await f.call('state',null,f.g)).body;assert.ok(!st.services.some(s=>s.id===svc2.id&&!s.archived));assert.ok(!st.assignments.some(x=>x.id===a.id&&!x.archived));
  const qr=await f.call('qr-issue',{id:f.aHand.id},f.h);await f.call('qr-redeem',{token:qr.body.token},f.c);
  const s1=(await f.call('state',null,f.g)).body.services.find(s=>s.id===f.svc.id);
- assert.equal((await f.call('service-delete',{id:s1.id,revision:s1.revision},f.g)).status,409);
+ assert.equal((await f.call('service-delete',{id:s1.id,revision:s1.revision},f.g)).status,428);assert.equal((await f.call('service-delete',{id:s1.id,revision:s1.revision,force:true},f.g)).status,200);
 });
 
 test('v54 · the worker fills their ficha; locked fields stay; the manager sees it all',async()=>{
