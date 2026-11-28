@@ -19,7 +19,6 @@ window.NOVA_PROFILE={
   ]},
   {key:'perfil',label:'Datos perfil',groups:[
    [['unemployment','¿Estás cobrando una prestación de desempleo?',{type:'check',on:'Sí'}]],
-   [['availabilityKind','Disponibilidad',{req:1,type:'multi',opts:['Total','Fin de semana','Mañanas','Tardes','Noches']}]],
    [['shirtSize','Talla camiseta',{req:1,opts:['XS','S','M','L','XL','XXL','XXXL']}],['pantsSize','Talla pantalón',{req:1,opts:['34','36','38','40','42','44','46','48','50','52','54','56']}],['shoeSize','Talla calzado',{req:1,opts:Array.from({length:14},(_,i)=>String(35+i))}]],
    [['education','Nivel formativo',{req:1,wide:1,opts:['Sin estudios','Educación primaria','ESO / Graduado escolar','Bachillerato','FP Grado Medio','FP Grado Superior','Grado universitario','Máster / Postgrado','Doctorado']}]],
    [['drivingLicense','¿Dispones de permiso de conducir?',{type:'radio',opts:['Sí','No']}]],

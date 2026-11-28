@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v76
+
+- **Tarifas con las mismas categorías**: añadir o eliminar una categoría siempre lo hace en todas las tarifas. Los nombres se comparan sin distinguir mayúsculas, acentos ni espacios. Si alguna tarifa no tiene una categoría que sí tienen otras, aparece un aviso con «Añadir a todas» (precios por definir) o «Eliminar de todas». Al crear una tarifa nueva se copian todas las categorías, también las inactivas.
+- **Mi ficha (NOVA Crew)**: se quita el campo «Disponibilidad» (ya está en su apartado). Si sales de la ficha o cambias de paso con cambios sin guardar, aparece un aviso; también al cerrar o recargar la página.
+
 ## Novedades v75
 
 - **Baja aceptada = puesto libre**: al aceptar la baja de un trabajador, el puesto vuelve a «Sin cubrir» (con la nota «Baja aceptada: nombre») y se puede asignar a otra persona. Los turnos rechazados ya no ocupan la plaza.

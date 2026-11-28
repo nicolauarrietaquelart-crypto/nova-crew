@@ -35,3 +35,14 @@ test('v72 · external companies and staff: no app access, confirmed on assignmen
  const arc=await call('archive',{kind:'externalCompanies',id:co.id,revision:co.revision},g);assert.equal(arc.status,200,JSON.stringify(arc.body));
  assert.ok(!(await call('state',null,g)).body.externalCompanies.some(c=>c.id===co.id));
 });
+test('v76 · categories stay the same across tariff schedules: create/delete everywhere, align fills gaps',async()=>{
+ const {call,g}=await base();
+ const sc=await call('tariff-schedule-create',{name:'Tarifa Cliente X',source:'Tarifa estándar 2026',increasePercent:10,applyTo:'client'},g);assert.equal(sc.status,200,JSON.stringify(sc.body));
+ const cr=await call('tariff-category-create',{name:'Rigger',workerRate:20},g);assert.equal(cr.status,200,JSON.stringify(cr.body));assert.equal(cr.body.records.length,2);
+ // a category that exists only in one schedule (legacy data) is completed by align
+ const st=(await call('state',null,g)).body;const one=st.tariffs.find(t=>t.schedule==='Tarifa Cliente X'&&/rigger/i.test(t.name));
+ const lone=await call('save',{kind:'tariffs',record:{id:'solo-x',name:'Técnico  Luces',schedule:'Tarifa Cliente X',workerRate:15}},g);assert.equal(lone.status,200,JSON.stringify(lone.body));
+ const al=await call('tariff-schedules-align',{},g);assert.equal(al.status,200,JSON.stringify(al.body));assert.ok(al.body.records.some(r=>r.schedule==='Tarifa estándar 2026'&&/luces/i.test(r.name)),JSON.stringify(al.body.records.map(r=>[r.schedule,r.name])));
+ const del=await call('tariff-category-delete',{name:'tecnico luces'},g);assert.equal(del.status,200,JSON.stringify(del.body));assert.equal(del.body.count,2);
+ const del2=await call('tariff-category-delete',{name:one.name},g);assert.equal(del2.body.count,2);
+});

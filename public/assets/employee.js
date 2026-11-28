@@ -1324,7 +1324,15 @@ $('#mobile-menu').onclick=()=>$('.sidebar').classList.toggle('open');
 let formDirty=false;
 document.addEventListener('input',e=>{const t=e.target;if(t.closest&&t.closest('form')&&!t.closest('#employee-modal'))formDirty=true},true);
 document.addEventListener('submit',()=>{setTimeout(()=>{formDirty=false},0)},true);
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-page]'))formDirty=false},true);
+/* v76 · Mi ficha: aviso si sales con cambios sin guardar. */
+document.addEventListener('click',e=>{if(!e.target.closest)return;const pf=e.target.closest('#pf-form');
+ if(pf&&e.target.closest('button')&&!e.target.closest('[type=submit],[data-action="profile-tab"],[data-page]'))formDirty=true;
+ const nav=e.target.closest('[data-page],[data-action="profile-tab"]');
+ if(nav&&page==='profile'&&formDirty&&$('#pf-form')&&!(nav.dataset.page==='profile')){
+  if(!confirm('Tienes cambios sin guardar en tu ficha.\n\nSi sales ahora se perderán. Pulsa «Cancelar» para quedarte y usar «Guardar y siguiente».')){e.preventDefault();e.stopImmediatePropagation();return;}
+ }
+ if(e.target.closest('[data-page]'))formDirty=false;},true);
+window.addEventListener('beforeunload',e=>{if(page==='profile'&&formDirty&&$('#pf-form')){e.preventDefault();e.returnValue='';}});
 function canAutoRefresh(){const f=document.activeElement;return state.user&&!formDirty&&!document.hidden&&!$('#employee-modal').open&&!isLoading&&!(f&&f.matches('input,textarea,select'))&&!$('.sidebar').classList.contains('open')}
 setInterval(()=>{if(canAutoRefresh()){const y=window.scrollY;load().then(()=>window.scrollTo({top:y}))}else if(state.user&&document.hidden&&!isLoading){api('state').then(st=>{if(st?.user?.role==='worker'){state=st;empNotifyTick();}}).catch(()=>{})}},45000);
 setInterval(()=>{try{empNotifyTick()}catch{}},60000);
