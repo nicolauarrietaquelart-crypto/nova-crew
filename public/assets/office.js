@@ -292,9 +292,9 @@ function servicePostTable(posts,assignments){
  if(!posts.length)return '<div class="empty">Todavía no hay puestos en este bloque.</div>';
  return '<div class="table-wrap"><table><thead><tr><th>Categoría</th><th>Trabajador</th><th>Horario y fichaje</th><th>Estado</th><th></th></tr></thead><tbody>'+
  posts.map(p=>{
-   const a=assignments.find(x=>x.orderLineId===p.id&&!x.archived);
+   const a=assignments.find(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected');
    return '<tr><td><strong>'+esc(p.role)+'</strong><small>'+esc(p.serviceType||'')+'</small></td>'+
-   '<td>'+(a?esc(name('workers',a.workerId))+(a.withdrawRequested?'<small class="wd-tag" data-action="staff-alerts">Baja solicitada · revisar</small>':'')+(find('workers',a.workerId)?.external?'<small class="ext-tag">Externo · '+esc(name('externalCompanies',find('workers',a.workerId).externalCompanyId))+'</small>':''):'<span class="unfilled-tag">Sin cubrir</span>'+((data.offers||[]).some(o=>o.orderLineId===p.id&&o.status==='open')?(()=>{const o=(data.offers||[]).find(o=>o.orderLineId===p.id&&o.status==='open'),y=Object.values(o.responses||{}).filter(r=>r.answer==='yes').length;return '<span class="offer-tag">Ofrecido · '+y+' interesado'+(y===1?'':'s')+'</span>';})():''))+'</td>'+
+   '<td>'+(a?esc(name('workers',a.workerId))+(a.withdrawRequested?'<small class="wd-tag" data-action="staff-alerts">Baja solicitada · revisar</small>':'')+(find('workers',a.workerId)?.external?'<small class="ext-tag">Externo · '+esc(name('externalCompanies',find('workers',a.workerId).externalCompanyId))+'</small>':''):'<span class="unfilled-tag">Sin cubrir</span>'+((g=>g?'<small class="wd-tag">Baja aceptada: '+esc(name('workers',g.workerId))+'</small>':'')(assignments.find(x=>x.orderLineId===p.id&&x.withdrawn&&x.status==='rejected')))+((data.offers||[]).some(o=>o.orderLineId===p.id&&o.status==='open')?(()=>{const o=(data.offers||[]).find(o=>o.orderLineId===p.id&&o.status==='open'),y=Object.values(o.responses||{}).filter(r=>r.answer==='yes').length;return '<span class="offer-tag">Ofrecido · '+y+' interesado'+(y===1?'':'s')+'</span>';})():''))+'</td>'+
    '<td>'+clockChips(p,a)+'</td><td>'+(a?badge(a.status):'—')+'</td><td><div class="row-actions">'+
    (a?button('line-manage','Gestionar','edit','data-id="'+esc(p.id)+'"',' small'):button('assign-slot','Asignar','plus','data-id="'+esc(p.id)+'"',' small')+action('line-manage','Horario del puesto',p.id,'orderLines','clock'))+
    action('line-dup','Añadir otro puesto igual al bloque',p.id,'orderLines','plus')+action('line-delete','Eliminar puesto',p.id,'orderLines','trash')+'</div></td></tr>';
@@ -496,7 +496,7 @@ function ordersPage(){
  const slots=list('orderLines'),assigned=list('assignments');
  $('#page-actions').innerHTML=button('new','Nueva plaza','plus','data-kind="orderLines"')+button('service-wizard','Crear servicio','plus','data-kind="services"','');
  $('#content').innerHTML='<div class="notice">Cada fila es una plaza individual de una petición. Puede quedar sin cubrir y asignarse después. Los importes de categorías pendientes deben configurarse antes de facturar.</div>'+table(['Servicio','Día / Turno','Categoría / Tipo','Trabajador','Acciones'],slots.filter(l=>l.status!=='cancelled').map(l=>{
- const a=assigned.find(a=>a.orderLineId===l.id&&!a.archived);
+ const a=assigned.find(a=>a.orderLineId===l.id&&!a.archived&&a.status!=='rejected');
  return '<tr><td><strong>'+esc(name('services',l.serviceId))+'</strong></td><td>'+esc(l.date)+' '+esc(l.start)+'–'+esc(l.end)+'</td><td>'+esc(l.role)+'<small>'+esc(l.serviceType)+' · '+esc(l.team)+'</small></td><td>'+(a?esc(name('workers',a.workerId)):'<strong>Por cubrir</strong>')+'</td><td><div class="row-actions">'+(a?action('view','Ver trabajador',a.id,'assignments'):button('assign-slot','Asignar trabajador','plus','data-id="'+esc(l.id)+'"',''))+action('edit','Editar plaza',l.id,'orderLines','edit')+'</div></td></tr>';
  }));
 }
@@ -1159,7 +1159,7 @@ function clockChips(p,a){
  return '<div class="clock-chips"><span class="cchip '+sCls+'" title="'+esc(sTxt||'Inicio previsto')+'">'+esc(start)+'</span><span class="cchip '+eCls+'" title="'+esc(eTxt||'Fin previsto')+'">'+esc(end)+'</span></div>'+(sTxt||eTxt?'<small class="cchip-txt">'+esc([sTxt,eTxt].filter(Boolean).join(' · '))+'</small>':'')+'<small>'+esc(fmt(p.date))+(p.team?' · '+esc(p.team):'')+'</small>';
 }
 function lineModal(lineId){
- const p=find('orderLines',lineId);if(!p)return;const a=list('assignments').find(x=>x.orderLineId===p.id&&!x.archived),w=a?find('workers',a.workerId):null;
+ const p=find('orderLines',lineId);if(!p)return;const a=list('assignments').find(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected'),w=a?find('workers',a.workerId):null;
  modal('Puesto · '+(p.role||''),`<form id="editor"><div class="picker-slot"><div><span class="eyebrow">${esc(p.serviceType||'Puesto')}</span><strong>${esc(name('services',p.serviceId))}</strong><small>${fmt(p.date)} · ${esc(p.team||'Principal')}</small></div></div>
  <div class="line-worker">${w?`${avatar(w,44)}<div class="grow"><b>${esc(w.name)}</b><small>${badge(a.status)}</small></div><button type="button" class="btn small" data-action="line-change" data-id="${esc(p.id)}">Cambiar trabajador</button><button type="button" class="btn small" data-action="line-unassign" data-id="${esc(p.id)}">Quitar</button>`:`<div class="grow"><b>Sin trabajador</b><small>Este puesto está sin cubrir.</small></div><button type="button" class="btn primary small" data-action="assign-slot" data-id="${esc(p.id)}">Asignar</button>`}</div>
  ${a?`<div class="line-clock">${clockChips(p,a)}</div>`:''}
@@ -1172,12 +1172,12 @@ function lineModal(lineId){
   $('#modal').close();await load();toast('Puesto actualizado');}catch(ex){err.className='form-error error';err.textContent=ex.message;err.hidden=false;}};
 }
 async function lineUnassign(lineId,thenPick){
- const a=list('assignments').find(x=>x.orderLineId===lineId&&!x.archived);if(!a)return;
+ const a=list('assignments').find(x=>x.orderLineId===lineId&&!x.archived&&x.status!=='rejected');if(!a)return;
  if(!confirm(thenPick?'Se quitará a '+name('workers',a.workerId)+' de este puesto para elegir a otra persona. ¿Seguir?':'¿Quitar a '+name('workers',a.workerId)+' de este puesto?'))return;
  try{await api('archive',{kind:'assignments',id:a.id,revision:a.revision});await load();toast('Trabajador retirado del puesto');if(thenPick)assignPicker(lineId);else{$('#modal').close();}}catch(e){toast(e.message,true);}
 }
 async function lineDelete(lineId){
- const p=find('orderLines',lineId),a=list('assignments').find(x=>x.orderLineId===lineId&&!x.archived);if(!p)return;
+ const p=find('orderLines',lineId),a=list('assignments').find(x=>x.orderLineId===lineId&&!x.archived&&x.status!=='rejected');if(!p)return;
  if(!confirm('¿Eliminar este puesto de '+(p.role||'')+'?'+(a?' También se quitará a '+name('workers',a.workerId)+'.':'')))return;
  try{await api('line-delete',{id:lineId});if($('#modal').open)$('#modal').close();await load();toast('Puesto eliminado');}catch(e){toast(e.message,true);}
 }

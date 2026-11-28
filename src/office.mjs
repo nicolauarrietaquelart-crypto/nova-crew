@@ -130,6 +130,14 @@ const madridHM=iso=>iso?MADRID_HM.format(new Date(iso)):'';
 const madridDay=iso=>MADRID_DAY.format(new Date(iso));
 const addDay=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
 function madridISO(day,t){for(const off of [1,2]){const d=new Date(Date.parse(day+'T'+t+':00Z')-off*3600000);if(madridHM(d.toISOString())===t&&madridDay(d.toISOString())===day)return d.toISOString();}return new Date(Date.parse(day+'T'+t+':00Z')-3600000).toISOString();}
+// v75 · Nadie (salvo la gestoría) puede fichar un turno que aún no ha empezado ni dejar horas de fichaje en el futuro.
+function clockGuard(actor,a,next){
+ if(actor.role==='manager'||globalThis.NOVA_CLOCK_WINDOW_OFF)return;const nowMs=Date.now(),soon=nowMs+5*60000;
+ const inChanged=next.checkIn&&next.checkIn!==a.checkIn,outChanged=next.checkOut&&next.checkOut!==a.checkOut;
+ if(!inChanged&&!outChanged)return;
+ if(Date.parse(madridISO(a.date,a.start))-2*3600000>nowMs)fail('El turno aún no ha empezado: solo se puede fichar desde 2 horas antes del inicio ('+a.start+' del '+a.date.split('-').reverse().join('/')+').',409);
+ if((inChanged&&Date.parse(next.checkIn)>soon)||(outChanged&&Date.parse(next.checkOut)>soon))fail('No se puede registrar una hora de fichaje que todavía no ha llegado.',409);
+}
 function coordApply(a,c,all){
  const next={...a},events=[],hm=v=>{const t=String(v??'');if(t&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))fail('Hora incorrecta.');return t;};
  if(c.status!=null){
@@ -294,7 +302,7 @@ async function saveEntity(db,actor,kind,b){
     if(old&&old.serviceId!==service.id)fail('No se puede mover una plaza entre servicios.');
     if(b.placeId){const place=await record(db,'servicePlaces',b.placeId);if(place.serviceId!==service.id||place.archived)fail('Ubicación ajena al servicio.');}
     if(b.coordinatorId){const coordinator=await record(db,'users',b.coordinatorId);if(!coordinator.active||coordinator.role!=='worker'||!coordinator.workerId)fail('El coordinador debe ser un trabajador activo, no un gestor de oficina.');}
-    const assigned=(await rows(db,'assignments')).some(a=>a.orderLineId===old?.id&&!a.archived);
+    const assigned=(await rows(db,'assignments')).some(a=>a.orderLineId===old?.id&&!a.archived&&a.status!=='rejected');
     if(assigned&&['categoryId','date','endDate','start','end'].some(k=>String(b[k]??old[k])!==String(old[k])))fail('Esta plaza ya está asignada: modifica primero el turno del trabajador.',409);
     data={serviceId:service.id,categoryId:tariff.id,role:text(b.role)||tariff.name,serviceType:text(b.serviceType)||'Montaje',team:text(b.team),placeId:text(b.placeId),coordinatorId:text(b.coordinatorId),date:startDate,endDate,start,end,pause:number(b.pause??0,0,24),diets:b.diets===true||b.diets==='true'||b.diets==='1'||Number(b.dietCount||0)>0||(b.diets==null&&b.dietCount==null&&!!old?.diets),dietCount:b.dietCount!=null&&b.dietCount!==''?number(b.dietCount,0,3):(old?.dietCount??((b.diets===true||b.diets==='true')?1:0)),notes:text(b.notes,1500),status:b.status==='cancelled'?'cancelled':'open'};
    }
@@ -341,7 +349,7 @@ async function saveEntity(db,actor,kind,b){
    if(b.categoryId&&!assignedTariff)fail('Categoría no encontrada.');
    const line=b.orderLineId?await record(db,'orderLines',b.orderLineId):null;
    if(line&&(line.serviceId!==service.id||line.status==='cancelled'))fail('Plaza no válida para este servicio.');
-   if(line&&(await rows(db,'assignments')).some(a=>a.id!==old?.id&&a.orderLineId===line.id&&!a.archived))fail('Esta plaza ya tiene un trabajador.',409);
+   if(line&&(await rows(db,'assignments')).some(a=>a.id!==old?.id&&a.orderLineId===line.id&&!a.archived&&a.status!=='rejected'))fail('Esta plaza ya tiene un trabajador.',409);
    const role=line?.role||text(b.role)||assignedTariff?.name||worker.specialty;
    const tariffCandidate=await tariffLookup(db,line?.categoryId||'')||assignedTariff;
     if(line&&assignedTariff&&line.categoryId!==assignedTariff.id)fail('La categoría de la asignación debe coincidir con su puesto.',409);
@@ -912,7 +920,7 @@ export function createOfficeApi(storage,env={}){
      if((l.endDate||l.date)===l.date&&end<=start)fail('El fin debe ser posterior al inicio.');
      const nl={...l,start,end,pause,diets,...(catChanged?{categoryId:tariff.id,role:String(tariff.name||'').toLocaleUpperCase('es-ES')}:{}),revision:l.revision+1,updatedAt:now(),updatedBy:actor.id};
      await db.put(key('orderLines',l.id),nl);
-     const a=(await rows(db,'assignments')).find(x=>x.orderLineId===l.id&&!x.archived);let assignment=null;
+     const a=(await rows(db,'assignments')).find(x=>x.orderLineId===l.id&&!x.archived&&x.status!=='rejected');let assignment=null;
      if(a){const dc=b.dietCount!=null&&b.dietCount!==''?number(b.dietCount,0,3):(b.diets==null?Number(a.dietCount||0):(diets?Math.max(1,Number(a.dietCount||0)):0));
       assignment=await saveEntity(db,actor,'assignments',{...a,start:a.checkOut?a.start:start,end:a.checkOut?a.end:end,pause,dietCount:dc,...(catChanged?{categoryId:tariff.id,role:'',costRate:'',chargeRate:'',incrementPercent:''}:{}),revision:a.revision});}
      await audit(db,actor,'line-update','orderLines',l.id,(catChanged?'Categoría '+nl.role+' · ':'')+start+'–'+end+(diets?' · con dietas':' · sin dietas'));
@@ -1157,7 +1165,7 @@ export function createOfficeApi(storage,env={}){
       const changed=old&&['date','placeId'].some(k=>String(({date:d,placeId})[k])!==String(old[k]));
       if(changed){
         const assigned=await rows(db,'assignments');
-        if(slots.some(l=>assigned.some(a=>a.orderLineId===l.id&&!a.archived)))
+        if(slots.some(l=>assigned.some(a=>a.orderLineId===l.id&&!a.archived&&a.status!=='rejected')))
           fail('Este bloque ya tiene personal asignado. Cambia los turnos individuales antes de mover sus fechas o ubicación.',409);
       }
       const value={...old,id:old?.id||uid(),serviceId:service.id,date:d,endDate:last,start,end,serviceType,team,placeId,coordinatorId,notes:text(input.notes,1500),...svcExtras(input,old),revision:(old?.revision||0)+1,createdAt:old?.createdAt||now(),updatedAt:now()};
@@ -1225,7 +1233,7 @@ export function createOfficeApi(storage,env={}){
       managerOnly(actor);const block=await record(db,'serviceBlocks',b.id);revision(block,b);
       const slots=(await rows(db,'orderLines')).filter(l=>l.blockId===block.id&&!l.archived&&l.status!=='cancelled');
       const assignments=await rows(db,'assignments');
-      if(slots.some(l=>assignments.some(a=>a.orderLineId===l.id&&!a.archived)))fail('Este bloque tiene trabajadores asignados.',409);
+      if(slots.some(l=>assignments.some(a=>a.orderLineId===l.id&&!a.archived&&a.status!=='rejected')))fail('Este bloque tiene trabajadores asignados.',409);
       for(const l of slots)await db.put(key('orderLines',l.id),{...l,archived:true,revision:l.revision+1});
       await db.put(key('serviceBlocks',block.id),{...block,archived:true,revision:block.revision+1});
       await audit(db,actor,'block-delete','serviceBlocks',block.id);return {};
@@ -1355,7 +1363,7 @@ export function createOfficeApi(storage,env={}){
     managerOnly(actor);const kind=text(b.kind);if(!['clients','workers','services','assignments','quotes','invoices','orderLines','externalCompanies'].includes(kind))fail('Tipo incorrecto.');const r=await record(db,kind,b.id);revision(r,b);
     if(kind==='invoices'&&r.status!=='draft')fail('Una factura emitida no se puede eliminar ni archivar.',409);
     if(kind==='quotes'&&r.invoiceId)fail('Este presupuesto ya está facturado: no se puede eliminar.',409);
-    if(kind==='orderLines'&&(await rows(db,'assignments')).some(a=>a.orderLineId===r.id&&!a.archived))fail('Retira la asignación antes de eliminar la plaza.',409);
+    if(kind==='orderLines'&&(await rows(db,'assignments')).some(a=>a.orderLineId===r.id&&!a.archived&&a.status!=='rejected'))fail('Retira la asignación antes de eliminar la plaza.',409);
      if(kind==='assignments'&&(r.checkIn||(await record(db,'services',r.serviceId)).settlementStatus==='confirmed'))fail('No se puede retirar una asignación fichada o liquidada.',409);
     if(kind==='workers'){
      /* v58 · Archivar un trabajador = darlo de baja: pasa a Históricos (conserva su historial) y pierde el acceso. */
@@ -1454,6 +1462,7 @@ export function createOfficeApi(storage,env={}){
     const effectivePlace=a.placeId?await db.get(key('servicePlaces',a.placeId)):null;
     validateGeofence(effectivePlace?.lat!=null?{venueLat:effectivePlace.lat,venueLng:effectivePlace.lng,radiusMeters:effectivePlace.radiusMeters}:service,b);
      const stamp=now();if(ticket.action==='in'&&a.checkIn||ticket.action==='out'&&(!a.checkIn||a.checkOut))fail('El estado del fichaje ha cambiado. Genera otro QR.',409);
+    clockGuard(actor.role==='manager'?actor:{role:'x'},a,{...a,...(ticket.action==='in'?{checkIn:stamp}:{checkOut:stamp})});
     await db.put(key('assignments',a.id),{...a,...(ticket.action==='in'?{checkIn:stamp,status:'confirmed',noShow:false,present:true}:{checkOut:stamp}),revision:a.revision+1,updatedAt:stamp});
     await db.delete('office/qr/'+b.qrHash);await db.delete('office/qr-active/'+a.id);await audit(db,actor,'qr-'+ticket.action,'assignments',a.id);
     const w=await db.get(key('workers',a.workerId)),ln=a.orderLineId?await db.get(key('orderLines',a.orderLineId)):null,bk=ln?.blockId?await db.get(key('serviceBlocks',ln.blockId)):null;
@@ -1477,6 +1486,7 @@ export function createOfficeApi(storage,env={}){
       if(event==='out')next.checkOut=now();
       if(event==='undo-in')next.checkIn='';
       if(event==='undo-out')next.checkOut='';
+      clockGuard(actor,a,next);
       await db.put(key('assignments',a.id),next);
       await audit(db,actor,'crew-attendance-'+event,'assignments',a.id);
       const id=uid();await db.put('office/crewAttendanceAudit/'+id,{id,assignmentId:a.id,actorId:actor.id,reason,event,before:{checkIn:a.checkIn,checkOut:a.checkOut},after:{checkIn:next.checkIn,checkOut:next.checkOut},createdAt:now()});
@@ -1566,6 +1576,7 @@ export function createOfficeApi(storage,env={}){
      }
      // Nothing is written until every worker, revision and permission has been checked.
      const out=[];
+     for(const {a,next} of prepared)clockGuard(actor,a,next);
      for(const {a,next,events} of prepared){
       if(!events.length){out.push(publicAssignment(a,actor));continue;}
       next.revision=a.revision+1;next.updatedAt=now();
@@ -1640,7 +1651,7 @@ export function createOfficeApi(storage,env={}){
     if(actor.role!=='manager'&&a.workerId!==actor.workerId)fail('No puedes fichar a otra persona.',403);await canService(db,actor,a.serviceId);
     const stamp=now();let update={};if(b.action==='in'){if(a.checkIn)fail('Ya hay una entrada registrada.',409);if(a.status==='rejected')fail('La asignación está rechazada.');update={checkIn:stamp,status:'confirmed'};}
     else if(b.action==='out'){if(!a.checkIn||a.checkOut)fail('Debe existir una entrada abierta.',409);update={checkOut:stamp};}
-    else fail('Fichaje incorrecto.');await db.put(key('assignments',a.id),{...a,...update,revision:a.revision+1,updatedAt:stamp});await audit(db,actor,'clock-'+b.action,'assignments',a.id,b.mode==='geo'?'Geolocalización':'');return {};
+    else fail('Fichaje incorrecto.');clockGuard(actor,a,{...a,...update});await db.put(key('assignments',a.id),{...a,...update,revision:a.revision+1,updatedAt:stamp});await audit(db,actor,'clock-'+b.action,'assignments',a.id,b.mode==='geo'?'Geolocalización':'');return {};
    }
    if(op==='availability'){
     const workerId=actor.role==='manager'?b.workerId:actor.workerId;if(!workerId)fail('Tu cuenta no está vinculada a un trabajador.');await record(db,'workers',workerId);const day=date(b.date),id=workerId+'_'+day;const old=await db.get(key('availability',id));revision(old,b);const status=b.status;if(!['available','unavailable'].includes(status))fail('Disponibilidad incorrecta.');const slots=Array.isArray(b.slots)?[...new Set(b.slots.map(Number))].sort((x,y)=>x-y):null;
