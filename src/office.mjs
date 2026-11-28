@@ -1652,14 +1652,15 @@ export function createOfficeApi(storage,env={}){
    }
    if(op==='settlement-confirm'){
      managerOnly(actor);const s=await record(db,'services',b.serviceId);revision(s,b);
-     if(s.status!=='completed'||s.settlementStatus==='confirmed')fail('Finaliza el servicio y revisa que no esté liquidado.',409);
+     /* v74 · La gestoría puede liquidar aunque el coordinador no haya cerrado el día ni el servicio esté marcado como finalizado. */
+     if(s.status==='cancelled'||s.settlementStatus==='confirmed')fail('El servicio está cancelado o ya liquidado.',409);
      const aa=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&!a.archived);
      if(!aa.length)fail('No hay personal para liquidar.');
-     if(aa.some(a=>a.checkIn&&!a.checkOut&&!a.noShow))fail('Hay trabajadores con fichaje abierto. Ciérralos o corrige los fichajes antes de liquidar.',409);
+     for(const a of aa)if(a.checkIn&&!a.checkOut&&!a.noShow){let d=a.endDate||a.date;if(d===a.date&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);let out=madridISO(d,a.end);if(out<a.checkIn)out=a.checkIn;a.checkOut=out;a.autoCheckOut=true;}
      const plus=await coordPlusIds(db);for(const a of aa)a.coordPlusRate=plus.has(a.id)?COORD_PLUS:0;
      const stamp=now(),cost=money(aa.reduce((n,a)=>n+(a.workerUnits??a.workerHours??a.hours)*a.costRate+dietPay(a)+coordPay(a)+regPay(a),0)),revenue=money(aa.reduce((n,a)=>n+(a.clientUnits??a.billableHours??a.hours)*a.chargeRate+dietCharge(a),0));
      for(const a of aa)await db.put(key('assignments',a.id),{...a,settlementStatus:'confirmed',settledAt:stamp,revision:a.revision+1,updatedAt:stamp});
-     await db.put(key('services',s.id),{...s,settlementStatus:'confirmed',settledAt:stamp,settlementCost:cost,settlementRevenue:revenue,...(s.closedBy?{}:{closedBy:actor.id,closedByName:actor.name}),revision:s.revision+1,updatedAt:stamp});
+     await db.put(key('services',s.id),{...s,status:'completed',settlementStatus:'confirmed',settledAt:stamp,settlementCost:cost,settlementRevenue:revenue,...(s.closedBy?{}:{closedBy:actor.id,closedByName:actor.name}),revision:s.revision+1,updatedAt:stamp});
      await audit(db,actor,'settlement-confirm','services',s.id);return {cost,revenue,margin:money(revenue-cost)};
     }
     if(op==='quote-from-order'){

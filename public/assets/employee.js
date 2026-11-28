@@ -60,7 +60,10 @@ const STATUS_ES={confirmed:'Confirmado',pending:'Por confirmar',rejected:'Rechaz
 function status(s){return '<span class="badge '+esc(s)+'">'+esc(STATUS_ES[s]||s)+'</span>'}
 const startMs=a=>Date.parse(a.date+'T'+(a.start||'00:00')+':00');
 const endMs=a=>Date.parse((a.endDate||a.date)+'T'+(a.end||'23:59')+':00');
-const shiftClosed=a=>!!a.closed||['completed','cancelled'].includes(service(a.serviceId).status);
+/* v74 · Un turno solo se cierra en la app cuando la gestoría certifica la liquidación (o se cancela el servicio). */
+const shiftClosed=a=>a.payStatus==='confirmed'||service(a.serviceId).status==='cancelled';
+const shiftEndDay=a=>{let d=a.endDate||a.date;if(d===a.date&&a.end&&a.start&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);return d;};
+const stillOnDay=a=>new Date().toLocaleDateString('en-CA')<=shiftEndDay(a);
 function shiftState(a){if(a.checkOut)return 'done';if(a.checkIn)return Date.now()<=endMs(a)+4*3600000?'live':'past';const now=Date.now();if(now>=startMs(a)&&now<=endMs(a))return 'live';return now<startMs(a)?'upcoming':'past';}
 const canClock=a=>{const sv=service(a.serviceId);if(a.status==='rejected'||a.checkOut||a.closed||['completed','cancelled'].includes(sv.status))return false;if(a.checkIn)return Date.now()<=endMs(a)+4*3600000;return Date.now()>=startMs(a)-2*3600000&&Date.now()<=endMs(a);};
 const monthLabel=m=>{const d=new Date(m+'-01T12:00:00');const t=d.toLocaleDateString('es-ES',{month:'long',year:'numeric'});return t.charAt(0).toUpperCase()+t.slice(1)};
@@ -116,7 +119,7 @@ function dashboard(){
  const live=as.filter(a=>shiftState(a)==='live').sort((a,b)=>startMs(a)-startMs(b));
  const upcoming=as.filter(a=>shiftState(a)==='upcoming').sort((a,b)=>startMs(a)-startMs(b));
  const pending=myAssignments().filter(a=>!shiftClosed(a)&&a.status==='pending'&&endMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b));
- const week=upcoming.filter(a=>startMs(a)<Date.now()+7*864e5);
+ const week=as.filter(a=>(shiftState(a)==='upcoming'&&startMs(a)<Date.now()+7*864e5)||(['done','past'].includes(shiftState(a))&&stillOnDay(a))).sort((a,b)=>startMs(a)-startMs(b));
  const m=today().slice(0,7),monthRows=myAssignments().filter(a=>a.status!=='rejected'&&a.date.startsWith(m));
  const monthHours=monthRows.reduce((n,a)=>n+Number(a.hours||0),0),monthGross=monthRows.filter(a=>a.payStatus==='confirmed').reduce((n,a)=>n+Number(a.grossPay||0),0);
  const focus=live[0]||upcoming[0],sv=focus&&service(focus.serviceId),isLive=focus&&live.includes(focus);
@@ -151,7 +154,7 @@ function coordServiceCard(e){const s=service(e.serviceId),b=(state.coordinatorBl
  return '<button class="coord-card coord-svc" data-action="coord-enter" data-id="'+esc(e.key)+'"><div class="date-tile '+(e.date===today()?'today':'')+'"><strong>'+d.getDate()+'</strong><small>'+d.toLocaleDateString('es-ES',{month:'short'})+'</small></div><div class="coord-card-main"><strong>'+esc(s.name||'Servicio')+'</strong><small>'+esc((e.date===today()?'Hoy':human(e.date))+(hrs?' · '+hrs:'')+' · '+(s.venue||''))+'</small><span class="coord-role">COORDINADOR'+(b.serviceType?' · '+esc(b.serviceType):'')+'</span></div><span class="coord-go">›</span></button>';}
 function servicesPage(){
  const all=myAssignments();
- const groups={upcoming:all.filter(a=>!shiftClosed(a)&&['upcoming','live'].includes(shiftState(a))&&a.status!=='rejected').sort((a,b)=>startMs(a)-startMs(b)),pending:all.filter(a=>!shiftClosed(a)&&a.status==='pending'&&endMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b)),history:all.filter(a=>shiftClosed(a)||['past','done'].includes(shiftState(a))||a.status==='rejected').sort((a,b)=>startMs(b)-startMs(a))};
+ const groups={upcoming:all.filter(a=>!shiftClosed(a)&&(['upcoming','live'].includes(shiftState(a))||stillOnDay(a))&&a.status!=='rejected').sort((a,b)=>startMs(a)-startMs(b)),pending:all.filter(a=>!shiftClosed(a)&&a.status==='pending'&&endMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b)),history:all.filter(a=>shiftClosed(a)||['past','done'].includes(shiftState(a))||a.status==='rejected').sort((a,b)=>startMs(b)-startMs(a))};
  if(servicesTab==='history')servicesTab='upcoming';
  /* Servicios que coordino sin turno propio visible ese día: también son «mis servicios». */
  let coordOnly=[];try{coordOnly=coordEntries().filter(e=>!groups.upcoming.some(a=>a.serviceId===e.serviceId&&a.date===e.date));}catch(e){}

@@ -490,3 +490,13 @@ test('v73 · phone rule: <48 h, or weekend today and shift no later than Monday'
  assert.equal(withdrawNeedsCall({date:'2026-11-26',start:'10:00'},at('2026-11-25T08:00:00Z')),true,'<48h weekday: phone');
  assert.equal(withdrawNeedsCall({date:'2026-11-29',start:'10:00'},at('2026-11-25T08:00:00Z')),false,'Wednesday → Sunday: message');
 });
+test('v74 · office can settle without the coordinator closing: open clock-ins close at planned end, service becomes completed',async()=>{
+ const f=await setup();const d='2026-01-10';
+ const s=await f.save('services',{name:'Sin cerrar',clientId:f.svc.clientId,venue:'X',date:d,endDate:d,start:'08:00',end:'12:00',required:1});
+ const a=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:d,endDate:d,start:'08:00',end:'12:00',costRate:9.3,chargeRate:18.6});
+ {const c=await f.call('clock',{id:a.id,revision:a.revision,action:'in'},f.g);assert.equal(c.status,200,JSON.stringify(c.body));}
+ const sv=(await f.call('state',null,f.g)).body.services.find(x=>x.id===s.id);
+ const ok=await f.call('settlement-confirm',{serviceId:s.id,revision:sv.revision},f.g);assert.equal(ok.status,200,JSON.stringify(ok.body));
+ const st=(await f.call('state',null,f.g)).body,aa=st.assignments.find(x=>x.id===a.id),s2=st.services.find(x=>x.id===s.id);
+ assert.equal(s2.status,'completed');assert.equal(s2.settlementStatus,'confirmed');assert.ok(aa.checkOut);assert.equal(aa.autoCheckOut,true);
+});
