@@ -51,6 +51,9 @@ test('v59 · client registers, fills fiscal data, requests a quote, accepts it; 
  st=(await call('state',null,c)).body;assert.ok(JSON.stringify(st.services).includes('Persona Secreta'));
  const ch=await call('client-service-request',{serviceId:sv.id,type:'change',message:'Uno más',lines:[{categoryId:cat,quantity:5,date:'2027-03-01',start:'21:00',end:'06:00'}]},c);assert.equal(ch.status,200,JSON.stringify(ch.body));
  assert.equal(ch.body.record.before[0].quantity,4);assert.equal(ch.body.record.lines[0].quantity,5);
+ assert.equal(ch.body.record.applied.added,1,JSON.stringify(ch.body.record.applied));assert.equal(ch.body.record.applied.retimed,4,JSON.stringify(ch.body.record.applied));assert.deepEqual(ch.body.record.applied.blocked,[]);
+ const gs4=(await call('state',null,g)).body;const ls4=gs4.orderLines.filter(l=>l.serviceId===svc.id&&!l.archived);assert.equal(ls4.length,5);assert.ok(ls4.every(l=>l.start==='21:00'));
+ assert.equal(gs4.assignments.find(x=>x.id===a.body.record.id).start,'21:00');assert.ok(gs4.services.find(x=>x.id===svc.id).clientChangeUnseen);
  const login=await call('login',{username:'eventosdemo',password:'client-pass-1234'});assert.equal(login.status,200);
 });
 test('v59 · gestor creates a client access',async()=>{
@@ -73,4 +76,20 @@ test('v65 · a new-client signup notice can be marked as handled',async()=>{
  let r=(await call('state',null,g)).body.clientRequests.find(x=>x.type==='signup');assert.ok(r);
  const u=await call('client-request-update',{id:r.id,status:'done',revision:r.revision},g);assert.equal(u.status,200,JSON.stringify(u.body));
  r=(await call('state',null,g)).body.clientRequests.find(x=>x.type==='signup');assert.equal(r.status,'done');
+});
+test('v68 · messages both ways, provisional day closing and rating after closing',async()=>{
+ const {call,g}=await base();
+ await call('client-register',{company:'Msg SL',contact:'Ana',email:'a@m.es',phone:'600',username:'msgsl',password:'client-pass-1234'});const c=(await call('login',{username:'msgsl',password:'client-pass-1234'})).cookie;
+ const st=(await call('state',null,c)).body;assert.equal((await call('client-message',{text:'Hola oficina'},c)).status,200);
+ const gs=(await call('state',null,g)).body;const m=gs.clientMessages.find(x=>x.text==='Hola oficina');assert.ok(m&&!m.readByOffice);
+ assert.equal((await call('client-message-reply',{clientId:st.client.id,text:'Hola cliente'},g)).status,200);
+ const st2=(await call('state',null,c)).body;assert.deepEqual(st2.messages.map(x=>x.from),['client','office']);
+ const sv=(await call('save',{kind:'services',record:{name:'Cerrable',clientId:st.client.id,venue:'X',date:'2026-12-01',endDate:'2026-12-01',start:'08:00',end:'12:00',required:1}},g)).body.record;
+ const w=(await call('save',{kind:'workers',record:{name:'W Uno',costRate:10,createAccess:false}},g)).body.record;
+ const a=await call('save',{kind:'assignments',record:{serviceId:sv.id,workerId:w.id,role:'FORKLIFTER',categoryId:'FORKLIFTER',date:'2026-12-01',endDate:'2026-12-01',start:'08:00',end:'12:00',costRate:10,chargeRate:20}},g);assert.equal(a.status,200,JSON.stringify(a.body));
+ const rep=await call('client-day-report',{serviceId:sv.id,date:'2026-12-01'},g);assert.equal(rep.status,200,JSON.stringify(rep.body));assert.ok(rep.body.record.net>0);
+ let cs=(await call('state',null,c)).body.services.find(x=>x.id===sv.id);assert.equal(cs.reports.length,1);
+ assert.equal((await call('client-rating',{serviceId:sv.id,scores:{puntualidad:5,actitud:5,profesionalidad:4,coordinacion:4,comunicacion:5}},c)).status,409,'not closed yet');
+ const s2=(await call('state',null,g)).body.services.find(x=>x.id===sv.id);await call('save',{kind:'services',record:{...s2,status:'completed'}},g);
+ const rt=await call('client-rating',{serviceId:sv.id,scores:{puntualidad:5,actitud:5,profesionalidad:4,coordinacion:4,comunicacion:5},comment:'Genial'},c);assert.equal(rt.status,200,JSON.stringify(rt.body));assert.equal(rt.body.record.average,4.6);
 });

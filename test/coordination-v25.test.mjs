@@ -452,6 +452,8 @@ test('v57 · bulk access: username = full name joined; login accepts spaces/acce
 
 test('v58 · archiving a worker sends them to history and removes access; pending shifts block it',async()=>{
  const f=await setup();
+ const fs=await f.save('services',{name:'Futuro',clientId:f.svc.clientId,venue:'X',date:'2030-01-10',endDate:'2030-01-10',start:'08:00',end:'12:00',required:1});
+ await f.save('assignments',{serviceId:fs.id,workerId:f.aHand.workerId,role:'HAND B',date:'2030-01-10',endDate:'2030-01-10',start:'08:00',end:'12:00',costRate:9.3,chargeRate:18.6});
  const blocked=await f.call('archive',{kind:'workers',id:f.aHand.workerId,revision:(await f.call('state',null,f.g)).body.workers.find(w=>w.id===f.aHand.workerId).revision},f.g);
  assert.equal(blocked.status,409);
  const w=await f.save('workers',{name:'Baja Prueba',phone:'600000009',active:true,createAccess:false});
