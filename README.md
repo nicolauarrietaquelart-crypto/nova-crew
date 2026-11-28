@@ -1,5 +1,13 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v71
+
+- NOVA Crew · **No puedo asistir** en los turnos ya confirmados: motivo obligatorio (enfermedad, accidente, asunto familiar urgente, fuerza mayor u otro) y explicación. El turno se le quita automáticamente y la oficina recibe un mensaje.
+- Con **menos de 48 h** de antelación o si el turno es **sábado o domingo**, no se puede desde la app: se pide llamar a guardia (botón de llamada).
+- Un turno confirmado ya no se puede rechazar sin motivo.
+- NOVA Office · **alerta roja** visible en todas las páginas mientras haya bajas por cubrir, con «Ver y sustituir»: motivo, «Buscar sustituto», «Ya sustituido», «Motivo justificado» o «No justificado: marcar no presentado».
+- Ficha del trabajador: contador de **no presentados** (incluye las bajas sin justificar) y de bajas avisadas.
+
 ## Novedades v70
 
 - NOVA Office · **Mensajes unificados con bandejas**: Todas, Trabajadores (NOVA Crew), Clientes (NOVA Clientes) y Oficina (entre gestores). Cada bandeja con sus no leídos, nueva conversación con trabajadores, clientes o compañeros de oficina, y los envíos a grupos. Los mensajes de clientes ya no van en Peticiones.
