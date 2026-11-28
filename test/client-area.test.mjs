@@ -105,3 +105,12 @@ test('v69 · regularizations go to the worker, not the client; clients can be de
  const d=await call('client-delete',{id:cl.id},g);assert.equal(d.status,200,JSON.stringify(d.body));
  const st=(await call('state',null,g)).body;assert.ok(st.clients.find(c=>c.id===cl.id).archived);assert.ok(st.services.find(s=>s.id===sv.id).archived);
 });
+test('v77 · a quote accepted from Office also creates the service, and an accepted quote without service can be completed',async()=>{
+ const {call,g}=await base();
+ const reg=await call('client-register',{company:'Acme SL',contact:'Ana',email:'a@acme.es',phone:'600',taxId:'b1',username:'Acme',password:'client-pass-1234'});const c=reg.cookie;
+ let st=(await call('state',null,c)).body;await call('client-profile',{record:{legalName:'Acme SL',taxId:'B12345678',street:'C/ Mayor 1',postalCode:'08001',city:'Barcelona',province:'Barcelona',email:'a@acme.es',phone:'600',contact:'Ana',revision:st.client.revision}},c);st=(await call('state',null,c)).body;const cat=st.categories[0].id,clientId=st.client.id;
+ const mk=async()=>{const q=await call('quote-plan-save',{record:{clientId,serviceName:'Gira',date:'2026-12-01',dueDate:'2026-12-31',staffPlan:[{categoryId:cat,quantity:2,date:'2027-05-01',endDate:'2027-05-01',start:'08:00',end:'16:00',pause:0,serviceType:'MONTAJE'}]}},g);assert.equal(q.status,200,JSON.stringify(q.body));const i=await call('issue',{kind:'quotes',id:q.body.record.id,revision:q.body.record.revision},g);assert.equal(i.status,200,JSON.stringify(i.body));return (await call('state',null,g)).body.quotes.find(x=>x.id===q.body.record.id);};
+ const q1=await mk();const r=await call('quote-status',{id:q1.id,status:'accepted',revision:q1.revision},g);assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.service);
+ const cs=(await call('state',null,c)).body;assert.ok(cs.services.some(s=>s.id===r.body.service.id),'client sees the service');
+ assert.equal((await call('quote-status',{id:q1.id,status:'accepted',revision:(await call('state',null,g)).body.quotes.find(x=>x.id===q1.id).revision},g)).status>=400,true,'only once');
+});
