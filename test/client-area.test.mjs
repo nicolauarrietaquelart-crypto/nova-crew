@@ -67,3 +67,10 @@ test('v62 · quote: one line per worker with hours; diets charged per turno at t
  const d=ls.find(l=>l.unit==='diet');assert.equal(d.quantity,2);assert.equal(d.price,16.5);assert.equal(ls.indexOf(d),ls.length-1);
  const sc=await call('service-create',{quoteId:q.body.record.id,service:{}},g);assert.equal(sc.status,200,JSON.stringify(sc.body));assert.ok(sc.body.positions.every(p=>p.dietCount===1));
 });
+test('v65 · a new-client signup notice can be marked as handled',async()=>{
+ const {call,g}=await base();
+ await call('client-register',{company:'Alta SL',contact:'Ana',email:'a@alta.es',phone:'600',username:'altasl',password:'client-pass-1234'});
+ let r=(await call('state',null,g)).body.clientRequests.find(x=>x.type==='signup');assert.ok(r);
+ const u=await call('client-request-update',{id:r.id,status:'done',revision:r.revision},g);assert.equal(u.status,200,JSON.stringify(u.body));
+ r=(await call('state',null,g)).body.clientRequests.find(x=>x.type==='signup');assert.equal(r.status,'done');
+});

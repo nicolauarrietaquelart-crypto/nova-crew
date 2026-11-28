@@ -501,7 +501,7 @@ export function createOfficeApi(storage,env={}){
     await db.put(key('clients',c.id),c);
     const user={id:uid(),username,name:contact,role:'client',active:true,workerId:'',clientId:c.id,version:1,revision:1,createdAt:now(),...credentials};
     await db.put(key('users',user.id),user);await db.put('office/username/'+username,user.id);
-    await db.put(key('clientRequests',uid()),{id:uid(),clientId:c.id,type:'signup',status:'pending',title:'Nuevo cliente registrado · '+company,notes:[contact,email,phone,taxId].filter(Boolean).join(' · '),lines:[],createdAt:now(),createdBy:user.id,revision:1});
+    const sid=uid();await db.put(key('clientRequests',sid),{id:sid,clientId:c.id,type:'signup',status:'pending',title:'Nuevo cliente registrado · '+company,notes:[contact,email,phone,taxId].filter(Boolean).join(' · '),lines:[],createdAt:now(),createdBy:user.id,revision:1});
     await audit(db,user,'client-register','clients',c.id,company);
     try{await db.put('office/meta/rev',Number(await db.get('office/meta/rev')||0)+1);}catch{}
     return user;});
@@ -580,7 +580,10 @@ export function createOfficeApi(storage,env={}){
     const {passwordHash,salt,iterations,...safe}=value;return {record:safe};
    }
    if(op==='client-request-update'){
-    managerOnly(actor);const r=await record(db,'clientRequests',required(b.id,'la petición'));revision(r,b);
+    managerOnly(actor);const rid=required(b.id,'la petición');
+    /* v65 · Las altas antiguas se guardaron con una clave distinta de su id: se recolocan al gestionarlas. */
+    if(!await db.get(key('clientRequests',rid))){for(const [k,v] of await db.list({prefix:'office/clientRequests/'}))if(v?.id===rid){await db.delete(k);await db.put(key('clientRequests',rid),v);break;}}
+    const r=await record(db,'clientRequests',rid);revision(r,b);
     if(!['pending','in_review','quoted','done','rejected','accepted','cancelled'].includes(b.status))fail('Estado no válido.');
     const value={...r,status:b.status,managerNote:text(b.managerNote??r.managerNote,2000),handledBy:actor.name,handledAt:now(),revision:r.revision+1,updatedAt:now()};
     await db.put(key('clientRequests',r.id),value);await audit(db,actor,'client-request-'+b.status,'clientRequests',r.id,r.title);return {record:value};
