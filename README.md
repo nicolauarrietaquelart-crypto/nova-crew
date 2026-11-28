@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v66
+
+- NOVA Office · Peticiones más intuitivas: cada tarjeta dice quién y qué quiere («Quiere un presupuesto», «Quiere cambiar turnos», «Se ha registrado un cliente nuevo»…), resumen en etiquetas (días, personas, turnos, recinto, contacto), turnos día a día plegables y un botón principal según el caso (Crear presupuesto, Abrir servicio y aplicar, Mostrar nombres, Ver ficha). «Hecho/Visto» en un clic, «No se puede» pide el motivo para el cliente, y filtros por tipo.
+- NOVA Clientes · Mis peticiones: barra de progreso Enviada → Presupuesto → Aceptado → Servicio y la respuesta de la gestoría a la vista.
+
 ## Novedades v65
 
 - Corregido: el aviso de «Nuevo cliente registrado» no desaparecía de Peticiones al marcarlo como gestionado (se guardaba con una clave distinta). Los avisos antiguos se arreglan solos al gestionarlos.
