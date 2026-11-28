@@ -36,6 +36,8 @@ const PAYMENT_TERMS=[30,60,90];
 function termDays(v){const n=Number(v??30);if(!PAYMENT_TERMS.includes(n))fail('El plazo de cobro debe ser 30, 60 o 90 días.');return n;}
 async function clientTerm(db,clientId,config){const c=clientId?await db.get(key('clients',clientId)):null;return Number(c?.paymentDays)||Number(config.paymentDays)||30;}
 // Los nombres de categoría se muestran siempre en mayúsculas; las categorías eliminadas (archived) no se ofrecen.
+// v76 · Las categorías se reconocen por nombre en todas las tarifas (sin distinguir mayúsculas, acentos ni espacios).
+const catKey=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 const tariffCatalog = async db => {const custom=await rows(db,'tariffs');return [...STANDARD_TARIFFS.map(t=>({...t,...custom.find(c=>c.id===t.id)})),...custom.filter(c=>!STANDARD_TARIFFS.some(t=>t.id===c.id))].filter(t=>!t.archived&&!REMOVED_CATEGORIES.has(categoryKey(t.name))).map(t=>({...t,group:/^(montaje|operativo)$/i.test(String(t.group||'').trim())?'OPERATIVO':t.group,name:String(t.name||'').toLocaleUpperCase('es-ES')}));};
 /* v37 · dietas por tarifa: pago al trabajador y precio al cliente (por defecto 10 € / 16,5 €). */
 const UNIFORMS=['Uniformidad PW','Ropa negra','Ropa del cliente','Sin requisito'],EPIS=['Sin EPI','Chaleco','Guantes+Botas','Guantes+Botas+Chaleco','Guantes+Botas+Chaleco+Casco'];
@@ -986,23 +988,32 @@ export function createOfficeApi(storage,env={}){
      managerOnly(actor);const catalog=await tariffCatalog(db),name=required(b.name,'el nombre de la categoría').slice(0,100).toLocaleUpperCase('es-ES');
      const schedules=[...new Set(catalog.map(t=>t.schedule||'Tarifa estándar 2026'))];if(!schedules.length)schedules.push('Tarifa estándar 2026');
      const workerRate=b.workerRate===''||b.workerRate==null?null:number(b.workerRate,0,1e5),clientRate=b.clientRate===''||b.clientRate==null?(workerRate==null?null:money(workerRate*2)):number(b.clientRate,0,1e6);
-     const out=[];for(const sc of schedules){if(catalog.some(t=>(t.schedule||'Tarifa estándar 2026')===sc&&t.name.toLowerCase()===name.toLowerCase()))continue;
+     const out=[];for(const sc of schedules){if(catalog.some(t=>(t.schedule||'Tarifa estándar 2026')===sc&&catKey(t.name)===catKey(name)))continue;
       const id='cat-'+uid(),v={id,name,group:text(b.group)||'Personalizado',schedule:sc,unit:b.unit==='day'?'day':'hour',minHours:number(b.minHours??0,0,24),workerRate,clientRate,incrementPercent:0,active:true,source:'custom',notes:'',revision:1,createdAt:now(),updatedAt:now()};
       await db.put(key('tariffs',id),v);out.push(v);}
      if(!out.length)fail('Esa categoría ya existe en todas las tarifas.',409);
      await audit(db,actor,'tariff-category-create','tariffs',out[0].id,name+' · '+out.length+' tarifas');return {records:out};
     }
     if(op==='tariff-category-delete'){
-     managerOnly(actor);const catalog=await tariffCatalog(db),from=required(b.name,'la categoría').toLowerCase();
-     const matches=catalog.filter(t=>t.name.toLowerCase()===from);if(!matches.length)fail('Categoría no encontrada.',404);
+     managerOnly(actor);const catalog=await tariffCatalog(db),from=catKey(required(b.name,'la categoría'));
+     const matches=catalog.filter(t=>catKey(t.name)===from);if(!matches.length)fail('Categoría no encontrada.',404);
      const open=(await rows(db,'orderLines')).filter(l=>!l.archived&&l.status!=='cancelled'&&matches.some(t=>t.id===l.categoryId)),svcs=await rows(db,'services');
      if(open.some(l=>{const sv=svcs.find(x=>x.id===l.serviceId);return sv&&!['completed','cancelled'].includes(sv.status)&&(sv.endDate||sv.date)>=now().slice(0,10);}))fail('Hay servicios en curso o futuros con puestos de esta categoría. Cámbialos antes de eliminarla.',409);
      for(const t of matches){const stored=await db.get(key('tariffs',t.id));await db.put(key('tariffs',t.id),{...(stored||t),archived:true,active:false,revision:((stored||t).revision||0)+1,updatedAt:now()});}
      await audit(db,actor,'tariff-category-delete','tariffs',matches[0].id,b.name+' · '+matches.length+' tarifas');return {count:matches.length};
     }
+    if(op==='tariff-schedules-align'){
+     /* v76 · Deja todas las tarifas con las mismas categorías: añade a cada tarifa las que le falten (precios por definir). */
+     managerOnly(actor);const catalog=await tariffCatalog(db),schedules=[...new Set(catalog.map(t=>t.schedule||'Tarifa estándar 2026'))];
+     const only=b.name?catKey(b.name):'';const byKey=new Map();for(const t of catalog)if(!byKey.has(catKey(t.name)))byKey.set(catKey(t.name),t);
+     const out=[];for(const [k,t] of byKey){if(only&&k!==only)continue;for(const sc of schedules){if(catalog.some(x=>(x.schedule||'Tarifa estándar 2026')===sc&&catKey(x.name)===k))continue;
+      const id='cat-'+uid(),v={id,name:t.name,group:t.group||'Personalizado',schedule:sc,unit:t.unit||'hour',minHours:t.minHours||0,workerRate:null,clientRate:null,incrementPercent:0,active:t.active!==false,source:'custom',notes:'',revision:1,createdAt:now(),updatedAt:now()};
+      await db.put(key('tariffs',id),v);out.push(v);}}
+     await audit(db,actor,'tariff-schedules-align','tariffs',out[0]?.id||'',out.length+' categorías añadidas');return {records:out};
+    }
     if(op==='tariff-category-sync'){
-     managerOnly(actor);const catalog=await tariffCatalog(db),from=required(b.name,'la categoría').toLowerCase(),rename=text(b.newName).slice(0,100).toLocaleUpperCase('es-ES');
-     const matches=catalog.filter(t=>t.name.toLowerCase()===from);if(!matches.length)fail('Categoría no encontrada.',404);
+     managerOnly(actor);const catalog=await tariffCatalog(db),from=catKey(required(b.name,'la categoría')),rename=text(b.newName).slice(0,100).toLocaleUpperCase('es-ES');
+     const matches=catalog.filter(t=>catKey(t.name)===from);if(!matches.length)fail('Categoría no encontrada.',404);
      for(const t of matches){const v={...t,...(rename?{name:rename}:{}),...(b.group!=null?{group:text(b.group)||'Personalizado'}:{}),...(b.unit?{unit:b.unit==='day'?'day':'hour'}:{}),...(b.minHours!=null&&b.minHours!==''?{minHours:number(b.minHours,0,24)}:{}),...(b.active!=null?{active:b.active===true}:{}),revision:(t.revision||0)+1,updatedAt:now()};await db.put(key('tariffs',t.id),v);}
      await audit(db,actor,'tariff-category-sync','tariffs',matches[0].id,b.name+(rename?' → '+rename:''));return {count:matches.length};
     }
@@ -1338,7 +1349,7 @@ export function createOfficeApi(storage,env={}){
       const name=required(b.name,'el nombre de la tarifa').slice(0,100);
       const catalog=await tariffCatalog(db);
       if(catalog.some(t=>(t.schedule||'Tarifa estándar 2026').toLowerCase()===name.toLowerCase()))fail('Ya existe una tarifa con este nombre.',409);
-      const source=text(b.source)||'Tarifa estándar 2026',base=catalog.filter(t=>(t.schedule||'Tarifa estándar 2026')===source&&t.active);const increase=Number(b.increasePercent??0);if(!Number.isFinite(increase)||increase<=-100||increase>500)fail('El incremento debe estar entre -99 % y 500 %.');const applyTo=['client','worker','both'].includes(b.applyTo)?b.applyTo:'client';
+      const source=text(b.source)||'Tarifa estándar 2026',base=catalog.filter(t=>(t.schedule||'Tarifa estándar 2026')===source);const increase=Number(b.increasePercent??0);if(!Number.isFinite(increase)||increase<=-100||increase>500)fail('El incremento debe estar entre -99 % y 500 %.');const applyTo=['client','worker','both'].includes(b.applyTo)?b.applyTo:'client';
       if(!base.length)fail('No hay categorías de la tarifa de origen.',409);
       if(base.length>100)fail('La tarifa supera 100 categorías.');
       const created=[];
