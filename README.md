@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v70
+
+- NOVA Office · **Mensajes unificados con bandejas**: Todas, Trabajadores (NOVA Crew), Clientes (NOVA Clientes) y Oficina (entre gestores). Cada bandeja con sus no leídos, nueva conversación con trabajadores, clientes o compañeros de oficina, y los envíos a grupos. Los mensajes de clientes ya no van en Peticiones.
+
 ## Novedades v69
 
 - **Ficha de cliente única**: Razón social, NIF/CIF, plazo de cobro, calle, CP, población, provincia y país, y contacto (persona, teléfono, correo y correo para facturas). Es la misma en el alta rápida, en la edición desde NOVA Office y en los datos fiscales de NOVA Clientes.
