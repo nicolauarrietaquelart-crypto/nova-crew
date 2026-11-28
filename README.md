@@ -1,5 +1,14 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v68
+
+- NOVA Clientes · servicio con pestañas: **Turnos actuales**, **Mi petición**, **Presupuesto**, **Lista de personal**, **Cierres provisionales** y **Valorar**. Desde el presupuesto aceptado hay enlace directo al servicio.
+- **Cambios del cliente aplicados solos**: al modificar turnos, horarios o personas, el servicio se actualiza al momento (ajusta horarios de los puestos y de las personas asignadas, añade puestos y retira los sobrantes sin asignar). Si sobra un puesto con persona asignada no se quita a nadie y queda avisado. La petición llega igualmente a Peticiones. En NOVA Office el servicio queda **resaltado** («Cambios del cliente» en la lista y aviso naranja dentro con el resumen y «Revisado»).
+- **Lista de personal**: el cliente la solicita y, cuando la oficina la comparte, la ve por día (nombre, perfil y horario) y la descarga en PDF.
+- **Mensajes** entre cliente y oficina: página Mensajes en NOVA Clientes y pestaña Mensajes en Peticiones de NOVA Office, con avisos de no leídos.
+- **Cierre provisional al cliente**: desde el servicio, la oficina envía el cierre de un día (turnos, personas, horas facturables, dietas e importe) y el cliente ve lo que lleva gastado.
+- **Valoración** del servicio al cerrarse: puntualidad, actitud, profesionalidad, coordinación y comunicación (1 a 5 estrellas) y comentario. Llega a Peticiones.
+
 ## Novedades v67
 
 - NOVA Clientes: **Mis pedidos** unifica peticiones, presupuestos y servicios. Cada pedido es una sola tarjeta que avanza Pedido → Presupuesto → Aceptado → Servicio → Facturado, con su estado y la acción que toca (modificar/anular, ver y responder el presupuesto, abrir el servicio, descargar la factura). Pestañas En curso / Terminados. El menú queda en Inicio, Nuevo pedido, Mis pedidos, Facturas y Datos fiscales.

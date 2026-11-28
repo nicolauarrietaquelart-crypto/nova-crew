@@ -253,7 +253,7 @@ async function view(db,actor){
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
  if(actor.role==='manager'){result.dietRates=await rows(db,'dietRates');result.vehicles=(await rows(db,'vehicles')).filter(v=>!v.archived);result.vehicleBookings=(await rows(db,'vehicleBookings')).filter(v=>!v.archived);}
- if(actor.role==='manager')Object.assign(result,{clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
+ if(actor.role==='manager')Object.assign(result,{clientMessages:await rows(db,'clientMessages'),serviceRatings:await rows(db,'serviceRatings'),clientDayReports:await rows(db,'clientDayReports'),clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
  return result;
 }
 function invoiceLines(input){if(!Array.isArray(input)||input.length<1||input.length>800)fail('Añade entre 1 y 800 líneas.');return input.map(l=>{const quantity=number(l.quantity,0.01,1e5),price=number(l.price,0,1e6),vat=number(l.vat,0,100);const net=money(quantity*price);return {description:required(l.description,'el concepto'),quantity,price,vat,net,tax:money(net*vat/100),...(l.sub===true||l.sub==='true'||l.sub==='1'?{sub:true}:{}),...(['day','diet'].includes(l.unit)?{unit:l.unit}:{})};});}
@@ -392,8 +392,43 @@ async function backfillRefs(db){if(await db.get('office/meta/refsBackfilled'))re
  await db.put('office/meta/refsBackfilled',now());}
 const crewBridge=createCrewBridge({rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween});
 const ON_CALL_PHONE='670 514 308';
-const clientArea=createClientArea({serviceFromQuote:(db,actor,b)=>serviceCreateCore(db,actor,b),rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone:ON_CALL_PHONE});
+const clientArea=createClientArea({applyClientChange,serviceFromQuote:(db,actor,b)=>serviceCreateCore(db,actor,b),rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone:ON_CALL_PHONE});
 const READ_ONLY_POST=new Set(['client-geocode','assignment-history','history','activity-by-service','geocode','crew-open']);
+/* v68 · Aplica al servicio el cambio de turnos pedido por el cliente (días, horarios y nº de personas).
+   Por grupo (día · perfil · tipo de trabajo): ajusta horarios de los puestos existentes, crea los que faltan y
+   retira los sobrantes sin asignar. Si sobran puestos con persona asignada no se quita a nadie: queda avisado. */
+async function applyClientChange(db,actor,service,rows){
+ const lines=(await rows0(db,'orderLines')).filter(l=>l.serviceId===service.id&&!l.archived&&l.status!=='cancelled');
+ const asg=(await rows0(db,'assignments')).filter(a=>a.serviceId===service.id&&!a.archived&&a.status!=='rejected');
+ const blocks=(await rows0(db,'serviceBlocks')).filter(b=>b.serviceId===service.id&&!b.archived);
+ const up=s=>String(s||'').toUpperCase();const hand=c=>/^HAND (A|B|C1|M)$/i.test(c||'');
+ const gk=(date,cat)=>[date,hand(cat)||cat==='HAND'?'HAND':cat].join('|');
+ const groups=new Map();for(const l of lines){const k=gk(l.date,l.categoryId,l.serviceType);(groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k)).old.push(l);}
+ for(const r of rows){const k=gk(r.date,r.categoryId,r.serviceType);const g=groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k);for(let i=0;i<r.quantity;i++)g.slots.push(r);}
+ const out={added:0,removed:0,retimed:0,blocked:[]};
+ const dates=rows.map(r=>r.date).concat(rows.map(r=>r.endDate||r.date));if(dates.length){const mn=dates.slice().sort()[0],mx=dates.slice().sort().at(-1);if(mn<service.date||mx>service.endDate){service={...service,date:mn<service.date?mn:service.date,endDate:mx>service.endDate?mx:service.endDate,revision:service.revision+1,updatedAt:now()};await db.put(key('services',service.id),service);}}
+ for(const g of groups.values()){
+  const assignedOf=l=>asg.find(a=>a.orderLineId===l.id);
+  g.old.sort((a,b)=>(assignedOf(a)?0:1)-(assignedOf(b)?0:1)||(a.start).localeCompare(b.start));
+  g.slots.sort((a,b)=>a.start.localeCompare(b.start));
+  const n=Math.min(g.old.length,g.slots.length);
+  for(let i=0;i<n;i++){const l=g.old[i],s=g.slots[i];const endDate=s.end<=s.start?new Date(Date.parse(s.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):s.date;
+   if(l.start===s.start&&l.end===s.end&&l.date===s.date)continue;
+   await db.put(key('orderLines',l.id),{...l,start:s.start,end:s.end,date:s.date,endDate,revision:l.revision+1,updatedAt:now()});
+   const a=assignedOf(l);if(a){try{await saveEntity(db,actor,'assignments',{...a,start:s.start,end:s.end,date:s.date,endDate,revision:a.revision});}catch(e){out.blocked.push((a.role||'')+' '+a.date+': '+e.message);}}
+   out.retimed++;}
+  for(let i=n;i<g.slots.length;i++){const s=g.slots[i],tpl=g.old[0]||lines.find(l=>l.date===s.date)||lines[0];
+   const blk=blocks.find(b=>b.date===s.date&&up(b.serviceType)===up(s.serviceType))||blocks.find(b=>b.date===s.date)||null;
+   const cat=hand(s.categoryId)||s.categoryId==='HAND'?(tpl&&hand(tpl.categoryId)?tpl.categoryId:'HAND B'):s.categoryId;
+   try{await saveEntity(db,actor,'orderLines',{serviceId:service.id,blockId:blk?.id||'',categoryId:cat,serviceType:up(s.serviceType)||tpl?.serviceType||'MONTAJE',team:tpl?.team||'',placeId:blk?.placeId||'',date:s.date,start:s.start,end:s.end,endDate:s.end<=s.start?new Date(Date.parse(s.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):s.date,pause:tpl?.pause||0,dietCount:tpl?.dietCount||0,notes:'Añadido por el cliente'});out.added++;}
+   catch(e){out.blocked.push('No se pudo añadir '+s.date+' '+s.start+': '+e.message);}}
+  for(let i=n;i<g.old.length;i++){const l=g.old[i];if(assignedOf(l)){out.blocked.push('Sobra 1 puesto con persona asignada · '+l.role+' · '+l.date+' '+l.start+'–'+l.end);continue;}
+   await db.put(key('orderLines',l.id),{...l,archived:true,revision:l.revision+1,updatedAt:now()});out.removed++;}
+ }
+ const sv=await db.get(key('services',service.id));await db.put(key('services',service.id),{...sv,clientChangedAt:now(),clientChangeUnseen:true});
+ return out;
+}
+const rows0=(db,kind)=>rows(db,kind);
 /* v61 · creación de servicio (también desde la aceptación del cliente en su área) */
 async function serviceCreateCore(db,actor,b){
       const info=b.service||{},quoteId=text(b.quoteId),quote=quoteId?await record(db,'quotes',quoteId):null;
@@ -526,7 +561,7 @@ export function createOfficeApi(storage,env={}){
   }
   const {actor,sessionKey}=await auth(req);
   /* Una sola sesión por navegador: si en otra pestaña se entró como gestor o trabajador, el Área Clientes lo avisa claro. */
-  if(actor.role!=='client'&&op.startsWith('client-')&&!['client-user','client-request-update','client-names-toggle'].includes(op))fail('En este navegador has iniciado sesión con otra cuenta (gestor o trabajador). Vuelve a entrar en el Área Clientes con el usuario del cliente.',409);
+  if(actor.role!=='client'&&op.startsWith('client-')&&!['client-user','client-request-update','client-names-toggle','client-message-reply','client-messages-seen','client-day-report','client-change-seen'].includes(op))fail('En este navegador has iniciado sesión con otra cuenta (gestor o trabajador). Vuelve a entrar en el Área Clientes con el usuario del cliente.',409);
   /* El cliente solo accede a su área: nada de las operaciones de gestoría ni de trabajadores. */
   if(actor.role==='client'){
    if(req.method==='GET'&&op==='state')return reply(await clientArea.view(storage,actor));
@@ -588,6 +623,25 @@ export function createOfficeApi(storage,env={}){
     const value={...r,status:b.status,managerNote:text(b.managerNote??r.managerNote,2000),handledBy:actor.name,handledAt:now(),revision:r.revision+1,updatedAt:now()};
     await db.put(key('clientRequests',r.id),value);await audit(db,actor,'client-request-'+b.status,'clientRequests',r.id,r.title);return {record:value};
    }
+   if(op==='client-message-reply'){
+    managerOnly(actor);const c=await record(db,'clients',required(b.clientId,'el cliente'));const t=text(b.text,3000).trim();if(!t)fail('Escribe la respuesta.');
+    const m={id:uid(),clientId:c.id,from:'office',authorName:actor.name,text:t,serviceId:text(b.serviceId),createdAt:now(),readByClient:false,readByOffice:true};await db.put(key('clientMessages',m.id),m);
+    for(const x of (await rows(db,'clientMessages')).filter(x=>x.clientId===c.id&&x.from==='client'&&!x.readByOffice))await db.put(key('clientMessages',x.id),{...x,readByOffice:true});
+    await audit(db,actor,'client-message-reply','clients',c.id,t.slice(0,120));return {record:m};
+   }
+   if(op==='client-messages-seen'){managerOnly(actor);for(const x of (await rows(db,'clientMessages')).filter(x=>x.clientId===b.clientId&&x.from==='client'&&!x.readByOffice))await db.put(key('clientMessages',x.id),{...x,readByOffice:true});return {};}
+   if(op==='client-day-report'){
+    /* Cierre provisional de un día para el cliente: horas facturables y dietas por turno, con lo gastado hasta ahora. */
+    managerOnly(actor);const s=await record(db,'services',required(b.serviceId,'el servicio'));const d=date(b.date);
+    const as=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&a.date===d&&!a.archived&&a.status!=='rejected'&&(a.clientUnits??a.billableHours??a.hours)>0);
+    if(!as.length)fail('Ese día no tiene horas para cerrar.');
+    const g=new Map();for(const a of as){const role=/^HAND (A|B|C1|M)$/i.test(a.role||'')?a.role:a.role;const k=[a.start,a.end,role].join('|');const x=g.get(k)||{start:a.start,end:a.end,role,people:0,hours:0,diets:0,amount:0};x.people++;const u=Number(a.clientUnits??a.billableHours??a.hours??0);x.hours=money(x.hours+u);x.diets+=a.noShow?0:Number(a.dietCount||0);x.amount=money(x.amount+u*Number(a.chargeRate||0)+dietCharge(a));g.set(k,x);}
+    const rowsOut=[...g.values()].sort((a,b)=>a.start.localeCompare(b.start)),net=money(rowsOut.reduce((n,r)=>n+r.amount,0));
+    const old=(await rows(db,'clientDayReports')).find(r=>r.serviceId===s.id&&r.date===d);
+    const value={id:old?.id||uid(),serviceId:s.id,clientId:s.clientId,date:d,rows:rowsOut,net,vat:Number((await settings(db)).vat??21),sentAt:now(),sentBy:actor.name,revision:(old?.revision||0)+1};
+    await db.put(key('clientDayReports',value.id),value);await audit(db,actor,'client-day-report','services',s.id,d+' · '+net);return {record:value};
+   }
+   if(op==='client-change-seen'){managerOnly(actor);const s=await record(db,'services',required(b.serviceId,'el servicio'));await db.put(key('services',s.id),{...s,clientChangeUnseen:false});return {};}
    if(op==='client-names-toggle'){
     managerOnly(actor);const s=await record(db,'services',required(b.serviceId,'el servicio'));
     const value={...s,showWorkerNames:!!b.show,revision:s.revision+1,updatedAt:now()};await db.put(key('services',s.id),value);

@@ -3,7 +3,7 @@
    salvo que la gestoría lo active), facturas emitidas y sus datos fiscales. Nunca ve costes internos. */
 
 export function createClientArea(h){
- const {serviceFromQuote,rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone}=h;
+ const {applyClientChange,serviceFromQuote,rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone}=h;
 
  const STATUS_OPEN=['pending','in_review'];
  const clientOf=async(db,actor)=>{const c=await record(db,'clients',actor.clientId);if(c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',403);return c;};
@@ -26,6 +26,9 @@ export function createClientArea(h){
  async function view(db,actor){
   const client=await clientOf(db,actor),cfg=await settings(db),card=await rateCard(db,client),vat=Number(cfg.vat??21);
   const requests=(await rows(db,'clientRequests')).filter(r=>r.clientId===client.id&&!r.archived).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  const dayReports=(await rows(db,'clientDayReports')).filter(r=>r.clientId===client.id&&!r.archived);
+  const ratings=(await rows(db,'serviceRatings')).filter(r=>r.clientId===client.id);
+  const messages=(await rows(db,'clientMessages')).filter(m=>m.clientId===client.id).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
   const quotes=(await rows(db,'quotes')).filter(q=>q.clientId===client.id&&!q.archived&&q.status!=='draft').map(q=>({contactName:q.contactName||'',contactPhone:q.contactPhone||'',id:q.id,ref:q.ref||'',number:q.number,status:q.status,date:q.date,dueDate:q.dueDate,serviceName:q.serviceName||'',serviceVenue:q.serviceVenue||'',serviceId:q.serviceId||'',lines:q.lines,net:q.net,tax:q.tax,total:q.total,notes:q.notes||'',issuer:q.issuer||null,customer:q.customer||null,respondedAt:q.clientRespondedAt||'',clientComment:q.clientComment||'',revision:q.revision,
    staffPlan:(q.staffPlan||[]).map(x=>({quantity:x.quantity,role:x.role,serviceType:x.serviceType,date:x.date,endDate:x.endDate,start:x.start,end:x.end,pause:x.pause,locationName:x.locationName||''}))})).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const invoices=(await rows(db,'invoices')).filter(i=>i.clientId===client.id&&!i.archived&&i.status!=='draft').map(i=>({id:i.id,number:i.number,status:i.status,date:i.date,dueDate:i.dueDate,serviceId:i.serviceId||'',lines:i.lines,net:i.net,tax:i.tax,total:i.total,paid:i.paid||0,notes:i.notes||'',issuer:i.issuer||null,customer:i.customer||null})).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -47,12 +50,18 @@ export function createClientArea(h){
    plan=plan.map(p=>{const hand=isHand(p.role);return {...p,categoryId:hand?'HAND':p.categoryId,role:clientRole(p.role,p.needsVehicle)};});
    plan=plan.slice().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
    const names=s.showWorkerNames?asg.filter(a=>a.serviceId===s.id).map(a=>workers.get(a.workerId)?.name).filter(Boolean).sort():[];
-   return {id:s.id,ref:s.ref||'',name:s.name,venue:s.venue||'',date:s.date,endDate:s.endDate||s.date,status:s.status==='cancelled'?'cancelled':'active',showWorkerNames:!!s.showWorkerNames,workerNames:names,positions:plan,quoteId:q?.id||'',pendingChange:requests.some(r=>r.serviceId===s.id&&r.type==='change'&&['pending','in_review'].includes(r.status))};
+   /* Lista de personal (solo si la gestoría la comparte): quién, qué día, horario y perfil. */
+   const staff=s.showWorkerNames?asg.filter(a=>a.serviceId===s.id&&!a.noShow).map(a=>({date:a.date,start:a.start,end:a.end,role:/^HAND (A|B|C1|M)$/i.test(a.role||'')?'HAND':(a.role||''),name:workers.get(a.workerId)?.name||''})).filter(x=>x.name).sort((x,y)=>(x.date+x.start+x.name).localeCompare(y.date+y.start+y.name)):[];
+   const rq=q?requests.find(r=>r.quoteId===q.id&&r.type==='quote'):null;
+   const closed=s.status==='completed'||s.settlementStatus==='confirmed';
+   const reports=dayReports.filter(d=>d.serviceId===s.id).sort((a,b)=>a.date.localeCompare(b.date)).map(({sentBy,...d})=>d);
+   const rating=ratings.find(r=>r.serviceId===s.id)||null;
+   return {id:s.id,ref:s.ref||'',name:s.name,venue:s.venue||'',date:s.date,endDate:s.endDate||s.date,status:s.status==='cancelled'?'cancelled':closed?'closed':'active',showWorkerNames:!!s.showWorkerNames,workerNames:names,staff,request:rq?{id:rq.id,title:rq.title,lines:rq.lines,notes:rq.notes,contactName:rq.contactName,contactPhone:rq.contactPhone,createdAt:rq.createdAt}:null,reports,rating,namesRequested:requests.some(r=>r.serviceId===s.id&&r.type==='names'&&['pending','in_review'].includes(r.status)),positions:plan,quoteId:q?.id||'',pendingChange:requests.some(r=>r.serviceId===s.id&&r.type==='change'&&['pending','in_review'].includes(r.status))};
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const {passwordHash,salt,iterations,...user}=actor;
   /* El cliente nunca ve la tarifa aplicada: solo nombres de perfil, sin precios. Los importes llegan en el presupuesto emitido. */
   const categories=clientCards(card).map(({price,minHours,...c})=>c);
-  return {ok:true,user,client:{...client},company:{name:cfg.name,phone:cfg.phone,email:cfg.email,address:cfg.address,iban:cfg.iban||''},onCall:cfg.emergencyPhone||onCallPhone,vat,categories,requests,quotes,services,invoices};
+  return {ok:true,user,client:{...client},company:{name:cfg.name,phone:cfg.phone,email:cfg.email,address:cfg.address,iban:cfg.iban||''},onCall:cfg.emergencyPhone||onCallPhone,vat,categories,requests,quotes,services,invoices,messages};
  }
 
  function cleanLines(input){
@@ -96,7 +105,9 @@ export function createClientArea(h){
     const v=(await view(db,actor)).services.find(x=>x.id===s.id);before=(v?.positions||[]).map(({location,...x})=>x);
 }
    if(type==='change'&&!message&&!lines.length)fail('Describe el cambio que necesitas.');
-   const value={id:uid(),clientId:client.id,type,status:'pending',serviceId:s.id,title:(type==='names'?'Nombres del personal · ':'Cambio de turnos · ')+s.name,notes:message||(type==='names'?'El cliente solicita conocer los nombres del personal asignado.':''),lines,before,createdAt:now(),createdBy:actor.id,revision:1};
+   /* v68 · el cambio se aplica solo en el servicio y además llega a la oficina */
+   let applied=null;if(type==='change'&&lines.length&&s.status!=='cancelled'&&s.settlementStatus!=='confirmed')applied=await applyClientChange(db,{...actor,role:'manager',name:'NOVA Clientes · '+client.name},s,lines);
+   const value={id:uid(),clientId:client.id,type,status:'pending',serviceId:s.id,title:(type==='names'?'Lista de personal · ':'Cambio de turnos · ')+s.name,notes:message||(type==='names'?'El cliente solicita la lista del personal.':''),lines,before,applied:applied||null,createdAt:now(),createdBy:actor.id,revision:1};
    await db.put(key('clientRequests',value.id),value);await audit(db,actor,'client-'+type,'services',s.id,message.slice(0,200));return {record:value};
   }
   if(name==='client-quote-respond'){
@@ -116,6 +127,22 @@ export function createClientArea(h){
    await db.put(key('clientRequests',note.id),note);
    for(const r of (await rows(db,'clientRequests')).filter(r=>r.quoteId===q.id&&r.type==='quote'&&r.status==='quoted'))await db.put(key('clientRequests',r.id),{...r,status:b.status==='accepted'?'accepted':'rejected',updatedAt:now(),revision:r.revision+1});
    await audit(db,actor,'quote-status','quotes',q.id,(b.status==='accepted'?'Aceptado':'Rechazado')+' por el cliente desde su área');return {record:value};
+  }
+  if(name==='client-message'){
+   const t=text(b.text,3000).trim();if(!t)fail('Escribe el mensaje.');let serviceId='';if(b.serviceId){const s=await record(db,'services',b.serviceId);if(s.clientId!==client.id)fail('Servicio no encontrado.',404);serviceId=s.id;}
+   const m={id:uid(),clientId:client.id,from:'client',authorName:actor.name,text:t,serviceId,createdAt:now(),readByOffice:false};await db.put(key('clientMessages',m.id),m);await audit(db,actor,'client-message','clients',client.id,t.slice(0,120));return {record:m};
+  }
+  if(name==='client-messages-read'){for(const m of (await rows(db,'clientMessages')).filter(m=>m.clientId===client.id&&m.from==='office'&&!m.readByClient))await db.put(key('clientMessages',m.id),{...m,readByClient:true});return {};}
+  if(name==='client-rating'){
+   const s=await record(db,'services',required(b.serviceId,'el servicio'));if(s.clientId!==client.id||s.archived)fail('Servicio no encontrado.',404);
+   const invoicedS=(await rows(db,'invoices')).some(i=>i.serviceId===s.id&&!i.archived&&i.status!=='draft');
+   if(!(s.status==='completed'||s.settlementStatus==='confirmed'||invoicedS))fail('Podrás valorar el servicio cuando esté cerrado.',409);
+   const ASPECTS=['puntualidad','actitud','profesionalidad','coordinacion','comunicacion'];const scores={};for(const k of ASPECTS){const v=Number(b.scores?.[k]);if(!Number.isInteger(v)||v<1||v>5)fail('Puntúa todos los aspectos de 1 a 5.');scores[k]=v;}
+   const old=(await rows(db,'serviceRatings')).find(r=>r.serviceId===s.id);const avg=Math.round(ASPECTS.reduce((n,k)=>n+scores[k],0)/ASPECTS.length*10)/10;
+   const value={id:old?.id||uid(),serviceId:s.id,clientId:client.id,scores,average:avg,comment:text(b.comment,2000),createdAt:old?.createdAt||now(),updatedAt:now(),by:actor.name};
+   await db.put(key('serviceRatings',value.id),value);
+   const note={id:uid(),clientId:client.id,type:'rating',status:'pending',serviceId:s.id,title:'Valoración '+avg+'/5 · '+s.name,notes:ASPECTS.map(k=>k+': '+scores[k]).join(' · ')+(value.comment?'\n'+value.comment:''),lines:[],createdAt:now(),createdBy:actor.id,revision:1};
+   await db.put(key('clientRequests',note.id),note);await audit(db,actor,'client-rating','services',s.id,String(avg));return {record:value};
   }
   fail('Operación no disponible en el área de cliente.',403);
  }
