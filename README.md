@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v74
+
+- **NOVA Crew**: un turno ya fichado (entrada y salida) sigue en «Mis servicios» como «Turno terminado» hasta que acaba el día en que termina el turno. El servicio solo se cierra en la app cuando la gestoría certifica la liquidación (o si se cancela); que el coordinador cierre el día ya no lo oculta.
+- **Liquidación sin esperar al coordinador**: la gestoría puede certificar aunque el coordinador no haya cerrado el día (coordinación normal o Crew Control) y aunque el servicio no esté marcado como finalizado. Antes de certificar avisa de los días sin cerrar y de los fichajes abiertos, que se cierran con la hora de fin prevista. El servicio queda finalizado automáticamente. Los cambios de horario siguen marcados como «Modificado».
+
 ## Novedades v73
 
 - **«No puedo asistir» es ahora una solicitud**: el turno no desaparece. El trabajador sigue asignado (con la etiqueta «Baja solicitada · pendiente de la oficina» y opción de anularla) hasta que la oficina la acepte.
