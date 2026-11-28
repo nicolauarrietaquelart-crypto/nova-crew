@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v65
+
+- Corregido: el aviso de «Nuevo cliente registrado» no desaparecía de Peticiones al marcarlo como gestionado (se guardaba con una clave distinta). Los avisos antiguos se arreglan solos al gestionarlos.
+- Inicios de sesión de NOVA Office, NOVA Crew y NOVA Clientes con mucho menos texto.
+- NOVA Clientes más limpio: inicio con «¿Necesitas personal?», barra compacta de urgencias, menos textos de ayuda y listas que se ven bien en el móvil.
+
 ## Novedades v64
 
 - La aplicación se llama **NOVA**, con tres ramas: **NOVA Office** (gestoría, `/`), **NOVA Crew** (trabajadores, `/empleado`) y **NOVA Clientes** (clientes, `/cliente`). Marca, títulos de pestaña y cabeceras actualizados.
