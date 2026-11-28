@@ -947,3 +947,17 @@ html,body,button,input,select,textarea,.btn,table{font-family:"Plus Jakarta Sans
 
 /* v64 · marca NOVA con sus tres ramas: NOVA Office · NOVA Crew · NOVA Clientes */
 .brand-branch{font-style:normal;font-weight:800;font-size:.62em;letter-spacing:.14em;color:#ff7a00;margin-left:.45em;vertical-align:.12em}
+
+/* v66 · Peticiones más claras */
+.cr-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.cr-filter{display:flex;gap:6px;flex-wrap:wrap}.cr-filter button{border:1px solid #e3e4e8;background:#fff;border-radius:99px;padding:7px 12px;font-weight:700;font-size:12.5px;cursor:pointer;color:#5b6069}.cr-filter button.on{background:#15171b;border-color:#15171b;color:#fff}.cr-filter b{opacity:.7;margin-left:4px}
+.cr-head{align-items:center}.cr-ic{width:42px;height:42px;border-radius:12px;background:#fff1e3;color:#ff6a00;display:grid;place-items:center;flex:none}.cr-ic svg{width:20px;height:20px}
+.cr-main{flex:1;min-width:0}.cr-who{display:block;color:#7a7f88;font-size:12.5px}.cr-who b{color:#15171b}.cr-main h3{margin:2px 0 0;font-size:18px}
+.cr-flag{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;background:#fff4d6;color:#8a5a00;border-radius:99px;padding:2px 8px}
+.cr-t-signup .cr-ic{background:#e8f0ff;color:#1d4ed8}.cr-t-change .cr-ic{background:#fff4d6;color:#a16207}.cr-t-quote-response .cr-ic{background:#e7f7ed;color:#0f7a3c}.cr-t-names .cr-ic{background:#f3e8ff;color:#7e22ce}
+.cr-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}.cr-chip{display:inline-flex;align-items:center;gap:6px;background:#f6f7f9;border-radius:10px;padding:7px 11px;font-size:13px;font-weight:600}.cr-chip svg{width:15px;height:15px;color:#8a8f98}
+.cr-more{margin:8px 0}.cr-more summary{cursor:pointer;font-weight:700;color:#ff6a00;font-size:13px;padding:4px 0}
+.cr-day{display:flex;flex-direction:column;gap:3px;padding:8px 0;border-bottom:1px dashed #eceef1;font-size:13px}.cr-day>b{font-size:13.5px}.cr-day em{font-style:normal;color:#b45200;font-weight:700}
+.cr-note{background:#fafafb;border-left:3px solid #ff9a3d;border-radius:8px;padding:10px 12px;margin:10px 0;white-space:pre-wrap}
+.cr-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #f1f1f4}
+.btn.danger-soft{color:#b42323;border-color:#f3c6c6;background:#fff}
