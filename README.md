@@ -1,5 +1,12 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v73
+
+- **«No puedo asistir» es ahora una solicitud**: el turno no desaparece. El trabajador sigue asignado (con la etiqueta «Baja solicitada · pendiente de la oficina» y opción de anularla) hasta que la oficina la acepte.
+- **Oficina en dos pasos**: 1) aceptar la baja y quitarle del servicio, o rechazarla (sigue asignado); 2) marcarla como justificada o no justificada (no presentado). El trabajador recibe un mensaje con la decisión. En el servicio, el puesto muestra «Baja solicitada · revisar».
+- **Cuándo hay que llamar a guardia**: si faltan menos de 48 h, o si hoy es sábado o domingo y el turno es como tarde el lunes. Un turno de fin de semana con más de 48 h de margen se puede pedir por la app.
+- Botón «No puedo asistir» rediseñado.
+
 ## Novedades v72
 
 - **Trabajadores › Externos**: nueva pestaña con el personal de empresas subcontratadas, agrupado en bloques por empresa (datos de contacto y coste/hora opcional). Se añaden nombres directamente en cada bloque; se pueden editar o quitar personas y empresas.

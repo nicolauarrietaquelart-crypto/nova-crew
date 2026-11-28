@@ -1027,3 +1027,16 @@ button.ghost-danger{color:#b42323!important;border-color:#f3c6c6!important;backg
 .ext-tabs button b{margin-left:4px;color:var(--muted,#6b7280)}
 .ext-tabs button.on{background:#111827;color:#fff;border-color:#111827}.ext-tabs button.on b{color:#cbd5e1}
 .ext-tag{display:inline-block!important;margin-top:3px;font-size:11px;font-weight:600;color:#4f46e5;background:#eef2ff;border-radius:6px;padding:1px 7px}
+
+/* v73 · Solicitud de baja */
+button.wd-btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:999px;border:1px solid #f6caca!important;background:linear-gradient(180deg,#fff,#fff6f6)!important;color:#c02626!important;font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;box-shadow:0 1px 2px rgba(192,38,38,.08),0 4px 14px rgba(192,38,38,.08);transition:transform .15s,box-shadow .15s,background .15s}
+button.wd-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+button.wd-btn:hover{background:#fdecec!important;transform:translateY(-1px);box-shadow:0 2px 4px rgba(192,38,38,.1),0 8px 20px rgba(192,38,38,.14)}
+button.wd-btn:active{transform:none}
+.wd-pending{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#fff4e0;border:1px solid #ffd59e;color:#9a5300;font-weight:700;font-size:13px}
+button.wd-undo{height:36px!important;padding:0 14px!important;border-radius:999px!important;font-size:13px!important}
+.wd-info{background:#eef6ff;border:1px solid #c9defa;color:#1d4f8a;border-radius:12px;padding:10px 12px;font-size:13.5px}
+.sa-item .sa-step{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b7280;margin:6px 0 2px}
+.sa-item.removed{border-color:#c9defa}
+.wd-tag{display:inline-block!important;margin-top:3px;font-size:11px;font-weight:700;color:#9a5300;background:#fff4e0;border:1px solid #ffd59e;border-radius:6px;padding:1px 7px;cursor:pointer}
+button.wd-undo{background:#fff!important;border:1px solid #e5e7eb!important;color:#374151!important;font-weight:700!important;box-shadow:none!important;outline:none!important;font-family:inherit!important;cursor:pointer}button.wd-undo:hover{background:#f3f4f6!important}

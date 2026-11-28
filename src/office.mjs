@@ -260,6 +260,14 @@ async function view(db,actor){
 }
 function invoiceLines(input){if(!Array.isArray(input)||input.length<1||input.length>800)fail('Añade entre 1 y 800 líneas.');return input.map(l=>{const quantity=number(l.quantity,0.01,1e5),price=number(l.price,0,1e6),vat=number(l.vat,0,100);const net=money(quantity*price);return {description:required(l.description,'el concepto'),quantity,price,vat,net,tax:money(net*vat/100),...(l.sub===true||l.sub==='true'||l.sub==='1'?{sub:true}:{}),...(['day','diet'].includes(l.unit)?{unit:l.unit}:{})};});}
 function totals(lines){const net=money(lines.reduce((n,l)=>n+l.net,0)),tax=money(lines.reduce((n,l)=>n+l.tax,0));return {net,tax,total:money(net+tax)};}
+// v73 · Hay que avisar por teléfono si faltan < 48 h, o si hoy (Madrid) es sábado/domingo y el turno es como tarde el lunes siguiente.
+export function withdrawNeedsCall(a,nowMs){
+ const startMs=Date.parse(madridISO(a.date,a.start));if(startMs-nowMs<48*3600000)return true;
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(nowMs));
+ const dow=new Date(today+'T12:00:00Z').getUTCDay();if(dow!==0&&dow!==6)return false;
+ const mon=new Date(Date.parse(today+'T12:00:00Z')+(dow===6?2:1)*86400000).toISOString().slice(0,10);
+ return a.date<=mon;
+}
 function personInput(b){return {name:required(b.name,'el nombre'),taxId:text(b.taxId,40),email:text(b.email),phone:text(b.phone,40),address:text(b.address,500),notes:text(b.notes,3000),active:b.active!==false};}
 async function saveEntity(db,actor,kind,b){
  managerOnly(actor);if(kind==='expenses')fail('Los gastos de empresa no se gestionan desde el área operativa.',403);if(!['clients','workers','services','assignments','invoices','quotes','tariffs','orderLines','externalCompanies'].includes(kind))fail('Tipo de registro incorrecto.');
@@ -1387,27 +1395,50 @@ export function createOfficeApi(storage,env={}){
     if(actor.role!=='manager'&&a.status==='confirmed'&&b.status==='rejected')fail('Ya confirmaste este turno. Usa «No puedo asistir» e indica el motivo.',409);await db.put(key('assignments',a.id),{...a,status:b.status,revision:a.revision+1,updatedAt:now()});await audit(db,actor,b.status,'assignments',a.id);return {};
    }
    if(op==='assignment-withdraw'){
-    /* v71 · Baja de un turno ya confirmado: motivo obligatorio. Con menos de 48 h o en fin de semana, solo por teléfono a guardia. */
+    /* v73 · Solicitud de baja de un turno confirmado. El turno NO se quita: la oficina lo revisa y decide.
+       Por teléfono a guardia si faltan menos de 48 h, o si hoy es fin de semana y el turno es como tarde el lunes. */
     const a=await record(db,'assignments',required(b.id,'el turno'));if(!actor.workerId||a.workerId!==actor.workerId)fail('Solo puedes darte de baja de tus turnos.',403);
     if(a.archived||a.status==='rejected')fail('Este turno ya no está asignado.',409);if(a.checkIn)fail('Ya has fichado en este turno.',409);
-    const startMs=Date.parse(madridISO(a.date,a.start)),dow=new Date(a.date+'T12:00:00Z').getUTCDay();
-    if(startMs-Date.now()<48*3600000||dow===0||dow===6)fail('Con menos de 48 h de antelación o en fin de semana tienes que avisar por teléfono a guardia: '+ON_CALL_PHONE+'.',409);
+    if(a.withdrawRequested)fail('Ya has enviado una solicitud de baja para este turno. La oficina la está revisando.',409);
+    if(withdrawNeedsCall(a,Date.now()))fail('Con menos de 48 h de antelación, o en fin de semana para un turno de hasta el lunes, tienes que avisar por teléfono a guardia: '+ON_CALL_PHONE+'.',409);
     const category=required(b.category,'el motivo'),reason=required(b.reason,'la explicación del motivo').slice(0,1000);
-    const stamp=now(),value={...a,status:'rejected',withdrawn:true,withdrawCategory:text(category,60),withdrawReason:reason,withdrawnAt:stamp,revision:a.revision+1,updatedAt:stamp};
-    await db.put(key('assignments',a.id),value);if(a.vehicle)await syncAssignmentVehicle(db,actor,{...value,archived:true},'');
+    const stamp=now(),value={...a,withdrawRequested:true,withdrawCategory:text(category,60),withdrawReason:reason,withdrawRequestedAt:stamp,revision:a.revision+1,updatedAt:stamp};
+    await db.put(key('assignments',a.id),value);
     const s=await db.get(key('services',a.serviceId)),w=await db.get(key('workers',a.workerId));
     const alert={id:uid(),type:'withdrawal',status:'open',assignmentId:a.id,workerId:a.workerId,serviceId:a.serviceId,date:a.date,start:a.start,end:a.end,role:a.role,category:value.withdrawCategory,reason,createdAt:stamp};
     await db.put(key('staffAlerts',alert.id),alert);
     const mgr=(await rows(db,'users')).find(u=>u.role==='manager'&&u.active);
-    if(mgr){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:mgr.id,content:'⚠️ BAJA: no podré asistir a '+(s?.name||'servicio')+' el '+dmy(a.date)+' ('+a.start+'–'+a.end+', '+(a.role||'')+'). Motivo: '+value.withdrawCategory+' — '+reason,createdAt:stamp});}
-    await audit(db,actor,'withdraw','assignments',a.id,value.withdrawCategory+': '+reason.slice(0,120)+(w?' · '+w.name:''));return {record:value};
+    if(mgr){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:mgr.id,content:'⚠️ SOLICITUD DE BAJA: no podré asistir a '+(s?.name||'servicio')+' el '+dmy(a.date)+' ('+a.start+'–'+a.end+', '+(a.role||'')+'). Motivo: '+value.withdrawCategory+' — '+reason,createdAt:stamp});}
+    await audit(db,actor,'withdraw-request','assignments',a.id,value.withdrawCategory+': '+reason.slice(0,120)+(w?' · '+w.name:''));return {record:value};
+   }
+   if(op==='assignment-withdraw-cancel'){
+    const a=await record(db,'assignments',required(b.id,'el turno'));if(!actor.workerId||a.workerId!==actor.workerId)fail('Solo puedes gestionar tus turnos.',403);
+    if(!a.withdrawRequested||a.status==='rejected')fail('No hay ninguna solicitud de baja pendiente.',409);
+    const stamp=now(),value={...a,withdrawRequested:false,revision:a.revision+1,updatedAt:stamp};await db.put(key('assignments',a.id),value);
+    for(const al of (await rows(db,'staffAlerts')).filter(x=>x.assignmentId===a.id&&x.status==='open'))await db.put(key('staffAlerts',al.id),{...al,status:'cancelled',resolvedAt:stamp,resolvedBy:actor.name});
+    await audit(db,actor,'withdraw-cancel','assignments',a.id,'');return {record:value};
    }
    if(op==='staff-alert-resolve'){
     managerOnly(actor);const al=await record(db,'staffAlerts',required(b.id,'el aviso'));
-    if(!['justified','unjustified','replaced','open'].includes(b.status))fail('Estado no válido.');
-    const value={...al,status:b.status,resolvedBy:actor.name,resolvedAt:now(),note:text(b.note,500)};await db.put(key('staffAlerts',al.id),value);
-    const a=await db.get(key('assignments',al.assignmentId));if(a)await db.put(key('assignments',a.id),{...a,withdrawUnjustified:b.status==='unjustified',revision:a.revision+1,updatedAt:now()});
-    await audit(db,actor,'staff-alert-'+b.status,'workers',al.workerId,al.reason.slice(0,120));return {record:value};
+    if(!['removed','declined','justified','unjustified','replaced'].includes(b.status))fail('Estado no válido.');
+    const stamp=now(),a=await db.get(key('assignments',al.assignmentId));
+    if(b.status==='declined'&&al.status!=='open')fail('Esta baja ya se ha aceptado.',409);
+    let removed=!!al.removed||al.status==='replaced';
+    if(a&&b.status!=='declined'&&!removed&&a.status!=='rejected'&&!a.archived){
+     if(a.checkIn)fail('El trabajador ya ha fichado en este turno.',409);
+     const value={...a,status:'rejected',withdrawRequested:false,withdrawn:true,withdrawnAt:stamp,revision:a.revision+1,updatedAt:stamp};
+     await db.put(key('assignments',a.id),value);if(a.vehicle)await syncAssignmentVehicle(db,actor,{...value,archived:true},'');
+    }
+    if(b.status!=='declined')removed=true;
+    const status=b.status==='removed'?(al.status==='open'?'removed':al.status):b.status;
+    const value={...al,status,removed,resolvedBy:actor.name,resolvedAt:stamp,note:text(b.note,500)};await db.put(key('staffAlerts',al.id),value);
+    const cur=await db.get(key('assignments',al.assignmentId));
+    if(cur){const patch=b.status==='declined'?{withdrawRequested:false,withdrawDeclined:true}:{withdrawUnjustified:status==='unjustified'};await db.put(key('assignments',cur.id),{...cur,...patch,revision:cur.revision+1,updatedAt:stamp});}
+    if(al.status==='open'&&(b.status==='declined'||removed)){
+     const wu=(await rows(db,'users')).find(u=>u.workerId===al.workerId&&u.active),s=await db.get(key('services',al.serviceId));
+     if(wu){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:wu.id,content:(b.status==='declined'?'❌ No se ha aceptado tu solicitud de baja de ':'✅ Baja aceptada: ya no estás en ')+(s?.name||'el servicio')+' el '+dmy(al.date)+' ('+al.start+'–'+al.end+').'+(b.status==='declined'?' Sigues asignado al turno; si no puedes venir, llama a guardia: '+ON_CALL_PHONE+'.':''),createdAt:stamp});}
+    }
+    await audit(db,actor,'staff-alert-'+b.status,'workers',al.workerId,String(al.reason||'').slice(0,120));return {record:value};
    }
    if(op==='qr-issue'){
     const a=await record(db,'assignments',b.id);if(!actor.workerId||a.workerId!==actor.workerId||a.archived)fail('Solo puedes generar tu propio QR.',403);
