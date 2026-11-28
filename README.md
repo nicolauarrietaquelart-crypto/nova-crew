@@ -1,5 +1,12 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v69
+
+- **Ficha de cliente única**: Razón social, NIF/CIF, plazo de cobro, calle, CP, población, provincia y país, y contacto (persona, teléfono, correo y correo para facturas). Es la misma en el alta rápida, en la edición desde NOVA Office y en los datos fiscales de NOVA Clientes.
+- **Eliminar clientes** (papelera en la lista y en la ficha): borra también sus servicios, presupuestos y peticiones y desactiva su acceso. No se permite si tiene facturas emitidas.
+- **Eliminar servicios** también con fichajes o liquidación (escribiendo BORRAR para confirmar) y botón «Eliminar» dentro del servicio. Con factura emitida no se puede.
+- **Regularizaciones (R)**: en Cierre y facturación del servicio, cada línea de trabajador tiene un botón R para añadir importes (positivos o negativos) con concepto. Suman a la liquidación del trabajador y al coste del servicio; el cliente no los ve ni se facturan. El trabajador lo ve en sus liquidaciones.
+
 ## Novedades v68
 
 - NOVA Clientes · servicio con pestañas: **Turnos actuales**, **Mi petición**, **Presupuesto**, **Lista de personal**, **Cierres provisionales** y **Valorar**. Desde el presupuesto aceptado hay enlace directo al servicio.

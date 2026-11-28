@@ -47,6 +47,8 @@ const dietRatesFor=async(db,schedule)=>{const r=await db.get(key('dietRates',sch
 const dietPay=a=>a.noShow?0:Number(a.dietCount||0)*Number(a.dietWorkerRate??DIET_DEFAULT.workerRate);
 /* v55 · Plus de coordinación: 0,63 €/h al trabajador que coordina (no al Crew Head). No se cobra al cliente. */
 const COORD_PLUS=0.63;
+/* v69 · Regularizaciones: importes que la empresa suma o resta al trabajador en un turno. El cliente no los ve. */
+const regPay=a=>Math.round((a.regularizations||[]).reduce((n,r)=>n+Number(r.amount||0),0)*100)/100;
 const coordPay=a=>a.noShow?0:Math.round(Number(a.workerHours??a.hours??0)*Number(a.coordPlusRate||0)*100)/100;
 const dietCharge=a=>a.noShow?0:Number(a.dietCount||0)*Number(a.dietClientRate??DIET_DEFAULT.clientRate);
 const date = s => {const d=text(s,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(Date.parse(d+'T12:00:00Z'))||new Date(d+'T12:00:00Z').toISOString().slice(0,10)!==d)fail('Fecha incorrecta.');return d;};
@@ -208,7 +210,7 @@ function publicAssignment(a,actor){
  if(actor.role==='manager')return a;
  const {costRate,chargeRate,baseCostRate,baseChargeRate,clientHours,billableHours,clientUnits,workerHours,workerUnits,minimumHours,incrementPercent,settlementStatus,settledAt,noShowChargeApproved,...rest}=a;
  // Worker receives only their own gross remuneration and settlement state, never customer rates.
- if(actor.role!=='manager'&&a.workerId===actor.workerId)return {...rest,grossPay:a.settlementStatus==='confirmed'?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)):null,coordPlus:a.settlementStatus==='confirmed'?coordPay(a):null,payStatus:a.settlementStatus==='confirmed'?'confirmed':'pending'};
+ if(actor.role!=='manager'&&a.workerId===actor.workerId)return {...rest,grossPay:a.settlementStatus==='confirmed'?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:a.settlementStatus==='confirmed'?regPay(a):null,coordPlus:a.settlementStatus==='confirmed'?coordPay(a):null,payStatus:a.settlementStatus==='confirmed'?'confirmed':'pending'};
  return rest;
 }
 async function view(db,actor){
@@ -288,7 +290,9 @@ async function saveEntity(db,actor,kind,b){
     if(assigned&&['categoryId','date','endDate','start','end'].some(k=>String(b[k]??old[k])!==String(old[k])))fail('Esta plaza ya está asignada: modifica primero el turno del trabajador.',409);
     data={serviceId:service.id,categoryId:tariff.id,role:text(b.role)||tariff.name,serviceType:text(b.serviceType)||'Montaje',team:text(b.team),placeId:text(b.placeId),coordinatorId:text(b.coordinatorId),date:startDate,endDate,start,end,pause:number(b.pause??0,0,24),diets:b.diets===true||b.diets==='true'||b.diets==='1'||Number(b.dietCount||0)>0||(b.diets==null&&b.dietCount==null&&!!old?.diets),dietCount:b.dietCount!=null&&b.dietCount!==''?number(b.dietCount,0,3):(old?.dietCount??((b.diets===true||b.diets==='true')?1:0)),notes:text(b.notes,1500),status:b.status==='cancelled'?'cancelled':'open'};
    }
-   if(kind==='clients')data={...personInput(b),contact:text(b.contact),paymentDays:termDays(b.paymentDays)};
+   if(kind==='clients'){const f={legalName:text(b.legalName||b.name,200),street:text(b.street,250),postalCode:text(b.postalCode,12),city:text(b.city,80),province:text(b.province,80),country:text(b.country,80)||'España',billingEmail:text(b.billingEmail,200)};
+    const addr=f.street?[f.street,[f.postalCode,f.city].filter(Boolean).join(' '),f.province&&f.province!==f.city?f.province:'',f.country&&f.country!=='España'?f.country:''].filter(Boolean).join(', '):'';
+    data={...personInput(b),...f,...(addr?{address:addr}:{}),taxId:text(b.taxId,40).toUpperCase(),contact:text(b.contact),paymentDays:termDays(b.paymentDays)};}
  if(kind==='workers')data={...personInput(b),specialty:text(b.specialty),costRate:number(b.costRate),startDate:b.startDate?date(b.startDate):'',endDate:b.endDate?date(b.endDate):'',iban:text(b.iban,60),emergency:text(b.emergency),contractType:['eventual','indefinite','fixed_discontinuous'].includes(b.contractType)?b.contractType:'eventual',employmentNotes:text(b.employmentNotes,1500),...(Array.isArray(b.categories)?{defaultCatsApplied:true}:{}),...(Array.isArray(b.categories)?{categories:[...new Map(b.categories.map(c=>text(c,100)).filter(Boolean).map(c=>[categoryKey(c),c])).values()].slice(0,150)}:{})};
  if(kind==='services'){
   const client=await record(db,'clients',required(b.clientId,'el cliente'));if(!client.active||client.archived)fail('El cliente está inactivo.');
@@ -561,7 +565,7 @@ export function createOfficeApi(storage,env={}){
   }
   const {actor,sessionKey}=await auth(req);
   /* Una sola sesión por navegador: si en otra pestaña se entró como gestor o trabajador, el Área Clientes lo avisa claro. */
-  if(actor.role!=='client'&&op.startsWith('client-')&&!['client-user','client-request-update','client-names-toggle','client-message-reply','client-messages-seen','client-day-report','client-change-seen'].includes(op))fail('En este navegador has iniciado sesión con otra cuenta (gestor o trabajador). Vuelve a entrar en el Área Clientes con el usuario del cliente.',409);
+  if(actor.role!=='client'&&op.startsWith('client-')&&!['client-user','client-request-update','client-names-toggle','client-message-reply','client-messages-seen','client-day-report','client-change-seen','client-delete'].includes(op))fail('En este navegador has iniciado sesión con otra cuenta (gestor o trabajador). Vuelve a entrar en el Área Clientes con el usuario del cliente.',409);
   /* El cliente solo accede a su área: nada de las operaciones de gestoría ni de trabajadores. */
   if(actor.role==='client'){
    if(req.method==='GET'&&op==='state')return reply(await clientArea.view(storage,actor));
@@ -849,13 +853,37 @@ export function createOfficeApi(storage,env={}){
     if(op==='service-delete'){
      managerOnly(actor);const s=await record(db,'services',required(b.id,'el servicio'));revision(s,b);
      const as=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&!a.archived);
-     if(as.some(a=>a.checkIn))fail('Este servicio ya tiene fichajes: no se puede eliminar. Cancélalo o ciérralo.',409);
-     if(s.settlementStatus==='confirmed'||(await rows(db,'invoices')).some(i=>i.serviceId===s.id&&!i.archived))fail('Este servicio ya está liquidado o facturado: no se puede eliminar.',409);
+     const invs=(await rows(db,'invoices')).filter(i=>i.serviceId===s.id&&!i.archived);
+     /* v69 · Con fichajes o liquidación se puede borrar confirmando (force). Con factura emitida, nunca: es un documento contable. */
+     if(invs.some(i=>i.status!=='draft'))fail('Este servicio tiene una factura emitida: no se puede eliminar (anula antes la factura con una rectificativa).',409);
+     if(!b.force&&(as.some(a=>a.checkIn)||s.settlementStatus==='confirmed'))fail('Este servicio tiene fichajes o liquidación. Confirma el borrado definitivo.',428);
+     for(const i of invs)await db.put(key('invoices',i.id),{...i,archived:true,revision:(i.revision||0)+1,updatedAt:now()});
      const stamp=now(),arch=async(kind,r)=>db.put(key(kind,r.id),{...r,archived:true,revision:(r.revision||0)+1,updatedAt:stamp});
      for(const a of as){if(a.vehicle)await syncAssignmentVehicle(db,actor,{...a,archived:true},'');await arch('assignments',a);}
      for(const kind of ['orderLines','serviceBlocks','serviceDays','servicePlaces','serviceBlockOperators','offers'])for(const r of (await rows(db,kind)).filter(r=>r.serviceId===s.id&&!r.archived))await arch(kind,r);
      for(const r of (await rows(db,'vehicleBookings')).filter(r=>r.serviceId===s.id&&!r.archived))await arch('vehicleBookings',r);
      await arch('services',s);await audit(db,actor,'service-delete','services',s.id,(s.ref?s.ref+' · ':'')+s.name);return {};
+    }
+    if(op==='assignment-regularize'){
+     managerOnly(actor);const a=await record(db,'assignments',required(b.id,'el turno'));
+     const list=[...(a.regularizations||[])];
+     if(b.removeId){const i=list.findIndex(r=>r.id===b.removeId);if(i<0)fail('Regularización no encontrada.',404);list.splice(i,1);}
+     else{const amount=money(number(b.amount,-100000,100000));if(!amount)fail('Indica un importe distinto de 0.');list.push({id:uid(),concept:required(b.concept,'el concepto').slice(0,200),amount,by:actor.name,at:now()});}
+     const value={...a,regularizations:list,revision:a.revision+1,updatedAt:now()};await db.put(key('assignments',a.id),value);
+     const s=await db.get(key('services',a.serviceId));if(s?.settlementStatus==='confirmed'){const delta=regPay(value)-regPay(a);await db.put(key('services',s.id),{...s,settlementCost:money(Number(s.settlementCost||0)+delta),revision:s.revision+1});}
+     await audit(db,actor,'regularization','assignments',a.id,b.removeId?'Regularización eliminada':list.at(-1).concept+' · '+list.at(-1).amount);return {record:value};
+    }
+    if(op==='client-delete'){
+     managerOnly(actor);const c=await record(db,'clients',required(b.id,'el cliente'));
+     if((await rows(db,'invoices')).some(i=>i.clientId===c.id&&!i.archived&&i.status!=='draft'))fail('Este cliente tiene facturas emitidas: no se puede eliminar. Desactívalo en su ficha.',409);
+     const stamp=now(),arch=async(kind,r)=>db.put(key(kind,r.id),{...r,archived:true,revision:(r.revision||0)+1,updatedAt:stamp});
+     for(const s of (await rows(db,'services')).filter(s=>s.clientId===c.id&&!s.archived)){
+      for(const a of (await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&!a.archived)){if(a.vehicle)await syncAssignmentVehicle(db,actor,{...a,archived:true},'');await arch('assignments',a);}
+      for(const kind of ['orderLines','serviceBlocks','serviceDays','servicePlaces','serviceBlockOperators','offers','vehicleBookings','invoices'])for(const r of (await rows(db,kind)).filter(r=>r.serviceId===s.id&&!r.archived))await arch(kind,r);
+      await arch('services',s);}
+     for(const kind of ['quotes','clientRequests','invoices'])for(const r of (await rows(db,kind)).filter(r=>r.clientId===c.id&&!r.archived))await arch(kind,r);
+     for(const u of (await rows(db,'users')).filter(u=>u.role==='client'&&u.clientId===c.id&&u.active))await db.put(key('users',u.id),{...u,active:false,version:(u.version||1)+1});
+     await arch('clients',c);await audit(db,actor,'client-delete','clients',c.id,c.name);return {};
     }
     if(op==='diet-rate-set'){
      managerOnly(actor);const schedule=required(b.schedule,'la tarifa').slice(0,100);
@@ -1570,7 +1598,7 @@ export function createOfficeApi(storage,env={}){
      if(!aa.length)fail('No hay personal para liquidar.');
      if(aa.some(a=>a.checkIn&&!a.checkOut&&!a.noShow))fail('Hay trabajadores con fichaje abierto. Ciérralos o corrige los fichajes antes de liquidar.',409);
      const plus=await coordPlusIds(db);for(const a of aa)a.coordPlusRate=plus.has(a.id)?COORD_PLUS:0;
-     const stamp=now(),cost=money(aa.reduce((n,a)=>n+(a.workerUnits??a.workerHours??a.hours)*a.costRate+dietPay(a)+coordPay(a),0)),revenue=money(aa.reduce((n,a)=>n+(a.clientUnits??a.billableHours??a.hours)*a.chargeRate+dietCharge(a),0));
+     const stamp=now(),cost=money(aa.reduce((n,a)=>n+(a.workerUnits??a.workerHours??a.hours)*a.costRate+dietPay(a)+coordPay(a)+regPay(a),0)),revenue=money(aa.reduce((n,a)=>n+(a.clientUnits??a.billableHours??a.hours)*a.chargeRate+dietCharge(a),0));
      for(const a of aa)await db.put(key('assignments',a.id),{...a,settlementStatus:'confirmed',settledAt:stamp,revision:a.revision+1,updatedAt:stamp});
      await db.put(key('services',s.id),{...s,settlementStatus:'confirmed',settledAt:stamp,settlementCost:cost,settlementRevenue:revenue,...(s.closedBy?{}:{closedBy:actor.id,closedByName:actor.name}),revision:s.revision+1,updatedAt:stamp});
      await audit(db,actor,'settlement-confirm','services',s.id);return {cost,revenue,margin:money(revenue-cost)};

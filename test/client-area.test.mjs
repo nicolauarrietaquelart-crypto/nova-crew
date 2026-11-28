@@ -93,3 +93,15 @@ test('v68 · messages both ways, provisional day closing and rating after closin
  const s2=(await call('state',null,g)).body.services.find(x=>x.id===sv.id);await call('save',{kind:'services',record:{...s2,status:'completed'}},g);
  const rt=await call('client-rating',{serviceId:sv.id,scores:{puntualidad:5,actitud:5,profesionalidad:4,coordinacion:4,comunicacion:5},comment:'Genial'},c);assert.equal(rt.status,200,JSON.stringify(rt.body));assert.equal(rt.body.record.average,4.6);
 });
+test('v69 · regularizations go to the worker, not the client; clients can be deleted; client form fields are uniform',async()=>{
+ const {call,g}=await base();
+ const cl=(await call('save',{kind:'clients',record:{name:'Uniforme SL',taxId:'b9',street:'C/ Sol 1',postalCode:'08001',city:'Barcelona',province:'Barcelona'}},g)).body.record;
+ assert.equal(cl.address,'C/ Sol 1, 08001 Barcelona');assert.equal(cl.taxId,'B9');
+ const sv=(await call('save',{kind:'services',record:{name:'Reg',clientId:cl.id,venue:'X',date:'2026-12-01',endDate:'2026-12-01',start:'08:00',end:'12:00',required:1}},g)).body.record;
+ const w=(await call('save',{kind:'workers',record:{name:'W Reg',costRate:10,createAccess:false}},g)).body.record;
+ const a=(await call('save',{kind:'assignments',record:{serviceId:sv.id,workerId:w.id,role:'FORKLIFTER',categoryId:'FORKLIFTER',date:'2026-12-01',endDate:'2026-12-01',start:'08:00',end:'12:00',costRate:10,chargeRate:20}},g)).body.record;
+ const r=await call('assignment-regularize',{id:a.id,concept:'Transporte',amount:15},g);assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.record.regularizations[0].amount,15);
+ const r2=await call('assignment-regularize',{id:a.id,removeId:r.body.record.regularizations[0].id},g);assert.equal(r2.body.record.regularizations.length,0);
+ const d=await call('client-delete',{id:cl.id},g);assert.equal(d.status,200,JSON.stringify(d.body));
+ const st=(await call('state',null,g)).body;assert.ok(st.clients.find(c=>c.id===cl.id).archived);assert.ok(st.services.find(s=>s.id===sv.id).archived);
+});
