@@ -211,3 +211,11 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 @supports(padding:env(safe-area-inset-top)){body{padding-top:env(safe-area-inset-top,0px)}.cl-top{top:env(safe-area-inset-top,0px)!important}}
 .turno-grid .span3{grid-column:1/-1}
 .notify-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+/* v118 · otro perfil del turno: misma línea, justo debajo, sin recuadro */
+.xcat-row{grid-column:1/-1;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;background:none!important;border:0!important;padding:0!important;border-radius:0}
+.xcat-row label.grow{grid-column:span 2;min-width:0}
+.xcat-row .xcat-del{justify-self:start;width:40px;height:40px;border-radius:12px;border:1px solid #f1d0cc;background:#fff;color:#c4261d;display:grid;place-items:center;padding:0;cursor:pointer}
+.xcat-row .xcat-del svg{width:18px;height:18px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.xcat-add{border:0!important;background:none!important;color:#d9600a!important;padding:4px 0!important;font-weight:700;box-shadow:none!important}
+@media (max-width:1000px){.xcat-row{grid-template-columns:1fr 1fr}.xcat-row label.grow{grid-column:1/-1}}

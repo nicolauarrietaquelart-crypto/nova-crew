@@ -131,7 +131,7 @@ function dashboard(){
   (focus&&!isLive?'<div class="employee-countdown" id="next-countdown" data-date="'+esc(focus.date)+'" data-start="'+esc(focus.start)+'"></div>':'')+
   (isLive?'<div class="live-clock"><div><small>Entrada</small><strong>'+(focus.checkIn?stamp(focus.checkIn):'Pendiente')+'</strong></div><div><small>Salida prevista</small><strong>'+esc(focus.end)+'</strong></div></div>':'')+
   '<div class="actions-row">'+(focus&&focus.status==='pending'?btn('confirm','Confirmar turno',focus.id,'primary'):'')+(focus&&canClock(focus)?btn('open-clock',focus.checkIn?'Fichar salida':'Fichar entrada',focus.id,'primary'):'')+(focus?btn('detail','Ver detalles',focus.id):btn('go-availability','Indicar disponibilidad','','primary'))+(maps?'<a class="secondary btn-link" href="'+esc(maps)+'" target="_blank" rel="noopener noreferrer">Cómo llegar</a>':'')+'</div></div>'+
-  '<div class="employee-next-aside"><div><span>Esta semana</span><b>'+week.length+' turno'+(week.length===1?'':'s')+'</b></div><div><span>Horas previstas en '+esc(monthLabel(m).split(' ')[0].toLowerCase())+'</span><b>'+monthHours.toLocaleString('es-ES')+' h</b></div><div><span>Bruto del mes</span><b>'+(monthRows.some(a=>a.payStatus==='confirmed')?euro(monthGross):'Pendiente')+'</b></div><div><span>Mensajes nuevos</span><b>'+unreadCount()+'</b></div></div></section>';
+  '<div class="employee-next-aside"><div><span>Esta semana</span><b>'+week.length+' turno'+(week.length===1?'':'s')+'</b></div><div><span>Horas previstas en '+esc(monthLabel(m).split(' ')[0].toLowerCase())+'</span><b>'+monthHours.toLocaleString('es-ES')+' h</b></div><div><span>Mensajes nuevos</span><b>'+unreadCount()+'</b></div></div></section>';
  const alerts=[],todo=[];
  const offersOpen=openOffers().filter(o=>!o.urgent);
  pending.forEach(a=>todo.push(['detail',a.id,'Confirma tu turno en '+(service(a.serviceId).name||'un servicio'),(a.date===today()?'Hoy':human(a.date))+' · '+a.start+'–'+a.end,'Confirmar']));
@@ -234,7 +234,7 @@ function empChatRows(){
 }
 function empChatListHTML(rows){
  const ini=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
- return rows.length?rows.map(r=>'<button type="button" class="wa-li'+(r.id===empMsgPeer?' on':'')+(r.unread?' unread':'')+'" data-peer="'+esc(r.id)+'">'+(r.group?'<span class="wa-av box-groups">👥</span>':'<span class="wa-av">'+esc(ini(r.name))+'</span>')+'<span class="wa-li-main"><b>'+esc(r.name)+'</b><small>'+(r.last?(r.last.senderId===state.user.id?'Tú: ':'')+esc(WaChat.preview(String(r.last.content||''),r.last.attachment).slice(0,80)):'Escribe para empezar')+'</small></span><span class="wa-li-meta">'+(r.last?'<small>'+esc(WaChat.when(r.last.createdAt))+'</small>':'')+(r.unread?'<b>'+r.unread+'</b>':'')+'</span></button>').join(''):'<p class="wa-li-empty">No hay nadie del equipo NOVA disponible.</p>';
+ return rows.length?rows.map(r=>'<button type="button" class="wa-li'+(r.id===empMsgPeer?' on':'')+(r.unread?' unread':'')+'" data-peer="'+esc(r.id)+'">'+(r.group?'<span class="wa-av box-groups"><svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M21.5 20a6.5 6.5 0 0 0-4-6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span>':'<span class="wa-av">'+esc(ini(r.name))+'</span>')+'<span class="wa-li-main"><b>'+esc(r.name)+'</b><small>'+(r.last?(r.last.senderId===state.user.id?'Tú: ':'')+esc(WaChat.preview(String(r.last.content||''),r.last.attachment).slice(0,80)):'Escribe para empezar')+'</small></span><span class="wa-li-meta">'+(r.last?'<small>'+esc(WaChat.when(r.last.createdAt))+'</small>':'')+(r.unread?'<b>'+r.unread+'</b>':'')+'</span></button>').join(''):'<p class="wa-li-empty">No hay nadie del equipo NOVA disponible.</p>';
 }
 function empThreadHTML(peer){
  const seen=empSeenFor(peer),g=empGroupOf(peer);
@@ -258,7 +258,7 @@ function messagesPage(){
  const fresh=empChatRows();
  const g=empGroupOf(empMsgPeer),ini=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
  const chat=!empMsgPeer?'<div class="wa-empty"><span>No hay nadie del equipo NOVA disponible para chatear.</span></div>':
-  g?WaChat.head({title:g.name,sub:'',avatar:'👥',avatarClass:'box-groups'})+'<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
+  g?WaChat.head({title:g.name,sub:'',avatar:'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M21.5 20a6.5 6.5 0 0 0-4-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',avatarClass:'box-groups'})+'<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
    (g.canWrite?WaChat.compose({id:'employee-message-form',placeholder:'Mensaje al grupo',hidden:'<input type="hidden" name="serviceId" value="'+esc(g.serviceId)+'">'}):'<div class="wa-readonly">Solo el Crew Head y el equipo NOVA pueden escribir en este grupo.</div>'):
   WaChat.head({title:empNameOf(empMsgPeer),sub:'Equipo NOVA',avatar:esc(ini(empNameOf(empMsgPeer)))})+
   '<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
@@ -368,7 +368,9 @@ function coordinationPage(){
  const counts={all:e.rows.length};for(const k of ['pending','contacted','present','done','absent'])counts[k]=e.rows.filter(a=>k==='present'?a.checkIn&&!a.noShow:coordState(a)===k).length;
  const q=coordSearch.toLocaleLowerCase();
  const visible=e.rows.filter(a=>(coordFilter==='all'||(coordFilter==='present'?a.checkIn&&!a.noShow:coordState(a)===coordFilter))&&(!q||[coordWorkerName(a.workerId),a.role,a.serviceType].join(' ').toLocaleLowerCase().includes(q)));
- const groups=[...new Set(e.rows.map(coordShiftKey))].sort((x,y)=>x.split(' · ')[1].localeCompare(y.split(' · ')[1]));
+ /* v118 · puestos sin cubrir: categoría y horario, sin nombre ni teléfono */
+ const vac=(state.coordinatorVacancies||[]).filter(v=>(v.serviceId===e.serviceId||(e.services||[]).includes(v.serviceId))&&v.date<=e.date&&(v.endDate||v.date)>=e.date&&(!e.blockId||v.blockId===e.blockId));
+ const groups=[...new Set([...e.rows.map(coordShiftKey),...vac.map(coordShiftKey)])].sort((x,y)=>x.split(' · ')[1].localeCompare(y.split(' · ')[1]));
  const tile=(k,l)=>'<button class="cc-tile '+k+(coordFilter===k?' selected':'')+'" data-action="coord-filter" data-id="'+k+'"><b>'+counts[k]+(k==='present'?'<small>/'+counts.all+'</small>':'')+'</b><span>'+l+'</span></button>';
  const pauseTxt=a=>a.actualPause&&a.actualPause!=='00:00'?a.actualPause.replace(/^0?(\d+):(\d\d)$/,(m,h,mm)=>(+h?h+' h ':'')+(+mm?mm+' min':'')).trim():a.actualPause==='00:00'?'Sin pausa':Number(a.pause||0)?Math.round(Number(a.pause)*60)+' min':'Sin pausa';
  const rateOf=a=>{const v=[a.ratingUniformidad,a.ratingActitud,a.ratingPuntualidad].map(Number).filter(n=>n>0);const n=v.length?v.reduce((x,y)=>x+y,0)/v.length:Number(a.rating||0);return n?(Math.round(n*10)/10).toString().replace('.',','):''};
@@ -382,15 +384,16 @@ function coordinationPage(){
   '<span class="cc-cell"><small>Dietas</small><b>'+diets+'</b></span>'+
   '<span class="cc-cell cc-rate"><small>Valoración</small><b>'+(r?'★ '+r:'—')+'</b></span>'+
   '</div>'};
- const groupHtml=g=>{const rs=visible.filter(a=>coordShiftKey(a)===g).sort((a,b)=>coordWorkerName(a.workerId).localeCompare(coordWorkerName(b.workerId)));if(!rs.length)return '';
+ const vacRow=v=>'<div class="cc-row2 cc-r3 cc-vacant"><div class="cc-vac-main"><span class="cc-vac-tag">'+(v.reserve?'Reserva':'Sin cubrir')+'</span><b>'+esc(v.role||'Puesto')+'</b><small>'+esc(v.start+'–'+v.end)+'</small></div></div>';
+ const groupHtml=g=>{const rs=visible.filter(a=>coordShiftKey(a)===g).sort((a,b)=>coordWorkerName(a.workerId).localeCompare(coordWorkerName(b.workerId))),vs=(coordFilter==='all'&&!q)?vac.filter(v=>coordShiftKey(v)===g):[];if(!rs.length&&!vs.length)return '';
   const all=e.rows.filter(a=>coordShiftKey(a)===g),pres=all.filter(a=>a.checkIn&&!a.noShow).length,allSel=rs.every(a=>coordSel.has(a.id));
   return '<section class="cc-group"><header>'+(closed?'':'<button class="cc-groupsel'+(allSel?' on':'')+'" data-coord-group="'+esc(g)+'" title="Seleccionar todo el turno" aria-label="Seleccionar todo el turno">'+CI.check+'</button>')+'<strong>'+esc(g)+'</strong><span class="cc-group-count">'+pres+'/'+all.length+' presentes</span></header>'+
-  '<div class="cc-colhead"><span>Estado</span><span>Trabajador</span><span>Teléfono</span><span>Horario</span><span>Pausa</span><span>Dietas</span><span>Valoración</span></div>'+rs.map(row).join('')+'</section>'};
+  '<div class="cc-colhead"><span>Estado</span><span>Trabajador</span><span>Teléfono</span><span>Horario</span><span>Pausa</span><span>Dietas</span><span>Valoración</span></div>'+rs.map(row).join('')+vs.map(vacRow).join('')+'</section>'};
  $('#employee-content').innerHTML='<div class="cc-lite">'+
  '<div class="cc-top"><button class="back-link" data-action="coord-back">‹ Coordinación</button><div class="cc-title"><div><h2>'+esc(s.name||'Servicio')+'</h2><p class="muted">'+esc((e.date===t?'Hoy':human(e.date))+' · '+(s.venue||'')+' · '+coordRole(e))+'</p></div><div class="cc-actions">'+(closed?'<span class="badge done">Día cerrado</span>':'<button class="btn primary cc-scan" data-action="scan-qr" data-id="'+esc(e.serviceId)+'" title="Escanear QR" aria-label="Escanear QR">'+CI.qr+'</button>')+btn('incident-report','Incidencia',e.serviceId)+(closed?'':btn('coord-close-day','Cerrar día',e.key,'secondary cc-close'))+'</div></div></div>'+
  '<div class="cc-tiles">'+tile('present','Presentes')+tile('contacted','Contactados')+tile('pending','No contactados')+tile('absent','No presentados')+tile('done','Con salida')+tile('all','Todos')+'</div>'+
  '<label class="coord-search"><input type="search" id="coord-search" placeholder="Buscar persona o categoría…" value="'+esc(coordSearch)+'"></label>'+
- (visible.length?groups.map(groupHtml).join(''):'<div class="empty">Sin personal para este filtro.</div>')+
+ (visible.length||vac.length?groups.map(groupHtml).join(''):'<div class="empty">Sin personal para este filtro.</div>')+
  (coordSel.size&&!closed?'<div class="cc-bulkbar"><b>'+coordSel.size+' seleccionado'+(coordSel.size>1?'s':'')+'</b><div class="cc-bulk-actions">'+
   '<button data-action="coord-bulk-status" data-id="present" class="cc-ib present" title="Presente" aria-label="Presente">'+CI.check+'</button><button data-action="coord-bulk-status" data-id="contacted" class="cc-ib contacted" title="Contactado" aria-label="Contactado">'+CI.phone+'</button><button data-action="coord-bulk-status" data-id="absent" class="cc-ib absent" title="No presentado" aria-label="No presentado">'+CI.x+'</button><button data-action="coord-bulk-edit" class="cc-ib dark" title="Edición masiva" aria-label="Edición masiva">'+CI.gear+'</button><button data-action="coord-bulk-clear" class="cc-ib ghost" title="Quitar selección" aria-label="Quitar selección">'+CI.close+'</button></div></div>':'')+
  '</div>';
@@ -1148,8 +1151,9 @@ function empNotifyTick(){
  const msgs=(state.messages||[]).filter(m=>m.senderId!==uid),offers=openOffers(),pend=myAssignments().filter(a=>a.status==='pending'&&!shiftClosed(a)&&endMs(a)>Date.now());
  if(!primed){msgs.forEach(m=>N.once('msg'+m.id));offers.filter(o=>!o.urgent).forEach(o=>N.once('offer'+o.id));pend.forEach(a=>N.once('shift'+a.id));try{localStorage.setItem(primeKey,'1')}catch{}}
  if(!N.enabled())return;
- /* v109 · los mensajes ya llegan por aviso push: no se repiten al abrir la app. */
- for(const m of msgs)N.once('msg'+m.id);
+ /* v118 · si el dispositivo recibe push, el aviso ya llegó (no se repite); si no, lo da la app. */
+ if(N.pushActive&&N.pushActive())for(const m of msgs)N.once('msg'+m.id);
+ else for(const m of msgs.slice(-5))if(N.once('msg'+m.id))N.show('💬 Mensaje de '+(((state.users||[]).find(u=>u.id===m.senderId)||{}).name||'NOVA'),String(m.content||'Archivo adjunto').slice(0,140),{tag:'msg-'+m.id,url:'/empleado#chat='+encodeURIComponent(m.senderId)});
  for(const a of pend)if(N.once('shift'+a.id))N.show('Nuevo servicio asignado',(service(a.serviceId).name||'Servicio')+' · '+human(a.date)+' '+a.start+'–'+a.end+'. Confírmalo en la app.',{tag:'shift-'+a.id,url:'/empleado.html'});
  for(const o of offers){const i=o.info,body=i.serviceName+' · '+offerWhen(i)+(i.category?' · '+i.category:'');
   if(o.urgent&&!o.myAnswer){if(N.every('urgent'+o.id,5*60000))N.show('URGENTE · Servicio sin cubrir',body,{tag:'urgent-'+o.id,renotify:true,urgent:true,url:'/empleado.html'});}
@@ -1179,7 +1183,7 @@ function renderOnCallBtn(){
 function renderBell(){
  const head=document.querySelector('header.top');if(!head)return;
  /* v114 · en «Modo trabajador», botón para volver a NOVA Office */
- if(state.officeMode&&!$('#mode-office')){const a=document.createElement('a');a.id='mode-office';a.className='mode-btn';a.href='/';a.title='Volver a NOVA Office';a.textContent='⇄ Modo oficina';head.appendChild(a);}
+ if(state.officeMode&&!$('#mode-office')){const a=document.createElement('a');a.id='mode-office';a.className='mode-btn';a.href='/';a.title='Volver a NOVA Office';a.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Modo oficina</span>';head.appendChild(a);}
  let b=$('#emp-bell');if(!b){b=document.createElement('button');b.id='emp-bell';b.type='button';b.className='emp-bell';b.setAttribute('aria-label','Notificaciones');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="emp-bell-n" hidden></span>';const pill=head.querySelector('.session-pill');head.insertBefore(b,pill);b.onclick=e=>{e.stopPropagation();toggleBellPanel();};}
  const n=notifItems().filter(x=>x.new).length,badge=b.querySelector('.emp-bell-n');badge.hidden=!n;badge.textContent=n>9?'9+':n;b.classList.toggle('has',n>0);
  if($('#emp-bell-panel')?.classList.contains('open'))fillBellPanel();
@@ -1190,7 +1194,7 @@ function toggleBellPanel(force){
 }
 function fillBellPanel(){
  const p=$('#emp-bell-panel');if(!p)return;const items=notifItems();
- p.innerHTML='<div class="ebp-head"><b>Notificaciones</b><button class="icon-close" data-action="bell-close" aria-label="Cerrar">×</button></div>'+(window.NovaNotify&&window.NovaNotify.enabled()?'<button class="ebp-enable ebp-test" data-action="notify-test">🔔 Avisos activados · <u>Enviar aviso de prueba</u></button>':'')+(window.NovaNotify&&!window.NovaNotify.enabled()?'<button class="ebp-enable" data-action="notify-enable">🔔 Activar avisos en este dispositivo<small>Mensajes, servicios nuevos y urgentes aunque no tengas la app abierta en pantalla.</small></button>':'')+(items.length?items.map(x=>{
+ p.innerHTML='<div class="ebp-head"><b>Notificaciones</b><button class="icon-close" data-action="bell-close" aria-label="Cerrar">×</button></div>'+(window.NovaNotify&&window.NovaNotify.enabled()?'<button class="ebp-enable ebp-test" data-action="notify-test"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;vertical-align:-3px"><path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5h-17C4.5 15.5 6 13.5 6 9zM10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg> Avisos activados · <u>Enviar aviso de prueba</u></button>':'')+(window.NovaNotify&&!window.NovaNotify.enabled()?'<button class="ebp-enable" data-action="notify-enable"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;vertical-align:-3px"><path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5h-17C4.5 15.5 6 13.5 6 9zM10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg> Activar avisos en este dispositivo<small>Mensajes, servicios nuevos y urgentes aunque no tengas la app abierta en pantalla.</small></button>':'')+(items.length?items.map(x=>{
   if(x.kind==='offer')return offerCard(x.o,true);
   if(x.kind==='shift'){const s=service(x.a.serviceId);return '<button class="ebp-item" data-action="detail" data-id="'+esc(x.a.id)+'"><span class="ebp-ic shift">＋</span><span class="grow"><b>Te han asignado un turno</b><small>'+esc((s.name||'Servicio')+' · '+(x.a.date===today()?'Hoy':human(x.a.date))+' · '+x.a.start+'–'+x.a.end)+'</small><em>Pendiente de confirmar</em></span></button>';}
   return '<button class="ebp-item" data-page="messages" data-chat="'+esc(x.m.senderId)+'"><span class="ebp-ic msg">✉</span><span class="grow"><b>Nuevo mensaje</b><small>'+esc(String(x.m.content||'').slice(0,110))+'</small></span></button>';
@@ -1384,7 +1388,7 @@ $('#employee-content').addEventListener('input',e=>{
  const field=$('#crew-search');if(field){field.focus();field.setSelectionRange(cursor,cursor)}
 });
 $('#modal-close').onclick=()=>{stopQrCamera();closeClock()};$('#employee-modal').addEventListener('close',()=>{stopQrCamera();stopQrRefresh();$('#employee-modal').classList.remove('clock-dialog','ccm-dialog')});
-$('#mobile-menu').onclick=()=>$('.sidebar').classList.toggle('open');
+$('#mobile-menu').onclick=()=>$('.sidebar').classList.toggle('open');{const sc=$('#side-close');if(sc)sc.onclick=()=>$('.sidebar').classList.remove('open');}
 let formDirty=false;
 document.addEventListener('input',e=>{const t=e.target;if(t.closest&&t.closest('form')&&!t.closest('#employee-modal'))formDirty=true},true);
 document.addEventListener('submit',()=>{setTimeout(()=>{formDirty=false},0)},true);

@@ -9,6 +9,7 @@
    be changed from Crew Control: a category change becomes an incident for Gestoría. */
 
 const TZ='Europe/Madrid';
+const DEFAULT_TEAMS=[['LIGHTS','VERDE','#43F500',false],['AUDIO','MORADO','#5B397D',false],['VIDEO','AZUL','#0828EF',false],['BACKLINE','ROJO','#F01216',false],['LASER','NARANJA','#FF8800',false],['PUSHERS','AMARILLO','#FFF200',false],['LOADERS','NEGRO','#111111',false],['CARPS','PETRÓLEO','#286579',false],['EXTRA','BLANCO','#F3F1F6',false],['CREW HEAD','TURQUESA','#4BAFC6',true],['FORKLIFTER','NEGRO','#111111',true],['RESERVAS','GRIS','#777173',false]];
 const IDENTITY=['personal','movil','especialidad','categoria','trabajo','blockId','blockLabel','serviceDate','hLlam','pausa'];
 const INCIDENT_TYPE={'RETRASO':'delay','AUSENCIA':'absence','ACTITUD':'behaviour','SEGURIDAD':'safety','DAÑOS':'material','UNIFORMIDAD':'other','CAMBIO CATEGORIA':'category_change','OTRO':'other'};
 const SEVERITY={'LEVE':'low','MEDIA':'medium','GRAVE':'high'};
@@ -95,15 +96,37 @@ export function createCrewBridge(h){
   return row;
  }
 
+ /* v118 · puestos sin cubrir del día: salen en Crew Control con categoría y horario (sin nombre ni teléfono); no se guardan en NOVA. */
+ function vacancyRows(ctx,previous,offset){
+  const taken=new Set(ctx.assignments.map(a=>a.orderLineId).filter(Boolean)),d=ctx.map.date;
+  return [...ctx.slots.values()].filter(l=>!l.archived&&l.status!=='cancelled'&&!taken.has(l.id)&&l.date<=d&&(l.endDate||l.date)>=d).sort((a,b)=>(a.start+a.id).localeCompare(b.start+b.id)).map((l,i)=>{
+   const id='vac_'+l.id,stored=previous.get(id),block=l.blockId?ctx.blocks.get(l.blockId):null;
+   const base=stored||{id,status:'PENDIENTE',included:true,arrivalAt:'',actualStart:'',actualEnd:'',actualPause:'',actualDiet:'',notes:'',teamId:'',scenarioId:'',_fieldTimes:{},sortOrder:offset+i+1};
+   return {...base,id,vacant:true,isReserve:!!l.reserve,personal:l.reserve?'RESERVA · sin cubrir':'SIN CUBRIR',movil:'',especialidad:l.role||'',categoria:l.role||'',trabajo:l.serviceType||block?.serviceType||'SERVICIO',blockId:l.blockId||'',blockLabel:block?block.serviceType+' '+block.start+'-'+block.end:'',serviceDate:ctx.dmy,hLlam:ctx.service.callTime||'',inicio:l.start,fin:l.end,pausa:hoursToHM(l.pause),nDieta:0,isCoordinator:false};
+  });
+ }
  function build(ctx,stored){
   const previous=new Map((stored?.workers||[]).map(w=>[String(w.id),w]));
   const types=[...new Set(ctx.assignments.map(a=>ctx.slots.get(a.orderLineId)?.serviceType||'SERVICIO'))];
-  const base=stored||{scenarios:[],teams:[],incidents:[],requirements:[],workOrder:types,hiddenWorkTypes:[],pauseShifts:[],audit:[],createdAt:now()};
+  const base0=stored||{scenarios:[],teams:[],incidents:[],requirements:[],workOrder:types,hiddenWorkTypes:[],pauseShifts:[],audit:[],createdAt:now()};
+  /* v118 · estructura por defecto (como Crew Control) y equipo automático: CREW HEAD y FORKLIFTER van a su equipo, las reservas a RESERVAS. */
+  let base=base0;
+  if(!(base.teams||[]).length){const sc=(base.scenarios||[])[0]||{id:'S_'+uid(),name:'PRINCIPAL',sortOrder:1};base={...base,scenarios:(base.scenarios||[]).length?base.scenarios:[sc],teams:DEFAULT_TEAMS.map((d,i)=>({id:'T_'+uid(),scenarioId:sc.id,name:d[0],colorName:d[1],colorHex:d[2],noVest:d[3],sortOrder:i+1}))};}
+  const teamBy=name=>(base.teams||[]).find(t=>String(t.name||'').toUpperCase().replace(/\s+/g,' ').trim()===name);
+  const autoTeam=(row,a)=>{
+   const cat=String(row.especialidad||'').toUpperCase(),slot=ctx.slots.get(a.orderLineId);
+   const target=slot?.reserve?'RESERVAS':/\bCREW\s*HEAD\b/.test(cat)?'CREW HEAD':/\bFORKLIFT(ER)?\b/.test(cat)?'FORKLIFTER':'';
+   if(slot?.reserve)row.isReserve=true;
+   if(!target||row.teamId)return row;
+   const t=teamBy(target);if(!t)return row;
+   const ft={...(row._fieldTimes||{})};ft.teamId=Number(ft.teamId||0)+1;ft.scenarioId=Number(ft.scenarioId||0)+1;
+   return {...row,teamId:t.id,scenarioId:t.scenarioId||'',_fieldTimes:ft};
+  };
   return {...base,code:ctx.code,serviceName:ctx.service.name,serviceDate:ctx.dmy,venue:ctx.service.venue||'',
    closed:['completed','cancelled'].includes(ctx.service.status)||ctx.service.settlementStatus==='confirmed',
    closedAt:base.closedAt||'',closedDays:ctx.closure?{[ctx.dmy]:ctx.closure.closedAt}:{},
    workOrder:[...new Set([...(base.workOrder||[]),...types])],
-   workers:ctx.assignments.map((a,i)=>rosterRow(ctx,a,previous.get(a.id),i)),
+   workers:[...ctx.assignments.map((a,i)=>autoTeam(rosterRow(ctx,a,previous.get(a.id),i),a)),...vacancyRows(ctx,previous,ctx.assignments.length)],
    novaServiceId:ctx.service.id,novaDate:ctx.map.date};
  }
  async function current(db,ctx){

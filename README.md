@@ -1,5 +1,16 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v118
+
+- Crew Control actualizado a la última versión; el Crew Head sigue sin poder borrar personal y Gestoría mantiene el cierre.
+- Crew Head y Forklifter entran en su equipo automáticamente (las reservas, en RESERVAS); los servicios sin escenario ni equipos los reciben por defecto.
+- Crew Control y Coordinación muestran también las líneas aún sin cubrir (categoría y horario, sin nombre ni teléfono) y no se pueden tocar.
+- Un gestor con ficha de trabajador abre Crew Control como Crew Head aunque no esté en Modo trabajador.
+- Eliminar jornada solo se bloquea si hay alguien asignado; si no, archiva sus líneas vacías y cierra las ofertas.
+- En NOVA Clientes, «Añadir otro perfil a este turno» añade una línea igual justo debajo, sin recargar el formulario.
+- Notificaciones: si el push no está activo, los mensajes avisan igualmente en el dispositivo (sin duplicarse cuando sí lo está).
+- Área de empleado sin «Bruto del mes»; flecha para ocultar el menú en móvil; iconos vectoriales; sin textos azules en iPhone; scrollbars sin flechas; cuenta y salir rediseñados en Office; botones alineados; chat de cliente redondeado.
+
 ## Novedades v117
 
 - Barra lateral de NOVA Office: los bloques crecen con el texto (los nombres en dos líneas ya no se salen) y nunca ensanchan la barra.

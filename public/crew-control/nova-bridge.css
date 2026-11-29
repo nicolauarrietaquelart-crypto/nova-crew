@@ -41,3 +41,5 @@ header{position:relative}
 .nova-scan .nova-qr-ico{width:22px!important;height:22px!important}
 .nova-scan span{display:inline!important}
 @media(max-width:700px){.nova-hdr .nova-scan,.nova-scan{width:40px!important;height:40px!important;padding:0!important;justify-content:center}.nova-scan span{display:none!important}}
+/* v118 · líneas sin cubrir */
+.nova-vacant{opacity:.6;font-style:italic;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(0,0,0,.03) 0 8px,transparent 8px 16px)}

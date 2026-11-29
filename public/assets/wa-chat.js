@@ -24,9 +24,9 @@
   if(!a||!a.id)return '';const u=esc(fileURL(a.id));
   if(a.kind==='image')return '<a class="wa-img" href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" loading="lazy" alt="Foto"></a>';
   if(a.kind==='video')return '<video class="wa-video" controls playsinline preload="metadata" src="'+u+'"></video>';
-  if(a.kind==='audio')return '<div class="wa-audio"><span class="wa-audio-ic">🎤</span><audio controls preload="none" src="'+u+'"></audio>'+(a.duration?'<small>'+mmss(a.duration)+'</small>':'')+'</div>';
+  if(a.kind==='audio')return '<div class="wa-audio"><span class="wa-audio-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zM18 11.5a6 6 0 0 1-12 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span><audio controls preload="none" src="'+u+'"></audio>'+(a.duration?'<small>'+mmss(a.duration)+'</small>':'')+'</div>';
   const ext=(String(a.name||'').split('.').pop()||'').toUpperCase().slice(0,5);
-  return '<a class="wa-filebox" href="'+u+'" target="_blank" rel="noopener"><span class="wa-file-ic">'+(ext==='PDF'?'📕':'📄')+'</span><span class="wa-file-meta"><b>'+esc(a.name||'Archivo')+'</b><small>'+(ext?ext+' · ':'')+kb(a.size||0)+'</small></span></a>';
+  return '<a class="wa-filebox" href="'+u+'" target="_blank" rel="noopener"><span class="wa-file-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7.5zM14 2.5v5h5M8.5 13h7M8.5 16.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="wa-file-meta"><b>'+esc(a.name||'Archivo')+'</b><small>'+(ext?ext+' · ':'')+kb(a.size||0)+'</small></span></a>';
  }
  const preview=(t,a)=>t||(a?(a.kind==='image'?'📷 Foto':a.kind==='audio'?'🎤 Audio':a.kind==='video'?'🎬 Vídeo':'📎 '+(a.name||'Archivo')):'');
  const TICK1='<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M11.1.6 4.9 7.4 2 4.6.9 5.7l4 3.9 7.3-7.9z"/></svg>';
