@@ -431,7 +431,8 @@ async function applyClientChange(db,actor,service,rows){
  const places=(await rows0(db,'servicePlaces')).filter(p=>p.serviceId===service.id&&!p.archived);
  const lp=l=>{const b=blocks.find(x=>x.id===l.blockId);return {team:l.team||b?.team||'',place:places.find(p=>p.id===(l.placeId||b?.placeId))?.name||''};};
  const mainPlace=places.find(p=>p.name===service.venue)?.name||places[0]?.name||'';
- const gk=(date,cat,team,place)=>[date,hand(cat)||cat==='HAND'?'HAND':cat,catKeyLite(team),catKeyLite(place||mainPlace)].join('|');
+ const pk=name=>{const k=catKeyLite(name);return !k||k===catKeyLite(service.venue)||k===catKeyLite(mainPlace)?'#main':k;};
+ const gk=(date,cat,team,place)=>[date,hand(cat)||cat==='HAND'?'HAND':cat,catKeyLite(team),pk(place)].join('|');
  const groups=new Map();for(const l of lines){const x=lp(l);const k=gk(l.date,l.categoryId,x.team,x.place);(groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k)).old.push(l);}
  for(const r of rows){const k=gk(r.date,r.categoryId,r.team,r.locationName);const g=groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k);for(let i=0;i<r.quantity;i++)g.slots.push(r);}
  const out={added:0,removed:0,retimed:0,blocked:[]};
@@ -447,11 +448,11 @@ async function applyClientChange(db,actor,service,rows){
    const a=assignedOf(l);if(a){try{await saveEntity(db,actor,'assignments',{...a,start:s.start,end:s.end,date:s.date,endDate,revision:a.revision});}catch(e){out.blocked.push((a.role||'')+' '+a.date+': '+e.message);}}
    out.retimed++;}
   for(let i=n;i<g.slots.length;i++){const s=g.slots[i],tpl=g.old[0]||lines.find(l=>l.date===s.date)||lines[0];
-   let place=s.locationName?places.find(p=>catKeyLite(p.name)===catKeyLite(s.locationName)):places.find(p=>p.name===mainPlace);
-   if(s.locationName&&!place){place={id:uid(),serviceId:service.id,name:s.locationName,address:s.locationAddress||'',mapsUrl:'',lat:s.placeLat??null,lng:s.placeLng??null,radiusMeters:500,revision:1,createdAt:now()};await db.put(key('servicePlaces',place.id),place);places.push(place);}
+   const isMain=pk(s.locationName)==='#main';let place=isMain?places.find(p=>p.name===mainPlace):places.find(p=>catKeyLite(p.name)===catKeyLite(s.locationName));
+   if(!isMain&&!place){place={id:uid(),serviceId:service.id,name:s.locationName,address:s.locationAddress||'',mapsUrl:'',lat:s.placeLat??null,lng:s.placeLng??null,radiusMeters:500,revision:1,createdAt:now()};await db.put(key('servicePlaces',place.id),place);places.push(place);}
    const team=s.team||'',endD=s.end<=s.start?new Date(Date.parse(s.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):s.date;
    let blk=blocks.find(b=>b.date===s.date&&up(b.serviceType)===up(s.serviceType||tpl?.serviceType)&&catKeyLite(b.team)===catKeyLite(team)&&(b.placeId||'')===(place?.id||''))||null;
-   if(!blk&&(team||s.locationName)){blk={id:uid(),serviceId:service.id,date:s.date,endDate:endD,start:s.start,end:s.end,serviceType:up(s.serviceType)||tpl?.serviceType||'MONTAJE',team,placeId:place?.id||'',coordinatorId:'',notes:'',revision:1,createdAt:now()};await db.put(key('serviceBlocks',blk.id),blk);blocks.push(blk);}
+   if(!blk&&(team||!isMain)){blk={id:uid(),serviceId:service.id,date:s.date,endDate:endD,start:s.start,end:s.end,serviceType:up(s.serviceType)||tpl?.serviceType||'MONTAJE',team,placeId:place?.id||'',coordinatorId:'',notes:'',revision:1,createdAt:now()};await db.put(key('serviceBlocks',blk.id),blk);blocks.push(blk);}
    if(!blk)blk=blocks.find(b=>b.date===s.date&&up(b.serviceType)===up(s.serviceType)&&!b.team)||blocks.find(b=>b.date===s.date&&!b.team)||null;
    const cat=hand(s.categoryId)||s.categoryId==='HAND'?(tpl&&hand(tpl.categoryId)?tpl.categoryId:'HAND B'):s.categoryId;
    try{const nl=await saveEntity(db,actor,'orderLines',{serviceId:service.id,blockId:blk?.id||'',categoryId:cat,serviceType:up(s.serviceType)||tpl?.serviceType||'MONTAJE',team:team||blk?.team||'',placeId:place?.id||blk?.placeId||'',date:s.date,start:s.start,end:s.end,endDate:s.end<=s.start?new Date(Date.parse(s.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):s.date,pause:tpl?.pause||0,dietCount:tpl?.dietCount||0,notes:'Añadido por el cliente'});if(blk&&nl.blockId!==blk.id)await db.put(key('orderLines',nl.id),{...nl,blockId:blk.id});out.added++;}

@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v81
+
+- **Varias modificaciones seguidas**: en el servicio, el cliente ve el historial «Modificaciones enviadas» (fecha y estado) y el botón «＋ Enviar otra modificación»; puede mandar tantas como necesite.
+- **Corregido**: al modificar un servicio sin ubicaciones registradas, la ubicación principal se tomaba como una nueva y se rehacían todos los puestos. Ahora la ubicación principal (por nombre o vacía) se reconoce siempre y solo cambia lo modificado.
+
 ## Novedades v80
 
 - **Modificar un servicio con ubicaciones y escenarios**: en «Modificar turnos y horarios» el cliente puede añadir ubicaciones y escenarios nuevos y elegir en cada turno su ubicación y escenario. El cambio se aplica al momento: se crean la ubicación y el bloque que hagan falta y los puestos quedan en su sitio; la gestoría lo ve resaltado como siempre.
