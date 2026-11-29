@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v79
+
+- **Aceptar = servicio creado**: al aceptar un presupuesto (el cliente desde su área o la gestoría con «Aceptar y crear servicio») el servicio se crea automáticamente con todas sus jornadas, ubicaciones, bloques por horario, tipo y escenario, y puestos.
+- **Varias ubicaciones y escenarios en la petición**: el cliente puede añadir otras ubicaciones (con buscador) y escenarios o zonas, y elegir en cada turno su ubicación y escenario. Llegan a Peticiones, se copian al presupuesto (líneas con ubicación, coordenadas y escenario) y al servicio (una ubicación por recinto y un bloque por escenario).
+
 ## Novedades v78
 
 - **NOVA Clientes › Servicios**: la pestaña «Terminados» pasa a ser **Históricos**. Ahí van los presupuestos rechazados, los anulados, las peticiones canceladas y los servicios facturados.

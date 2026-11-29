@@ -1327,7 +1327,7 @@ export function createOfficeApi(storage,env={}){
         if(raw.coordinatorId){const u=await record(db,'users',raw.coordinatorId);if(!u.active||u.role!=='worker'||!u.workerId)fail('El coordinador del bloque debe ser trabajador, no gestor de oficina.',403);}
         const detail={quantity:qty,categoryId:tariff.id,role:tariff.name,serviceType:text(raw.serviceType,100)||'Servicio',team:text(raw.team,100),
           date:d,endDate:last,start:from,end:to,pause,locationName,locationAddress:text(raw.locationAddress,400),
-          placeMapsUrl:text(raw.placeMapsUrl,700),coordinatorId:text(raw.coordinatorId),unitPrice,billable};
+          placeMapsUrl:text(raw.placeMapsUrl,700),placeLat:Number.isFinite(Number(raw.placeLat))&&raw.placeLat!==''&&raw.placeLat!=null&&Number.isFinite(Number(raw.placeLng))&&raw.placeLng!==''&&raw.placeLng!=null?Number(raw.placeLat):null,placeLng:Number.isFinite(Number(raw.placeLat))&&raw.placeLat!==''&&raw.placeLat!=null&&Number.isFinite(Number(raw.placeLng))&&raw.placeLng!==''&&raw.placeLng!=null?Number(raw.placeLng):null,coordinatorId:text(raw.coordinatorId),unitPrice,billable};
         detail.dietCount=number(raw.dietCount??0,0,3);if(!Number.isInteger(detail.dietCount))fail('Número de dietas no válido.');
         detail.vehicleExtra=money(number(raw.vehicleExtra||0,0,10000));detail.needsVehicle=raw.needsVehicle===true||raw.needsVehicle==='true'||detail.vehicleExtra>0;detail.clientAsk=text(raw.clientAsk,120);
         validated.push(detail);

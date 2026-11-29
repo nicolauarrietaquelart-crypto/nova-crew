@@ -64,10 +64,14 @@ export function createClientArea(h){
   return {ok:true,user,client:{...client},company:{name:cfg.name,phone:cfg.phone,email:cfg.email,address:cfg.address,iban:cfg.iban||''},onCall:cfg.emergencyPhone||onCallPhone,vat,categories,requests,quotes,services,invoices,messages};
  }
 
+ const geo=(a,b)=>{const x=Number(a),y=Number(b);return a!==''&&a!=null&&b!==''&&b!=null&&Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=90&&Math.abs(y)<=180?{placeLat:x,placeLng:y}:{placeLat:null,placeLng:null};};
+ /* v79 · Ubicaciones y escenarios de la petición. */
+ function cleanPlaces(input){return (Array.isArray(input)?input:[]).slice(0,10).map(p=>{const g=geo(p?.lat,p?.lng);return {name:text(p?.name,150),address:text(p?.address,400),lat:g.placeLat,lng:g.placeLng};}).filter(p=>p.name);}
+ function cleanStages(input){return [...new Set((Array.isArray(input)?input:[]).map(x=>text(x,100)).filter(Boolean))].slice(0,20);}
  function cleanLines(input){
   if(!Array.isArray(input)||!input.length)fail('Añade al menos una línea de personal.');if(input.length>60)fail('Máximo 60 líneas por petición.');
   return input.map(l=>{const quantity=number(l.quantity??1,1,200);if(!Number.isInteger(quantity))fail('Número de personas no válido.');const d=date(l.date),from=time(l.start),to=time(l.end);
-   return {categoryId:required(l.categoryId,'la categoría'),quantity,date:d,start:from,end:to,endDate:overnightEnd(d,from,to),pause:number(l.pause??0,0,8),serviceType:text(l.serviceType,80)||'',notes:text(l.notes,300),needsVehicle:l.needsVehicle===true||l.needsVehicle==='true'};});
+   return {categoryId:required(l.categoryId,'la categoría'),quantity,date:d,start:from,end:to,endDate:overnightEnd(d,from,to),pause:number(l.pause??0,0,8),serviceType:text(l.serviceType,80)||'',notes:text(l.notes,300),needsVehicle:l.needsVehicle===true||l.needsVehicle==='true',team:text(l.team,100),locationName:text(l.locationName,150),locationAddress:text(l.locationAddress,400),...geo(l.placeLat,l.placeLng)};});
  }
 
  async function op(db,actor,name,b){
@@ -87,7 +91,7 @@ export function createClientArea(h){
    if(old)revision(old,r);
    const ls=cleanLines(r.lines),card=clientCards(await rateCard(db,client));for(const l of ls){const t=card.find(x=>x.id===l.categoryId);if(!t)fail('Categoría no disponible.');l.role=t.name;l.needsVehicle=!!t.runner&&!!l.needsVehicle;}
    const dates=ls.map(l=>l.date).sort();
-   const value={...(old||{}),id:old?.id||uid(),clientId:client.id,type:'quote',status:'pending',title:required(r.title,'el nombre del evento').slice(0,200),venue:text(r.venue,200),address:text(r.address,400),venueLat:Number.isFinite(Number(r.venueLat))&&r.venueLat!==''&&r.venueLat!==null?Number(r.venueLat):null,venueLng:Number.isFinite(Number(r.venueLng))&&r.venueLng!==''&&r.venueLng!==null?Number(r.venueLng):null,contactName:required(r.contactName,'la persona de contacto').slice(0,120),contactPhone:required(r.contactPhone,'el teléfono de contacto').slice(0,40),contactOnSite:text(r.contactOnSite,200),notes:text(r.notes,3000),lines:ls,dateFrom:dates[0],dateTo:ls.map(l=>l.endDate).sort().slice(-1)[0],
+   const value={...(old||{}),id:old?.id||uid(),clientId:client.id,type:'quote',status:'pending',title:required(r.title,'el nombre del evento').slice(0,200),venue:text(r.venue,200),address:text(r.address,400),venueLat:Number.isFinite(Number(r.venueLat))&&r.venueLat!==''&&r.venueLat!==null?Number(r.venueLat):null,venueLng:Number.isFinite(Number(r.venueLng))&&r.venueLng!==''&&r.venueLng!==null?Number(r.venueLng):null,contactName:required(r.contactName,'la persona de contacto').slice(0,120),contactPhone:required(r.contactPhone,'el teléfono de contacto').slice(0,40),contactOnSite:text(r.contactOnSite,200),notes:text(r.notes,3000),places:cleanPlaces(r.places),stages:cleanStages(r.stages),lines:ls,dateFrom:dates[0],dateTo:ls.map(l=>l.endDate).sort().slice(-1)[0],
     createdAt:old?.createdAt||now(),createdBy:old?.createdBy||actor.id,updatedAt:now(),revision:(old?.revision||0)+1,changedByClient:!!old};
    await db.put(key('clientRequests',value.id),value);await audit(db,actor,old?'client-request-update':'client-request','clientRequests',value.id,value.title);return {record:value};
   }

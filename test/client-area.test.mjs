@@ -114,3 +114,21 @@ test('v77 · a quote accepted from Office also creates the service, and an accep
  const cs=(await call('state',null,c)).body;assert.ok(cs.services.some(s=>s.id===r.body.service.id),'client sees the service');
  assert.equal((await call('quote-status',{id:q1.id,status:'accepted',revision:(await call('state',null,g)).body.quotes.find(x=>x.id===q1.id).revision},g)).status>=400,true,'only once');
 });
+test('v79 · request with several places and stages becomes a service with those places, blocks and lines on acceptance',async()=>{
+ const {call,g}=await base();
+ const reg=await call('client-register',{company:'Fest SL',contact:'Ana',email:'f@fest.es',phone:'600',taxId:'b2',username:'Fest',password:'client-pass-1234'});const c=reg.cookie;
+ let st=(await call('state',null,c)).body;await call('client-profile',{record:{legalName:'Fest SL',taxId:'B12345678',street:'C/ Mayor 1',postalCode:'08001',city:'Barcelona',province:'Barcelona',email:'f@fest.es',phone:'600',contact:'Ana',revision:st.client.revision}},c);st=(await call('state',null,c)).body;const cat=st.categories[0].id;
+ const rq=await call('client-request-save',{record:{title:'Festival',venue:'Parc del Fòrum',address:'Rambla Prim 2',venueLat:41.41,venueLng:2.22,contactName:'Ana',contactPhone:'600',places:[{name:'Parc del Fòrum',address:'Rambla Prim 2',lat:41.41,lng:2.22},{name:'Auditori',address:'C/ Lepant 150',lat:41.39,lng:2.18}],stages:['Escenario 1','Escenario 2'],
+  lines:[{categoryId:cat,quantity:2,date:'2027-07-01',start:'08:00',end:'16:00',serviceType:'Montaje',team:'Escenario 1'},{categoryId:cat,quantity:3,date:'2027-07-01',start:'10:00',end:'18:00',serviceType:'Montaje',team:'Escenario 2',locationName:'Auditori',locationAddress:'C/ Lepant 150',placeLat:41.39,placeLng:2.18}]}},c);
+ assert.equal(rq.status,200,JSON.stringify(rq.body));const R=rq.body.record;assert.equal(R.places.length,2);assert.deepEqual(R.stages,['Escenario 1','Escenario 2']);assert.equal(R.lines[1].locationName,'Auditori');assert.equal(R.lines[0].team,'Escenario 1');
+ // what Office prefills from the request
+ const plan=R.lines.map(l=>({categoryId:l.categoryId,quantity:l.quantity,date:l.date,endDate:l.endDate,start:l.start,end:l.end,pause:0,serviceType:l.serviceType.toUpperCase(),team:l.team,locationName:l.locationName||R.venue,locationAddress:l.locationName?l.locationAddress:R.address,placeLat:l.locationName?l.placeLat:R.venueLat,placeLng:l.locationName?l.placeLng:R.venueLng}));
+ const q=await call('quote-plan-save',{record:{clientId:R.clientId,serviceName:'Festival',date:'2026-12-01',dueDate:'2026-12-31',requestId:R.id,staffPlan:plan}},g);assert.equal(q.status,200,JSON.stringify(q.body));
+ const i=await call('issue',{kind:'quotes',id:q.body.record.id,revision:q.body.record.revision},g);assert.equal(i.status,200,JSON.stringify(i.body));
+ const cq=(await call('state',null,c)).body.quotes[0];const ok=await call('client-quote-respond',{id:cq.id,status:'accepted',revision:cq.revision},c);assert.equal(ok.status,200,JSON.stringify(ok.body));
+ const gs=(await call('state',null,g)).body,sv=gs.services.find(s=>s.name==='Festival');assert.ok(sv,'service auto-created');
+ const places=gs.servicePlaces.filter(p=>p.serviceId===sv.id),blocks=gs.serviceBlocks.filter(b=>b.serviceId===sv.id),lines=gs.orderLines.filter(l=>l.serviceId===sv.id);
+ assert.deepEqual(places.map(p=>p.name).sort(),['Auditori','Parc del Fòrum']);assert.equal(places.find(p=>p.name==='Auditori').lat,41.39);
+ assert.equal(blocks.length,2);assert.deepEqual(blocks.map(b=>b.team).sort(),['Escenario 1','Escenario 2']);assert.equal(lines.length,5);
+ assert.ok(lines.filter(l=>l.team==='Escenario 2').every(l=>l.placeId===places.find(p=>p.name==='Auditori').id));
+});
