@@ -54,3 +54,14 @@ jobs:
           fi
       - name: Deploy NOVA Crew to Cloudflare
         run: npm run deploy
+      - name: Check the Durable Object runs the new code
+        run: |
+          want=$(grep -o "version:'v[0-9]*'" src/office.mjs | head -1 | cut -d"'" -f2)
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -s "https://nova-crew-demo.penny-wise.workers.dev/api/office/status?t=$(date +%s)" | grep -o '"version":"v[0-9]*"' | cut -d'"' -f4)
+            echo "expected $want, server says ${got:-none}"
+            [ "$got" = "$want" ] && exit 0
+            sleep 10
+          done
+          echo "::error::The office Durable Object is still running older code (expected $want)."
+          exit 1

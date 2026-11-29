@@ -1147,7 +1147,8 @@ function empNotifyTick(){
  const msgs=(state.messages||[]).filter(m=>m.senderId!==uid),offers=openOffers(),pend=myAssignments().filter(a=>a.status==='pending'&&!shiftClosed(a)&&endMs(a)>Date.now());
  if(!primed){msgs.forEach(m=>N.once('msg'+m.id));offers.filter(o=>!o.urgent).forEach(o=>N.once('offer'+o.id));pend.forEach(a=>N.once('shift'+a.id));try{localStorage.setItem(primeKey,'1')}catch{}}
  if(!N.enabled())return;
- for(const m of msgs.slice(-5))if(N.once('msg'+m.id))N.show('Nuevo mensaje · '+(m.senderName||'NOVA'),String(m.content||'').slice(0,140),{tag:'msg-'+m.id,url:'/empleado.html'});
+ /* v109 · los mensajes ya llegan por aviso push: no se repiten al abrir la app. */
+ for(const m of msgs)N.once('msg'+m.id);
  for(const a of pend)if(N.once('shift'+a.id))N.show('Nuevo servicio asignado',(service(a.serviceId).name||'Servicio')+' · '+human(a.date)+' '+a.start+'–'+a.end+'. Confírmalo en la app.',{tag:'shift-'+a.id,url:'/empleado.html'});
  for(const o of offers){const i=o.info,body=i.serviceName+' · '+offerWhen(i)+(i.category?' · '+i.category:'');
   if(o.urgent&&!o.myAnswer){if(N.every('urgent'+o.id,5*60000))N.show('URGENTE · Servicio sin cubrir',body,{tag:'urgent-'+o.id,renotify:true,urgent:true,url:'/empleado.html'});}
