@@ -1240,3 +1240,17 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
 @container (max-width:540px){.sf-turno .sf-xrow{grid-template-columns:repeat(3,minmax(0,1fr)) 40px!important}}
 .sf-turno{width:100%;box-sizing:border-box;min-width:0}
 @container (max-width:540px){.sf-turno .sf-xrow{grid-template-columns:repeat(3,minmax(0,1fr)) 40px!important}}
+/* v126 · cierre compacto: dietas en un recuadro y acciones solo con icono */
+.diet-cell{white-space:nowrap}
+.diet-box{display:inline-flex;align-items:center;gap:4px;border:1px solid #e6e8ec;border-radius:10px;padding:3px 4px;background:#fff}
+.diet-box label{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:2px;margin:0!important;font-size:11px!important;font-weight:800;color:#8a8f98}
+.diet-box label+label{border-left:1px solid #eceef1;padding-left:4px}
+.diet-box span{width:14px;text-align:center}
+.diet-box select{height:26px!important;min-height:26px!important;width:auto!important;min-width:0!important;padding:0 16px 0 6px!important;border:0!important;background-position:right 2px center!important;font-size:13px!important;box-shadow:none!important;border-radius:6px!important}
+.ic-actions{display:flex;gap:4px;align-items:center;flex-wrap:nowrap}
+.ic-actions .icon-btn,.ic-actions .ic-btn{width:30px!important;height:30px!important;min-height:30px!important;padding:0!important;border-radius:9px!important;display:grid;place-items:center;border:1px solid #e6e8ec;background:#fff;color:#3b3f46;cursor:pointer}
+.ic-actions svg{width:15px!important;height:15px!important}
+.ic-actions .ic-btn.on{border-color:#ffb27a;background:#fff3e8;color:#d9600a}
+.ic-actions .ic-btn:hover,.ic-actions .icon-btn:hover{border-color:#ffb27a}
+.ck-stamp{display:block;font-size:11px;color:#8a8f98;margin-bottom:3px;white-space:nowrap}
+.diet-box select{width:42px!important;max-width:42px!important;padding:0 14px 0 6px!important}

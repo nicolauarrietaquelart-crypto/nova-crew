@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v126
+
+- Cierre del servicio más compacto: las dietas van en un solo recuadro (P = pago al trabajador, C = cobro al cliente; el importe sale al pasar el ratón), y las acciones son botones pequeños solo con icono (editar, horarios, regularizar). Quitado el botón de fichaje.
+
 ## Novedades v125
 
 - Sociedades de facturación: en Datos fiscales el cliente puede añadir otras sociedades (razón social, NIF y dirección fiscal). En cada servicio (pestaña «Facturación») y al pedir un servicio nuevo elige a qué sociedad se factura, y si quiere, un día concreto a otra sociedad.
