@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v114
+
+- NOVA Office (ordenador): barra lateral rediseñada en bloques rectangulares (dos por fila, icono arriba y nombre debajo; Inicio a lo ancho). En el móvil se mantiene el menú de siempre.
+- «Modo trabajador»: botón en la barra superior de NOVA Office para usar NOVA Crew con la misma cuenta (la primera vez crea tu ficha de trabajador). En NOVA Crew aparece «Modo oficina» para volver. En modo trabajador solo hay permisos de trabajador.
+
 ## Novedades v113
 
 - Presupuestos: un turno termina el mismo día salvo que la hora de fin sea anterior a la de inicio (pasa la medianoche). Antes, una fecha de fin equivocada hacía que 10:00–15:00 contara como 29 h (p. ej. CREW HEAD 918,72 € en lugar de 6 h × tarifa). Al volver a guardar el presupuesto se recalcula.

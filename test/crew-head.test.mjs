@@ -301,3 +301,15 @@ test('v113 · presupuesto: 10:00–15:00 con fecha de fin equivocada no cuenta 2
  assert.equal(q.status,200,JSON.stringify(q.body));const p=q.body.record.staffPlan[0];
  assert.equal(p.endDate,'2027-03-10');assert.equal(p.billable,Math.max(5,ch.minHours||0));
 });
+
+test('v114 · modo trabajador: el gestor usa NOVA Crew con su misma cuenta',async()=>{
+ const s=await scenario();
+ const p=await s.m('my-worker-profile',{});assert.equal(p.status,200,JSON.stringify(p.body));assert.equal(p.body.created,true);
+ const again=await s.m('my-worker-profile',{});assert.equal(again.body.workerId,p.body.workerId);
+ const mcookie=(await s.request('login',{username:'gestor',password:'password-long-enough'})).cookie;
+ const asWorker=async(op,body)=>{const r=await s.api(new Request('https://nova.test/api/office/'+op,{method:body?'POST':'GET',headers:{cookie:mcookie,'x-nova-mode':'worker',...(body?{origin:'https://nova.test','content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined}));return {status:r.status,body:await r.json()};};
+ const st=await asWorker('state');assert.equal(st.status,200);assert.equal(st.body.user.role,'worker');assert.equal(st.body.officeMode,true);
+ assert.ok(!st.body.clients||st.body.clients.length===0,'en modo trabajador no ve datos de oficina');
+ assert.equal((await asWorker('save',{kind:'clients',record:{name:'X',taxId:'B2',address:'Y'}})).status,403,'sin permisos de oficina');
+ const off=(await s.m('state')).body;assert.equal(off.user.role,'manager');
+});

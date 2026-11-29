@@ -112,7 +112,7 @@
   const EXT={pdf:'application/pdf',txt:'text/plain',csv:'text/csv',zip:'application/zip',doc:'application/msword',xls:'application/vnd.ms-excel',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',heic:'image/heic',heif:'image/heif',mp4:'video/mp4',mov:'video/quicktime',m4a:'audio/mp4',mp3:'audio/mpeg',ogg:'audio/ogg',wav:'audio/wav',webm:'audio/webm'};
   const mime=(blob.type||EXT[String(name).split('.').pop().toLowerCase()]||'application/octet-stream').split(';')[0];
   if(blob.size>5*1024*1024)throw new Error('El archivo ocupa más de 5 MB.');
-  const r=await fetch('/api/office/chat-file-upload',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({name,mime,content:await toB64(blob),...extra})});
+  const r=await fetch('/api/office/chat-file-upload',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json',...(location.pathname.startsWith('/empleado')?{'x-nova-mode':'worker'}:{})},body:JSON.stringify({name,mime,content:await toB64(blob),...extra})});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'No se pudo subir el archivo.');return d.file;
  }
  function flash(body,msg,err){if(!body)return;const n=document.createElement('div');n.className='wa-flash'+(err?' err':'');n.textContent=msg;body.appendChild(n);body.scrollTop=body.scrollHeight;if(err)setTimeout(()=>n.remove(),5000);return n;}

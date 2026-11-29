@@ -32,7 +32,8 @@ const sync=()=>{const open=app&&!app.classList.contains('hidden');panel.classLis
 if(app)new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['class']});
 const startStatus=document.getElementById('startStatus');
 if(startStatus)new MutationObserver(()=>{const t=startStatus.textContent.trim();if(t&&!/Abriendo/.test(t))status(t,/error|no está|no disponible/i.test(startStatus.className+' '+t));}).observe(startStatus,{childList:true,subtree:true,characterData:true,attributes:true});
-async function api(op,body){const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||'No se ha podido abrir Crew Control.'),{status:r.status});return d;}
+const novaMode=(()=>{try{return sessionStorage.getItem('nova-mode')==='worker'?{'x-nova-mode':'worker'}:{};}catch{return {};}})();
+async function api(op,body){const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json',...novaMode}:{...novaMode},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||'No se ha podido abrir Crew Control.'),{status:r.status});return d;}
 let days=[],services={};
 async function openDay(day){
  current=day;scanBtn.hidden=false;
