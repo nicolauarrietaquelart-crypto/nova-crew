@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v105
+
+- Puestos de reserva: en «Añadir puestos» hay «Tipo de puesto → Reserva». Se crean como HAND A y salen como RESERVA en el bloque; si al liquidar siguen siendo de reserva, se pagan y facturan a 3 horas. Botón «Quitar reserva» para liquidarlos con su categoría y horas reales.
+- Chats de grupo: se quita el texto «Grupo del servicio · N persona(s) · escriben…» de la cabecera.
+
 ## Novedades v104
 
 - PRUEBAS (una sola vez, no es una regla): todos los trabajadores que existen hoy pasan a disponibilidad total (lunes a domingo, todo el día) y los días ya marcados desde hoy pasan a disponibles. Copia de lo anterior en `office/system/oneoff/avail-total-backup`. Los trabajadores nuevos no se tocan.

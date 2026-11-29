@@ -1313,19 +1313,30 @@ export function createOfficeApi(storage,env={},ctx=null){
       const categories=Array.isArray(b.categories)?b.categories:[];
       if(categories.length<1||categories.length>50)fail('Añade una categoría.');
       const positions=[];let total=0;
+      let handA=null;
       for(const cat of categories){
+        /* v105 · puesto de RESERVA: se crea como HAND A; si al liquidar sigue siendo reserva se paga y factura a 3 h. */
+        const reserve=cat.reserve===true||cat.reserve==='true';
+        if(reserve&&!handA){const sch=service.tariffSchedule||'Tarifa estándar 2026',cats=(await tariffCatalog(db)).filter(t=>t.active!==false&&roleKey(t.name)==='handa');handA=cats.find(t=>(t.schedule||'Tarifa estándar 2026')===sch)||cats[0];if(!handA)fail('No hay categoría HAND A en la tarifa para crear puestos de reserva.');}
         const quantity=number(cat.quantity,1,200);if(!Number.isInteger(quantity))fail('Cantidad incorrecta.');
         total+=quantity;if(total>200)fail('Máximo 200 puestos de una vez.');
         const cs=time(cat.start||block.start||'08:00'),ce=time(cat.end||block.end||'18:00'),ced=ce<=cs?new Date(Date.parse(block.date+'T12:00:00Z')+86400000).toISOString().slice(0,10):block.date;
         for(let i=0;i<quantity;i++){
-          const raw=await saveEntity(db,actor,'orderLines',{serviceId:service.id,categoryId:cat.categoryId,
+          const raw=await saveEntity(db,actor,'orderLines',{serviceId:service.id,categoryId:reserve?handA.id:cat.categoryId,
             serviceType:block.serviceType,team:block.team,placeId:block.placeId,coordinatorId:block.coordinatorId,
             date:block.date,endDate:ced,start:cs,end:ce,pause:cat.pause??0,diets:cat.diets===true||cat.diets==='true'});
-          const value={...raw,blockId:block.id};await db.put(key('orderLines',value.id),value);positions.push(value);
+          const value={...raw,blockId:block.id,...(reserve?{reserve:true}:{})};await db.put(key('orderLines',value.id),value);positions.push(value);
         }
       }
       {const all=(await rows(db,'orderLines')).filter(l=>l.blockId===block.id&&!l.archived&&l.status!=='cancelled');if(all.length){const nb={...block,start:all.map(l=>l.start).sort()[0],end:all.map(l=>l.end).sort().slice(-1)[0],endDate:all.map(l=>l.endDate||l.date).sort().slice(-1)[0],revision:block.revision+1,updatedAt:now()};await db.put(key('serviceBlocks',block.id),nb);}}
       await audit(db,actor,'block-add-positions','serviceBlocks',block.id);return {positions};
+    }
+    if(op==='order-line-reserve'){
+     /* v105 · marcar o quitar «reserva» en un puesto (antes de liquidar). */
+     managerOnly(actor);const ln=await record(db,'orderLines',required(b.id,'el puesto'));const sv=await record(db,'services',ln.serviceId);
+     if(sv.settlementStatus==='confirmed')fail('El servicio ya está liquidado.',409);
+     const value={...ln,reserve:b.reserve===true,revision:(ln.revision||0)+1,updatedAt:now()};await db.put(key('orderLines',ln.id),value);
+     await audit(db,actor,b.reserve===true?'reserve-on':'reserve-off','orderLines',ln.id);return {record:value};
     }
     if(op==='service-block-delete'){
       managerOnly(actor);const block=await record(db,'serviceBlocks',b.id);revision(block,b);
@@ -1785,6 +1796,9 @@ export function createOfficeApi(storage,env={},ctx=null){
      const aa=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&!a.archived);
      if(!aa.length)fail('No hay personal para liquidar.');
      for(const a of aa)if(a.checkIn&&!a.checkOut&&!a.noShow){let d=a.endDate||a.date;if(d===a.date&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);let out=madridISO(d,a.end);if(out<a.checkIn)out=a.checkIn;a.checkOut=out;a.autoCheckOut=true;}
+     /* v105 · puestos que siguen como RESERVA al liquidar: HAND A y 3 horas (trabajador y cliente). */
+     {const lines=new Map((await rows(db,'orderLines')).filter(l=>l.serviceId===s.id).map(l=>[l.id,l]));
+      for(const a of aa){const ln=lines.get(a.orderLineId);if(!ln?.reserve||a.noShow)continue;const u=a.rateUnit==='day'?1:3;Object.assign(a,{reserveApplied:true,hours:3,actualHours:3,workerHours:3,workerUnits:u,clientHours:3,billableHours:3,clientUnits:u});}}
      const plus=await coordPlusIds(db);for(const a of aa)a.coordPlusRate=plus.has(a.id)?COORD_PLUS:0;
      const stamp=now(),cost=money(aa.reduce((n,a)=>n+(a.workerUnits??a.workerHours??a.hours)*a.costRate+dietPay(a)+coordPay(a)+regPay(a),0)),revenue=money(aa.reduce((n,a)=>n+(a.clientUnits??a.billableHours??a.hours)*a.chargeRate+dietCharge(a),0));
      for(const a of aa)await db.put(key('assignments',a.id),{...a,settlementStatus:'confirmed',settledAt:stamp,revision:a.revision+1,updatedAt:stamp});

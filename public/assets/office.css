@@ -245,3 +245,6 @@ td small.sev-high{color:#b44232;font-weight:700}td small.sev-medium{color:#a3551
 .av-tag{display:inline-block;margin-top:5px;font-size:10px;font-weight:800;border-radius:99px;padding:3px 9px;background:#eef0f3;color:#555}
 .av-tag.yes,.av-tag.fixed{background:#e6f4ec;color:#1f6d47}.av-tag.no,.av-tag.busy{background:#fdeceb;color:#a5443a}.av-tag.unknown{background:#fff3df;color:#a67328}
 @media(max-width:900px){.wp-hero{grid-template-columns:1fr;justify-items:start}.wp-grid{grid-template-columns:1fr}.wp-hero-stats{width:100%}}
+/* v105 · puestos de reserva */
+.reserve-row td:first-child strong{color:#b4531a}
+.reserve-tag{display:inline-block!important;margin:3px 0 2px;font-size:11px!important;font-weight:800;color:#b4531a!important;background:rgba(255,122,0,.12);border-radius:99px;padding:2px 8px}
