@@ -2,7 +2,7 @@ import {NOVA_VERSION} from './version.mjs';
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {createClientArea} from './client-area.mjs';
-import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY} from './push.mjs';
+import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
 const enc = new TextEncoder();
 const now = () => new Date().toISOString();
@@ -631,7 +631,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   return {actor:u,sessionKey:k};}
  async function session(u){const token=random();await storage.put('office/session/'+await digest(token),{userId:u.id,version:u.version,expires:Date.now()+SESSION_IDLE,createdAt:Date.now()});return reply({ok:true,user:cleanUser(u)},200,{'set-cookie':cookie(token)});}
  /* v90 · alarma del Durable Object: recordatorios de urgentes cada 2 minutos mientras sigan sin cubrir. */
- handle.alarm=async()=>{try{const r=await urgentReminders(storage,env,env.__pushFetch||globalThis.fetch);if(r.pending&&storage.setAlarm)await storage.setAlarm(Date.now()+URGENT_EVERY);}catch(e){console.error('NOVA urgent reminders failed',e?.name);if(storage.setAlarm)try{await storage.setAlarm(Date.now()+URGENT_EVERY)}catch{}}};
+ handle.alarm=async()=>{let left=0;try{left=(await retryPending(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA push retry failed',e?.name);}try{const r=await urgentReminders(storage,env,env.__pushFetch||globalThis.fetch);if(storage.setAlarm&&(r.pending||left))await storage.setAlarm(Date.now()+(r.pending?URGENT_EVERY:60000));}catch(e){console.error('NOVA urgent reminders failed',e?.name);if(storage.setAlarm)try{await storage.setAlarm(Date.now()+URGENT_EVERY)}catch{}}};
  return handle;
  async function handle(req){try{
   const url=new URL(req.url),op=url.pathname.slice('/api/office/'.length)||'status';
