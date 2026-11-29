@@ -36,6 +36,7 @@ export function createClientArea(h){
   const ids=new Set(svcs.map(s=>s.id));
   const lines=(await rows(db,'orderLines')).filter(l=>ids.has(l.serviceId)&&!l.archived&&l.status!=='cancelled');
   const blocks=(await rows(db,'serviceBlocks')).filter(b=>ids.has(b.serviceId)&&!b.archived);
+  const splaces=(await rows(db,'servicePlaces')).filter(p=>ids.has(p.serviceId)&&!p.archived);const reqs=await rows(db,'clientRequests');
   const asg=(await rows(db,'assignments')).filter(a=>ids.has(a.serviceId)&&!a.archived&&a.status!=='rejected');
   const workers=new Map((await rows(db,'workers')).map(w=>[w.id,w]));
   /* v62 · El cliente ve lo que él pidió/aceptó (y sus propios cambios), no el estado interno: ni coberturas,
@@ -45,8 +46,8 @@ export function createClientArea(h){
    const q=quotesById.get(s.quoteId)||[...quotesById.values()].find(x=>x.serviceId===s.id);
    /* v63 · El cliente ve el plan real del servicio (incluidos los cambios de la gestoría), sin coberturas ni nombres. */
    let plan=[];const sl=lines.filter(l=>l.serviceId===s.id);
-   if(!sl.length)plan=(q?.staffPlan||[]).map(x=>({needsVehicle:!!x.needsVehicle||Number(x.vehicleExtra||0)>0,categoryId:x.categoryId,role:x.role,date:x.date,start:x.start,end:x.end,pause:x.pause||0,serviceType:x.serviceType,quantity:x.quantity,location:x.locationName||''}));
-   else{const m=new Map();for(const l of sl){const bk=blocks.find(b=>b.id===l.blockId);const k=[l.date,l.start,l.end,l.categoryId,bk?.serviceType||l.serviceType].join('|');const x=m.get(k)||{needsVehicle:false,categoryId:l.categoryId,role:l.role,date:l.date,start:l.start,end:l.end,pause:Number(l.pause||0),serviceType:bk?.serviceType||l.serviceType||'',quantity:0,location:bk?.locationName||''};x.quantity++;m.set(k,x);}plan=[...m.values()];}
+   if(!sl.length)plan=(q?.staffPlan||[]).map(x=>({needsVehicle:!!x.needsVehicle||Number(x.vehicleExtra||0)>0,categoryId:x.categoryId,role:x.role,date:x.date,start:x.start,end:x.end,pause:x.pause||0,serviceType:x.serviceType,quantity:x.quantity,location:x.locationName||'',locationName:x.locationName||'',team:x.team||''}));
+   else{const m=new Map();for(const l of sl){const bk=blocks.find(b=>b.id===l.blockId);const pl=splaces.find(p=>p.id===(l.placeId||bk?.placeId));const team=l.team||bk?.team||'';const k=[l.date,l.start,l.end,l.categoryId,bk?.serviceType||l.serviceType,team,pl?.id||''].join('|');const x=m.get(k)||{needsVehicle:false,categoryId:l.categoryId,role:l.role,date:l.date,start:l.start,end:l.end,pause:Number(l.pause||0),serviceType:bk?.serviceType||l.serviceType||'',quantity:0,location:pl?.name||'',locationName:pl?.name||'',team};x.quantity++;m.set(k,x);}plan=[...m.values()];}
    plan=plan.map(p=>{const hand=isHand(p.role);return {...p,categoryId:hand?'HAND':p.categoryId,role:clientRole(p.role,p.needsVehicle)};});
    plan=plan.slice().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
    const names=s.showWorkerNames?asg.filter(a=>a.serviceId===s.id).map(a=>workers.get(a.workerId)?.name).filter(Boolean).sort():[];
@@ -56,7 +57,9 @@ export function createClientArea(h){
    const closed=s.status==='completed'||s.settlementStatus==='confirmed';
    const reports=dayReports.filter(d=>d.serviceId===s.id).sort((a,b)=>a.date.localeCompare(b.date)).map(({sentBy,...d})=>d);
    const rating=ratings.find(r=>r.serviceId===s.id)||null;
-   return {id:s.id,ref:s.ref||'',name:s.name,venue:s.venue||'',date:s.date,endDate:s.endDate||s.date,status:s.status==='cancelled'?'cancelled':closed?'closed':'active',showWorkerNames:!!s.showWorkerNames,workerNames:names,staff,request:rq?{id:rq.id,title:rq.title,lines:rq.lines,notes:rq.notes,contactName:rq.contactName,contactPhone:rq.contactPhone,createdAt:rq.createdAt}:null,reports,rating,namesRequested:requests.some(r=>r.serviceId===s.id&&r.type==='names'&&['pending','in_review'].includes(r.status)),positions:plan,quoteId:q?.id||'',pendingChange:requests.some(r=>r.serviceId===s.id&&r.type==='change'&&['pending','in_review'].includes(r.status))};
+   const rqx=reqs.find(x=>x.id===q?.requestId);const myPlaces=splaces.filter(p=>p.serviceId===s.id).map(p=>({name:p.name,address:p.address||'',lat:p.lat??null,lng:p.lng??null}));
+   const stages=[...new Set([...(rqx?.stages||[]),...blocks.filter(b=>b.serviceId===s.id).map(b=>b.team),...sl.map(l=>l.team)].filter(Boolean))];
+   return {places:myPlaces,stages,id:s.id,ref:s.ref||'',name:s.name,venue:s.venue||'',date:s.date,endDate:s.endDate||s.date,status:s.status==='cancelled'?'cancelled':closed?'closed':'active',showWorkerNames:!!s.showWorkerNames,workerNames:names,staff,request:rq?{id:rq.id,title:rq.title,lines:rq.lines,notes:rq.notes,contactName:rq.contactName,contactPhone:rq.contactPhone,createdAt:rq.createdAt}:null,reports,rating,namesRequested:requests.some(r=>r.serviceId===s.id&&r.type==='names'&&['pending','in_review'].includes(r.status)),positions:plan,quoteId:q?.id||'',pendingChange:requests.some(r=>r.serviceId===s.id&&r.type==='change'&&['pending','in_review'].includes(r.status))};
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const {passwordHash,salt,iterations,...user}=actor;
   /* El cliente nunca ve la tarifa aplicada: solo nombres de perfil, sin precios. Los importes llegan en el presupuesto emitido. */

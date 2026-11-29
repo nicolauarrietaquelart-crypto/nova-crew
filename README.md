@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v80
+
+- **Modificar un servicio con ubicaciones y escenarios**: en «Modificar turnos y horarios» el cliente puede añadir ubicaciones y escenarios nuevos y elegir en cada turno su ubicación y escenario. El cambio se aplica al momento: se crean la ubicación y el bloque que hagan falta y los puestos quedan en su sitio; la gestoría lo ve resaltado como siempre.
+- En «Turnos actuales» el cliente ve el escenario y la ubicación de cada turno.
+
 ## Novedades v79
 
 - **Aceptar = servicio creado**: al aceptar un presupuesto (el cliente desde su área o la gestoría con «Aceptar y crear servicio») el servicio se crea automáticamente con todas sus jornadas, ubicaciones, bloques por horario, tipo y escenario, y puestos.

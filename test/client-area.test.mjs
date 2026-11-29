@@ -131,4 +131,13 @@ test('v79 · request with several places and stages becomes a service with those
  assert.deepEqual(places.map(p=>p.name).sort(),['Auditori','Parc del Fòrum']);assert.equal(places.find(p=>p.name==='Auditori').lat,41.39);
  assert.equal(blocks.length,2);assert.deepEqual(blocks.map(b=>b.team).sort(),['Escenario 1','Escenario 2']);assert.equal(lines.length,5);
  assert.ok(lines.filter(l=>l.team==='Escenario 2').every(l=>l.placeId===places.find(p=>p.name==='Auditori').id));
+ // v80 · the client modifies the service: moves people to a new stage at a new place
+ let cv=(await call('state',null,c)).body.services.find(s=>s.id===sv.id);assert.ok(cv.places.length===2&&cv.stages.includes('Escenario 2'));
+ assert.ok(cv.positions.some(p=>p.team==='Escenario 2'&&p.locationName==='Auditori'));
+ const ch=cv.positions.map(p=>({...p}));ch.push({categoryId:ch[0].categoryId,quantity:2,date:'2027-07-01',start:'12:00',end:'20:00',serviceType:'Show',team:'Backstage',locationName:'Carpa VIP',locationAddress:'Zona norte'});
+ const m=await call('client-service-request',{serviceId:sv.id,type:'change',message:'',lines:ch},c);assert.equal(m.status,200,JSON.stringify(m.body));
+ const g2=(await call('state',null,g)).body;const vip=g2.servicePlaces.find(p=>p.serviceId===sv.id&&p.name==='Carpa VIP');assert.ok(vip,'new place created');
+ const nl=g2.orderLines.filter(l=>l.serviceId===sv.id&&!l.archived&&l.team==='Backstage');assert.equal(nl.length,2);assert.ok(nl.every(l=>l.placeId===vip.id));
+ const nb=g2.serviceBlocks.find(b=>b.id===nl[0].blockId);assert.equal(nb.team,'Backstage');
+ assert.equal(g2.orderLines.filter(l=>l.serviceId===sv.id&&!l.archived).length,7,'existing lines untouched');
 });
