@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v123
+
+- El número de guardia ya se ve (blanco sobre negro) en NOVA Clientes y NOVA Crew.
+- NOVA Clientes: quitado el botón de guardia de la esquina superior derecha (queda el de la barra lateral).
+- El contador de personas de cada línea es más ancho y muestra bien números de dos cifras.
+
 ## Novedades v122
 
 - Crear servicio en Office ocupa todo el ancho; el resumen y el botón de crear quedan en una barra fija abajo.

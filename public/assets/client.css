@@ -243,3 +243,7 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
  .turno-grid .xcat-row>:nth-child(4){grid-column:2/-1;grid-row:3}
 }
 .turno-grid .xcat-row .grow{min-width:0!important}.turno-grid .xcat-row select{width:100%;min-width:0}
+/* v123 · el número de guardia se ve (blanco sobre negro) */
+.cl-oncall-side b{color:#fff!important;letter-spacing:.02em}
+.turno-grid .xcat-row,.turno-grid .xcat-head{grid-template-columns:minmax(0,2fr) minmax(132px,1.15fr) minmax(92px,.9fr) minmax(92px,.9fr) minmax(104px,1fr) 44px!important}
+.turno-grid .stepper input{min-width:36px;padding:0!important;text-align:center}
