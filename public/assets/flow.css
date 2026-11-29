@@ -1099,3 +1099,13 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
  #app #sidebar #nav button[data-page="dashboard"]{min-height:44px!important;font-size:12px!important}
  #app #sidebar #nav .nav-label{font-size:8.5px!important;margin:11px 4px 1px!important}
 }
+/* v116 · los bloques siempre caben en el ancho de la barra (también en pantallas medianas) */
+@media (min-width:851px){
+ #app #sidebar #nav{width:100%!important;min-width:0!important;overflow-x:hidden!important;box-sizing:border-box;padding-right:2px}
+ #app #sidebar #nav button{min-width:0!important;max-width:100%!important;box-sizing:border-box}
+ #app #sidebar #nav button .nav-text{min-width:0;max-width:100%}
+}
+@media (min-width:851px) and (max-width:1200px){
+ #app #sidebar #nav button{font-size:9.6px!important;padding:7px 6px!important}
+ #app #sidebar #nav button svg{width:13px!important;height:13px!important;padding:4px!important}
+}

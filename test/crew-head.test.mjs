@@ -305,6 +305,7 @@ test('v113 · presupuesto: 10:00–15:00 con fecha de fin equivocada no cuenta 2
 test('v114 · modo trabajador: el gestor usa NOVA Crew con su misma cuenta',async()=>{
  const s=await scenario();
  const p=await s.m('my-worker-profile',{});assert.equal(p.status,200,JSON.stringify(p.body));assert.equal(p.body.created,true);
+ const wk=(await s.m('state')).body.workers.find(w=>w.id===p.body.workerId);assert.ok(wk.categories.every(c=>/CREW HEAD|COORDINADOR/i.test(c)),'v116 · solo Crew Head / Coordinador: '+wk.categories);
  const again=await s.m('my-worker-profile',{});assert.equal(again.body.workerId,p.body.workerId);
  const mcookie=(await s.request('login',{username:'gestor',password:'password-long-enough'})).cookie;
  const asWorker=async(op,body)=>{const r=await s.api(new Request('https://nova.test/api/office/'+op,{method:body?'POST':'GET',headers:{cookie:mcookie,'x-nova-mode':'worker',...(body?{origin:'https://nova.test','content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined}));return {status:r.status,body:await r.json()};};
