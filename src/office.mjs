@@ -884,8 +884,8 @@ export function createOfficeApi(storage,env={}){
      for(const a of as){if(a.vehicle)await syncAssignmentVehicle(db,actor,{...a,archived:true},'');await arch('assignments',a);}
      for(const kind of ['orderLines','serviceBlocks','serviceDays','servicePlaces','serviceBlockOperators','offers'])for(const r of (await rows(db,kind)).filter(r=>r.serviceId===s.id&&!r.archived))await arch(kind,r);
      for(const r of (await rows(db,'vehicleBookings')).filter(r=>r.serviceId===s.id&&!r.archived))await arch('vehicleBookings',r);
-     /* v77 · El presupuesto vuelve a quedar aceptado sin servicio, para poder crearlo de nuevo. */
-     for(const q of (await rows(db,'quotes')).filter(q=>q.serviceId===s.id&&!q.archived))await db.put(key('quotes',q.id),{...q,serviceId:'',revision:(q.revision||0)+1,updatedAt:stamp});
+     /* v78 · Al borrar el servicio, su presupuesto queda anulado (el cliente lo ve en Históricos). */
+     for(const q of (await rows(db,'quotes')).filter(q=>q.serviceId===s.id&&!q.archived))await db.put(key('quotes',q.id),{...q,status:'cancelled',cancelledAt:stamp,serviceId:'',revision:(q.revision||0)+1,updatedAt:stamp});
      await arch('services',s);await audit(db,actor,'service-delete','services',s.id,(s.ref?s.ref+' · ':'')+s.name);return {};
     }
     if(op==='assignment-regularize'){
