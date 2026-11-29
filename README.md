@@ -1,20 +1,8 @@
 # NOVA Crew · Operaciones y personal
 
-## Novedades v99
+## Novedades v100
 
-- Carga más segura en iPhone: el script del chat ya no bloquea la carga de la página (se carga en diferido) y se eliminan selectores `:has()` costosos del chat.
-
-## Novedades v98
-
-- Al tocar un aviso siempre se abre NOVA: si la ventana no se puede traer al frente se abre una nueva.
-- El service worker se actualiza al abrir la app (sin caché), y se corrige un error de arranque en la carga de la página.
-
-## Novedades v97
-
-- Al tocar el aviso de un mensaje se abre directamente ese chat (NOVA Office, NOVA Crew y NOVA Clientes), tanto si la app estaba cerrada como abierta.
-- NOVA Crew: el trabajador tiene un chat por separado con cada persona del equipo de gestión (lista de chats como WhatsApp, con no leídos por chat).
-- Arreglado: las fechas («Hoy», «21 de noviembre»…) ya no se solapan al desplazar el chat.
-- Mensajes de NOVA Office en ordenador: cabecera compacta y el chat ocupa el alto de la ventana.
+- Vuelta al estado de la v96 (se retiran los cambios de v97, v98 y v99) porque la web no se abría en el iPhone.
 
 ## Novedades v96
 

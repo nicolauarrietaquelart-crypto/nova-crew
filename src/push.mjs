@@ -141,10 +141,10 @@ export async function notesFrom(storage, actor, events) {
     if (next.archived) continue;
     if (kind === 'messages' && !prev && next.recipientId) {
       const from = users.find(u => u.id === next.senderId);
-      add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId) + '#chat=' + encodeURIComponent(next.senderId), tag: 'msg-' + next.id });
+      add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId), tag: 'msg-' + next.id });
     } else if (kind === 'clientMessages' && !prev) {
-      if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(next.text), url: '/#chat=' + encodeURIComponent('c:' + next.clientId), tag: 'cmsg-' + next.id });
-      else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(next.text), url: '/cliente#chat', tag: 'cmsg-' + next.id });
+      if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(next.text), url: '/', tag: 'cmsg-' + next.id });
+      else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(next.text), url: '/cliente', tag: 'cmsg-' + next.id });
     } else if (kind === 'staffAlerts' && !prev) {
       add(managers, { title: 'Baja: ' + await workerName(next.workerId), body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + (next.start || '') + ' · ' + (next.category || '') + ' — ' + (next.reason || '')), url: '/', tag: 'alert-' + next.id, urgent: true });
     } else if (kind === 'clientRequests' && !prev && next.status === 'pending') {

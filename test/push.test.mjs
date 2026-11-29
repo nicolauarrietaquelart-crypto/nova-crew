@@ -40,7 +40,7 @@ test('v87 · subscriptions receive signed, encrypted pushes for messages, offers
  assert.equal(JSON.parse(Buffer.from(jwt[1],'base64url')).aud,'https://push.example.com');
  const msg=JSON.parse(await decrypt(gb,new Uint8Array(sent[0].init.body)));assert.match(msg.title,/Mensaje de cliente/);assert.match(msg.body,/camión/);
  sent.length=0;const st=(await call('state',null,c)).body;await call('client-message-reply',{clientId:st.client.id,text:'Sí, a las 8'},g);
- assert.equal(sent.length,1);assert.equal(sent[0].url,cb.sub.endpoint);{const pl=JSON.parse(await decrypt(cb,new Uint8Array(sent[0].init.body)));assert.equal(pl.title,'💬 Nuevo mensaje');assert.equal(pl.url,'/cliente#chat','v97 · el aviso abre el chat');}
+ assert.equal(sent.length,1);assert.equal(sent[0].url,cb.sub.endpoint);assert.equal(JSON.parse(await decrypt(cb,new Uint8Array(sent[0].init.body))).title,'💬 Nuevo mensaje');
  // gone subscriptions are cleaned up
  const api2Fetch=async()=>new Response(null,{status:410});sent.length=0;
  const {deliver}=await import('../src/push.mjs');await deliver(db,{},[{userIds:[(await call('state',null,c)).body.client&&[...(await db.list({prefix:'office/pushSubs/'})).values()].find(s=>s.endpoint===cb.sub.endpoint).userId],title:'x',body:'y'}],api2Fetch);
