@@ -1090,3 +1090,12 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
  #app #sidebar #nav button .nav-text{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
  #app #sidebar #nav button[data-page="dashboard"]{grid-column:1/-1;flex-direction:row!important;align-items:center!important;justify-content:flex-start;min-height:52px!important;font-size:13px!important}
 }
+/* v115 · bloques y textos más pequeños; los nombres largos caben en dos líneas sin cortarse */
+@media (min-width:851px){
+ #app #sidebar #nav{gap:6px!important}
+ #app #sidebar #nav button{min-height:56px!important;height:auto!important;overflow:visible!important;padding:8px 8px 8px!important;gap:5px!important;border-radius:12px!important;font-size:10.4px!important;letter-spacing:-.1px;font-weight:650}
+ #app #sidebar #nav button svg{width:15px!important;height:15px!important;padding:5px!important;border-radius:8px!important}
+ #app #sidebar #nav button .nav-text{hyphens:manual!important;-webkit-hyphens:manual!important;overflow-wrap:normal!important;word-break:normal!important;line-height:1.2}
+ #app #sidebar #nav button[data-page="dashboard"]{min-height:44px!important;font-size:12px!important}
+ #app #sidebar #nav .nav-label{font-size:8.5px!important;margin:11px 4px 1px!important}
+}

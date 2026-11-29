@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v115
+
+- Barra lateral de NOVA Office: bloques y textos más pequeños; los nombres largos caben en dos líneas sin cortarse.
+
 ## Novedades v114
 
 - NOVA Office (ordenador): barra lateral rediseñada en bloques rectangulares (dos por fila, icono arriba y nombre debajo; Inicio a lo ancho). En el móvil se mantiene el menú de siempre.
