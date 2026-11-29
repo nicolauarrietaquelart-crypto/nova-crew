@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v130
+
+- NOVA Crew: el botón de mensajes va a la derecha, junto a guardia y la campana.
+- Al enviar o recibir un mensaje ya no se redibuja todo (ni la conversación ni el menú): solo se añade lo nuevo, sin parpadeos, en Crew, Clientes y Office.
+
 ## Novedades v129
 
 - Botón de mensajes (icono vectorial) en la barra superior de NOVA Office, NOVA Clientes y NOVA Crew, con el número de mensajes sin leer; lleva directo a Mensajes.

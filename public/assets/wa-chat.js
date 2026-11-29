@@ -153,5 +153,7 @@
  function takeDeepLink(){const v=pendingChat;pendingChat=null;return v;}
  window.addEventListener('hashchange',()=>{const peer=readHash(location.hash);if(peer===null)return;history.replaceState(null,'',location.pathname+location.search);pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='nova-open')return;const peer=readHash(d.hash);if(peer===null)return;pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
- window.WaChat={thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
+ /* v130 · actualiza un contenedor tocando solo lo que ha cambiado (no se redibuja todo al enviar o recibir). */
+ function patch(el,html){if(!el)return;const t=document.createElement('div');t.innerHTML=html;const nw=[...t.childNodes],old=[...el.childNodes];for(let i=0;i<nw.length;i++){const o=old[i],n=nw[i];if(!o){el.appendChild(n);continue;}if(o.nodeType!==n.nodeType||(o.nodeType===1?o.outerHTML!==n.outerHTML:o.nodeValue!==n.nodeValue))el.replaceChild(n,o);}for(let i=old.length-1;i>=nw.length;i--)old[i].remove();}
+ window.WaChat={patch,thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
 })();
