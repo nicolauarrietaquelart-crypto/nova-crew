@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v110
+
+- Dietas en el cierre de liquidación (NOVA Office): nueva columna «Dietas» con **Pago** (al trabajador) y **Cobro** (al cliente) por separado, editable también tras certificar (el cobro, mientras no haya factura emitida). La factura usa las dietas de cobro.
+- Liquidaciones del trabajador: se ven las dietas del turno y, al certificar, «Incl. dieta X €».
+
 ## Novedades v109
 
 - Servidor: el Durable Object de NOVA Office seguía ejecutando código antiguo tras publicar (de ahí «Operación desconocida» al adjuntar/grabar y los botones de silenciar/borrar sin efecto). Se renombra la clase (`OfficeState` → `OfficeStateV2`, migración `v3-office-restart`, mismos datos) para forzar el código nuevo, y el despliegue comprueba ahora que `/api/office/status` devuelve la versión publicada.
