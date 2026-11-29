@@ -622,13 +622,13 @@ export function createOfficeApi(storage,env={},ctx=null){
   /* El cliente solo accede a su área: nada de las operaciones de gestoría ni de trabajadores. */
   if(actor.role==='client'){
    if(req.method==='GET'&&op==='state')return reply(await clientArea.view(storage,actor));
-   if(req.method==='GET'&&op==='rev')return reply({ok:true,role:actor.role,rev:Number(await storage.get('office/meta/rev')||0)});
+   if(req.method==='GET'&&op==='rev')return reply({ok:true,role:actor.role,user:actor.id,rev:Number(await storage.get('office/meta/rev')||0)});
    if(!(req.method==='POST'&&(op==='logout'||op==='password'||op.startsWith('client-'))))fail('Esta sección no está disponible en el área de cliente.',403);
    if(op==='client-geocode')await rate('geo/'+actor.id,120);
   }
   if(req.method==='GET'){
    if(op==='state'&&actor.role==='manager'&&!(await storage.get('office/meta/refsBackfilled')))await storage.transaction(db=>backfillRefs(db));
-   if(op==='rev')return reply({ok:true,role:actor.role,rev:Number(await storage.get('office/meta/rev')||0)});
+   if(op==='rev')return reply({ok:true,role:actor.role,user:actor.id,rev:Number(await storage.get('office/meta/rev')||0)});
    if(op==='state'&&actor.role==='manager'&&storage.getAlarm){try{if(!(await storage.getAlarm())&&[...(await storage.list({prefix:'office/offers/'})).values()].some(o=>o.status==='open')||[...(await storage.list({prefix:'office/assignments/'})).values()].some(a=>a.status==='pending'&&!a.archived))await storage.setAlarm(Date.now()+5000);}catch{}}
    if(op==='state')return reply(await view(storage,actor));
    if(op==='employee-photo'){

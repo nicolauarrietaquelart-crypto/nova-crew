@@ -37,4 +37,35 @@
   every(id,ms){const t=JSON.parse(get('times')||'{}'),n=Date.now();if(t[id]&&n-t[id]<ms)return false;t[id]=n;for(const k of Object.keys(t))if(n-t[k]>86400000)delete t[k];set('times',JSON.stringify(t));return true;}
  };
  if(supported&&Notification.permission==='granted'&&get('off')!=='1')registration().then(()=>subscribePush());
+ /* v93 · Al entrar con una cuenta en un dispositivo (navegador o app instalada) se pregunta automáticamente por los avisos. */
+ const app=location.pathname.startsWith('/cliente')?'NOVA Clientes':location.pathname.startsWith('/empleado')?'NOVA Crew':'NOVA Office';
+ let asking=false,lastUser='';
+ function promptBox(html,actions){const old=document.getElementById('nova-np');if(old)old.remove();const d=document.createElement('div');d.id='nova-np';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<div class="np-card"><div class="np-ic">🔔</div>'+html+'<div class="np-actions"></div></div>';const box=d.querySelector('.np-actions');
+  for(const [label,primary,fn] of actions){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=primary?'np-primary':'np-secondary';b.onclick=async()=>{b.disabled=true;try{await fn();}finally{b.disabled=false;}};box.appendChild(b);}
+  document.body.appendChild(d);return d;}
+ const close=()=>document.getElementById('nova-np')?.remove();
+ async function ask(user){
+  if(asking)return;const k='nova-np:'+user;try{if(sessionStorage.getItem(k))return;}catch{}
+  if(get('off')==='1')return;
+  if(supported&&Notification.permission==='granted'){await registration();await subscribePush();return;}
+  asking=true;try{sessionStorage.setItem(k,'1');}catch{}
+  if(isIOS&&!standalone()){promptBox('<h3>Recibe los avisos en tu iPhone</h3><p>Para que '+app+' te avise de servicios, cambios y mensajes, añádela a la pantalla de inicio:</p><ol><li>Pulsa <b>Compartir</b> (Safari: abajo · Chrome: junto a la dirección).</li><li>Elige <b>«Añadir a pantalla de inicio»</b>.</li><li>Abre '+app+' desde el nuevo icono, entra con tu cuenta y acepta los avisos.</li></ol>',[['Entendido',true,close]]);asking=false;return;}
+  if(!supported){asking=false;return;}
+  if(Notification.permission==='denied'){promptBox('<h3>Los avisos están bloqueados</h3><p>Este navegador tiene bloqueadas las notificaciones de '+app+'. Para recibir avisos de servicios, cambios y mensajes, permítelas en los ajustes del navegador (icono del candado junto a la dirección → Notificaciones → Permitir) y vuelve a entrar.</p>',[['Entendido',true,close]]);asking=false;return;}
+  promptBox('<h3>¿Activamos los avisos?</h3><p>'+app+' te avisará al momento en este dispositivo de nuevos servicios, cambios de horario, urgencias y mensajes, aunque tengas la app cerrada.</p>',[
+   ['Activar avisos',true,async()=>{try{await NovaNotify.enable();close();NovaNotify.show('Avisos activados','Te avisaremos al momento en este dispositivo.',{tag:'nova-welcome'});}catch(e){const p=document.querySelector('#nova-np p');if(p)p.textContent=e.message;}}],
+   ['Ahora no',false,close]]);
+  asking=false;
+ }
+ async function watchLogin(){
+  try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});
+   if(r.ok){const d=await r.json();if(d.user&&d.user!==lastUser){lastUser=d.user;setTimeout(()=>ask(d.user),1200);}}
+   else if(r.status===401){if(lastUser){try{sessionStorage.removeItem('nova-np:'+lastUser);}catch{}}lastUser='';}
+  }catch{}
+  setTimeout(watchLogin,lastUser?30000:3000);
+ }
+ const style=document.createElement('style');style.textContent='#nova-np{position:fixed;inset:0;z-index:2147483000;background:rgba(10,11,14,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px;padding-top:max(20px,env(safe-area-inset-top));font-family:inherit}#nova-np .np-card{width:min(440px,100%);background:#fff;color:#15171b;border-radius:22px;padding:26px 22px 20px;box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:left}#nova-np .np-ic{width:52px;height:52px;border-radius:16px;background:linear-gradient(180deg,#ff9a3d,#ff7a00);display:grid;place-items:center;font-size:26px;margin-bottom:12px;box-shadow:0 8px 20px rgba(255,122,0,.35)}#nova-np h3{margin:0 0 8px;font-size:20px}#nova-np p,#nova-np li{font-size:15px;line-height:1.5;color:#3b3f46}#nova-np ol{padding-left:20px;margin:8px 0}#nova-np .np-actions{display:flex;flex-direction:column;gap:8px;margin-top:16px}#nova-np button{height:50px;border-radius:14px;font:inherit;font-weight:800;font-size:16px;cursor:pointer;border:0}#nova-np .np-primary{background:linear-gradient(180deg,#ff9a3d,#ff7a00);color:#fff;box-shadow:0 8px 20px rgba(255,122,0,.3)}#nova-np .np-secondary{background:#f1f2f5;color:#3b3f46}';
+ const start=()=>{document.head.appendChild(style);watchLogin();};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
