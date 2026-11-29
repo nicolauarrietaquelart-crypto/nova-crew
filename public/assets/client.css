@@ -306,3 +306,8 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 .turno-grid .xcat-row,.turno-grid .xcat-head{grid-template-columns:minmax(130px,2.2fr) 108px minmax(80px,.8fr) minmax(80px,.8fr) 72px 40px!important}
 @container (max-width:540px){.turno-grid .xcat-row{grid-template-columns:repeat(3,minmax(0,1fr)) 44px!important}}
 @container (max-width:420px){.turno-grid .xcat-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px!important}}
+/* v129 · botón de mensajes en la barra superior */
+.cl-topmsg{margin-left:auto;position:relative;width:44px;height:44px;border-radius:14px;border:1px solid #e6e8ec;background:#fff;color:#15171b;display:grid;place-items:center;cursor:pointer;flex:none}
+.cl-topmsg svg{width:21px;height:21px}
+.cl-topmsg.on{border-color:#ff7a1a;color:#ff7a1a}
+.cl-topmsg b{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#ff7a1a;color:#fff;font-size:11px;display:grid;place-items:center}

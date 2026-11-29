@@ -1257,3 +1257,9 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
 /* v127 · pausa más estrecha */
 .sf-xhead,.sf-xrow{grid-template-columns:minmax(130px,2.2fr) 108px minmax(80px,.8fr) minmax(80px,.8fr) 72px 40px!important}
 @container (max-width:540px){.sf-turno .sf-xrow{grid-template-columns:repeat(3,minmax(0,1fr)) 40px!important}}
+/* v129 · botón de mensajes en la barra superior (NOVA Crew) */
+.emp-topmsg svg{width:20px;height:20px}
+.emp-topmsg+.emp-bell{margin-left:0!important}
+.emp-oncall-call+.emp-topmsg{margin-left:0}
+.emp-topmsg.on{border-color:#ff7f1f;color:#ff7f1f}
+.top-msg{display:grid!important;place-items:center}
