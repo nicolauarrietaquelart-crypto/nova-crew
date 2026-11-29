@@ -336,10 +336,11 @@ function servicePostTable(posts,assignments){
  return '<div class="table-wrap"><table><thead><tr><th>Categoría</th><th>Trabajador</th><th>Horario y fichaje</th><th>Estado</th><th></th></tr></thead><tbody>'+
  posts.map(p=>{
    const a=assignments.find(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected');
-   return '<tr><td><strong>'+esc(p.role)+'</strong><small>'+esc(p.serviceType||'')+'</small></td>'+
+   return '<tr'+(p.reserve?' class="reserve-row"':'')+'><td><strong>'+(p.reserve?'RESERVA':esc(p.role))+'</strong>'+(p.reserve?'<small class="reserve-tag">Hand A · 3 h si sigue de reserva</small>':'')+'<small>'+esc(p.serviceType||'')+'</small></td>'+
    '<td>'+(a?esc(name('workers',a.workerId))+(a.withdrawRequested?'<small class="wd-tag" data-action="staff-alerts">Baja solicitada · revisar</small>':'')+(find('workers',a.workerId)?.external?'<small class="ext-tag">Externo · '+esc(name('externalCompanies',find('workers',a.workerId).externalCompanyId))+'</small>':''):'<span class="unfilled-tag">Sin cubrir</span>'+((data.offers||[]).some(o=>o.orderLineId===p.id&&o.status==='open')?(()=>{const o=(data.offers||[]).find(o=>o.orderLineId===p.id&&o.status==='open'),y=Object.values(o.responses||{}).filter(r=>r.answer==='yes').length;return '<span class="offer-tag">Ofrecido · '+y+' interesado'+(y===1?'':'s')+'</span>';})():''))+'</td>'+
    '<td>'+clockChips(p,a)+'</td><td>'+(a?badge(a.status):'—')+'</td><td><div class="row-actions">'+
    (a?button('line-manage','Gestionar','edit','data-id="'+esc(p.id)+'"',' small'):button('assign-slot','Asignar','plus','data-id="'+esc(p.id)+'"',' small')+action('line-manage','Horario del puesto',p.id,'orderLines','clock'))+
+   (p.reserve?button('line-reserve-off','Quitar reserva','check','data-id="'+esc(p.id)+'"',' small'):'')+
    action('line-dup','Añadir otro puesto igual al bloque',p.id,'orderLines','plus')+action('line-delete','Eliminar puesto',p.id,'orderLines','trash')+'</div></td></tr>';
  }).join('')+'</tbody></table></div>';
 }
@@ -446,6 +447,7 @@ function servicePlaceEditor(id=''){
 function serviceBlockCategoryField(c={},i=0){
  return '<div class="block-category-row" data-category-index="'+i+'">'+
  '<label>Categoría<select data-cat="categoryId" required>'+selectOptions(list('tariffs').filter(t=>t.active&&(!find('services',serviceFocus)?.tariffSchedule||(t.schedule||'Tarifa estándar 2026')===find('services',serviceFocus).tariffSchedule)).map(t=>({id:t.id,name:t.name})),c.categoryId)+'</select></label>'+
+ '<label>Tipo de puesto<select data-cat="reserve"><option value="false" '+(String(c.reserve)==='true'?'':'selected')+'>Puesto normal</option><option value="true" '+(String(c.reserve)==='true'?'selected':'')+'>Reserva (si sigue de reserva: Hand A · 3 h)</option></select></label>'+
  '<label>N.º trabajadores<input data-cat="quantity" type="number" min="1" max="200" step="1" value="'+esc(c.quantity||1)+'"></label>'+
  '<label>Inicio<input data-cat="start" type="time" required value="'+esc(c.start||'08:00')+'"></label><label>Fin<input data-cat="end" type="time" required value="'+esc(c.end||'18:00')+'"></label><label>Pausa (h)<input data-cat="pause" type="number" min="0" max="8" step="0.25" value="'+esc(c.pause??0)+'"></label>'+
  '<label>Dietas<select data-cat="diets"><option value="false" '+(String(c.diets)==='true'?'':'selected')+'>Sin dietas</option><option value="true" '+(String(c.diets)==='true'?'selected':'')+'>Con dietas</option></select></label>'+
@@ -662,7 +664,7 @@ function managerMessagesPage(onlyChat){
  const W=window.WaChat;
  if(msgPeer==='__groups')main=W.head({title:'Envíos a grupos',sub:'Avisos a varios trabajadores a la vez',avatar:icon('users'),avatarClass:'group',extra:button('broadcast','Nuevo envío','plus','',' small')})+`<div class="wa-body" id="chat-scroll" data-peer="${esc(msgPeer)}">${W.thread(broadcasts.slice().reverse().map(m=>({mine:true,text:m.content,at:m.createdAt,tag:(m.audience||'Grupo')+' · '+m.count+' destinatario(s)',author:name('users',m.senderId)})),'Todavía no hay envíos a grupos.')}</div>`;
  else if(msgPeer&&msgPeer.startsWith('g:')){const g=gOf(msgPeer),t=gth.get(msgPeer)||[];
-  main=W.head({title:g.name,sub:g.archived?'Archivado · solo lectura':`Grupo del servicio · ${g.memberCount} persona(s) · escriben Crew Head y oficina`,avatar:icon('users'),avatarClass:'box-groups'})+
+  main=W.head({title:g.name,sub:g.archived?'Archivado · solo lectura':'',avatar:icon('users'),avatarClass:'box-groups'})+
   `<div class="wa-body" id="chat-scroll" data-peer="${esc(msgPeer)}">${W.thread(t.map(m=>({mine:m.senderId===me,text:m.content,at:m.createdAt,author:m.senderId===me?'':(m.senderName||name('users',m.senderId))+(m.senderRole==='crewhead'?' · Crew Head':'')})),g.archived?'Este grupo está archivado.':'Grupo del servicio creado. Crew Head: '+headNames(g)+'. Aquí escriben el Crew Head y la oficina; el resto del equipo lo lee.')}</div>`+
   (g.canWrite?W.compose({id:'group-message-form',placeholder:'Mensaje al grupo',hidden:`<input type="hidden" name="serviceId" value="${esc(g.serviceId)}">`}):`<div class="wa-readonly">${g.archived?'El servicio ha terminado: chat archivado, solo lectura.':'Solo el Crew Head y la oficina pueden escribir.'}</div>`);}
  else if(msgPeer&&msgPeer.startsWith('c:')){const cid=msgPeer.slice(2),t=cth.get(msgPeer)||[];main=W.head({title:name('clients',cid),sub:'Cliente · NOVA Clientes',avatar:esc(initials(name('clients',cid))),avatarClass:'box-clients'})+`<div class="wa-body" id="chat-scroll" data-peer="${esc(msgPeer)}">${W.thread(t.map(m=>({mine:m.from==='office',text:m.text,at:m.createdAt,author:m.from==='office'?(m.authorName||''):(m.authorName||''),meta:m.serviceId?name('services',m.serviceId):'',read:m.from==='office'?!!m.readByClient:undefined})),'Escribe el primer mensaje.')}</div>`+W.compose({id:'client-message-form',name:'text',max:3000,placeholder:'Mensaje al cliente'});}
@@ -1564,6 +1566,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
  if(a==='service-block-new')return serviceBlockEditor('',el.dataset.date||'');
  if(a==='service-block-edit')return serviceBlockEditor(id);
  if(a==='service-block-add-positions')return blockAddCategories(id);
+ if(a==='line-reserve-off'){if(!confirm('¿Quitar la reserva de este puesto? Se liquidará con su categoría y horas reales.'))return;try{await api('order-line-reserve',{id,reserve:false});toast('Reserva quitada');await load();}catch(e){toast(e.message,true)}return;}
  if(a==='service-block-operators')return serviceBlockOperatorsEditor(id);
  if(a==='block-operator-remove'){const o=find('serviceBlockOperators',id);if(!o)return;return runMutation('service-block-operator-remove',{id:o.id,revision:o.revision},'Coordinador retirado')}
  if(a==='block-category-add'){captureBlockCategories();{const last=blockCategoryRows[blockCategoryRows.length-1]||{};blockCategoryRows.push({categoryId:'',quantity:1,start:last.start,end:last.end,pause:last.pause});}return drawBlockCategories()}

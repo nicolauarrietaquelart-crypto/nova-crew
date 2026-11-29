@@ -258,7 +258,7 @@ function messagesPage(){
  const fresh=empChatRows();
  const g=empGroupOf(empMsgPeer),ini=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
  const chat=!empMsgPeer?'<div class="wa-empty"><span>No hay nadie del equipo NOVA disponible para chatear.</span></div>':
-  g?WaChat.head({title:g.name,sub:'Grupo del servicio · escriben Crew Head y equipo NOVA',avatar:'👥',avatarClass:'box-groups'})+'<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
+  g?WaChat.head({title:g.name,sub:'',avatar:'👥',avatarClass:'box-groups'})+'<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
    (g.canWrite?WaChat.compose({id:'employee-message-form',placeholder:'Mensaje al grupo',hidden:'<input type="hidden" name="serviceId" value="'+esc(g.serviceId)+'">'}):'<div class="wa-readonly">Solo el Crew Head y el equipo NOVA pueden escribir en este grupo.</div>'):
   WaChat.head({title:empNameOf(empMsgPeer),sub:'Equipo NOVA',avatar:esc(ini(empNameOf(empMsgPeer)))})+
   '<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+

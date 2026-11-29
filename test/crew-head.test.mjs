@@ -230,3 +230,20 @@ test('v104 · pruebas: disponibilidad total una sola vez para los trabajadores e
  // segunda vez no vuelve a ejecutarse
  assert.equal((await s.request('weekly-availability',{workerId:s.people.hand1.worker.id,days:{mon:{available:false}}},(await s.request('login',{username:'gestor',password:'password-long-enough'})).cookie)).status<500,true);
 });
+
+test('v105 · puesto de reserva: si sigue de reserva al liquidar pasa a HAND A y 3 h',async()=>{
+ const s=await scenario();
+ const blk=(await s.m('state')).body.serviceBlocks.find(b=>b.serviceType==='LOAD OUT');
+ const r=await s.m('service-block-add-positions',{blockId:blk.id,categories:[{reserve:true,quantity:2,start:'08:00',end:'12:00'}]});
+ assert.equal(r.status,200,JSON.stringify(r.body));const [p1,p2]=r.body.positions;assert.equal(p1.reserve,true);assert.match(p1.role,/HAND A/i);
+ const save=async(rec)=>{const x=await s.m('save',{kind:'assignments',record:rec});assert.equal(x.status,200,JSON.stringify(x.body));return x.body.record;};
+ const ra=await save({serviceId:s.service.id,orderLineId:p1.id,workerId:s.people.hand1.worker.id,categoryId:p1.categoryId});
+ const rb=await save({serviceId:s.service.id,orderLineId:p2.id,workerId:s.people.hand2.worker.id,categoryId:p2.categoryId});
+ assert.equal((await s.m('order-line-reserve',{id:p2.id,reserve:false})).status,200);
+ const sv=(await s.m('state')).body.services.find(x=>x.id===s.service.id);
+ const st=await s.m('settlement-confirm',{serviceId:s.service.id,revision:sv.revision});assert.equal(st.status,200,JSON.stringify(st.body));
+ const all=(await s.m('state')).body.assignments;
+ const a=all.find(x=>x.id===ra.id),b=all.find(x=>x.id===rb.id);
+ assert.equal(a.workerHours,3);assert.equal(a.clientUnits,3);assert.equal(a.reserveApplied,true);
+ assert.notEqual(b.reserveApplied,true);assert.equal(b.workerHours??b.hours,4);
+});
