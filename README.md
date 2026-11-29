@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v124
+
+- NOVA Clientes: el resumen del pedido es más pequeño y los servicios tienen más ancho. Cuando el espacio no da para una sola fila, cada línea de perfil se reparte en dos (perfil, personas y X arriba; desde, hasta y pausa abajo) sin que nada quede cortado. Lo mismo en Crear servicio de Office.
+
 ## Novedades v123
 
 - El número de guardia ya se ve (blanco sobre negro) en NOVA Clientes y NOVA Crew.
