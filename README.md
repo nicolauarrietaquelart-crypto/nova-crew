@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v94
+
+- Mensajes con aspecto de WhatsApp en NOVA Office, NOVA Crew y NOVA Clientes: fondo de chat, burbujas con la hora dentro y ✓/✓✓ (azul si el cliente u oficina lo ha leído), separadores «Hoy» / «Ayer» y barra de escribir redondeada con botón de enviar.
+- En el móvil la conversación ocupa toda la pantalla con botón «atrás»; en NOVA Office primero se ve la lista de chats y al tocar uno se abre a pantalla completa. Se ajusta al teclado.
+- Al enviar no se recarga la página ni se cierra el teclado, y los mensajes nuevos aparecen solos aunque estés escribiendo. El borrador se conserva.
+
 ## Novedades v93
 
 - Al entrar con una cuenta en un dispositivo (navegador o app instalada) NOVA Office, NOVA Crew y NOVA Clientes preguntan automáticamente si activar los avisos.
