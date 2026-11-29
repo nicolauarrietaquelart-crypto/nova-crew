@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v89
+
+- **Avisos con títulos claros**: «💬 Mensaje de …», «Nueva asignación», «📣 Buscamos personal» y «🚨 Buscamos personal urgentemente» (además de los de gestoría y clientes).
+- **Prueba y diagnóstico de avisos**: en NOVA Crew (panel de la campana), NOVA Clientes (inicio) y Office (icono de campana verde) hay «Enviar aviso de prueba», que vuelve a registrar el dispositivo y muestra el resultado exacto. En Office se ve además cuántos dispositivos tiene registrados cada persona y el resultado de los últimos envíos.
+
 ## Novedades v88
 
 - **Sesión que no caduca a mitad de trabajo**: la sesión dura mientras se use (caduca tras 12 h sin actividad, máximo 30 días) en vez de 8 h fijas. Útil también para tener NOVA instalada en el móvil con avisos.

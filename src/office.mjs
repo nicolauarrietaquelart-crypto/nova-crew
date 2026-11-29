@@ -1,7 +1,7 @@
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {createClientArea} from './client-area.mjs';
-import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom} from './push.mjs';
+import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
 const enc = new TextEncoder();
 const now = () => new Date().toISOString();
@@ -548,7 +548,7 @@ async function serviceCreateCore(db,actor,b){
 }
 export function createOfficeApi(storage,env={},ctx=null){
  /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
- const sendPush=async(actor,events)=>{try{const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}catch(e){console.error('NOVA push failed',e?.name);}};
+ const sendPush=async(actor,events)=>{try{const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);await Promise.race([job,new Promise(r=>setTimeout(r,5000))]);}catch(e){console.error('NOVA push failed',e?.name);}};
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}/* v88 · sesión deslizante: caduca tras 12 h sin uso (máximo 30 días), para no echar al gestor a mitad de trabajo. */
   if(s.expires-Date.now()<SESSION_IDLE-3600000&&Date.now()-(s.createdAt||0)<SESSION_MAX){try{await storage.put(k,{...s,expires:Date.now()+SESSION_IDLE,createdAt:s.createdAt||Date.now()});}catch{}}
@@ -606,6 +606,9 @@ export function createOfficeApi(storage,env={},ctx=null){
   if(actor.role!=='client'&&op.startsWith('client-')&&!['client-user','client-request-update','client-names-toggle','client-message-reply','client-messages-seen','client-day-report','client-change-seen','client-delete'].includes(op))fail('En este navegador has iniciado sesión con otra cuenta (gestor o trabajador). Vuelve a entrar en el Área Clientes con el usuario del cliente.',409);
   /* v87 · notificaciones push en este dispositivo (gestoría, trabajadores y clientes). */
   if(req.method==='GET'&&op==='push-key')return reply({ok:true,publicKey:(await vapidKeys(storage,env)).publicKey});
+  /* v89 · diagnóstico de avisos: mis dispositivos, últimos envíos y aviso de prueba. */
+  if(req.method==='GET'&&op==='push-status'){const mine=await listSubscriptions(storage,actor.id),all=actor.role==='manager'?await listSubscriptions(storage):[];const log=((await storage.get('office/pushLog'))||[]).filter(l=>actor.role==='manager'||l.userId===actor.id).slice(0,30);const users=actor.role==='manager'?Object.fromEntries((await rows(storage,'users')).map(u=>[u.id,u.name])):{};return reply({ok:true,devices:mine.map(d=>({host:new URL(d.endpoint).host,createdAt:d.createdAt,userAgent:d.userAgent})),allDevices:all.length,byUser:actor.role==='manager'?Object.entries(all.reduce((m,d)=>{m[d.userId]=(m[d.userId]||0)+1;return m;},{})).map(([id,n])=>({name:users[id]||id,devices:n})):[],log:log.map(l=>({...l,user:users[l.userId]||''}))});}
+  if(req.method==='POST'&&op==='push-test'){const r=await deliver(storage,env,[{userIds:[actor.id],title:'🔔 Aviso de prueba',body:'Si ves esto, los avisos de NOVA funcionan en este dispositivo.',url:actor.role==='client'?'/cliente':actor.role==='manager'?'/':'/empleado',tag:'nova-test'}],env.__pushFetch||globalThis.fetch);return reply({ok:true,sent:r.sent,results:(r.log||[]).map(l=>({host:l.host,status:l.status,detail:l.detail}))});}
   if(req.method==='POST'&&(op==='push-subscribe'||op==='push-unsubscribe')){const pb=b||{};if(op==='push-subscribe')await saveSubscription(storage,actor,pb.subscription,req.headers.get('user-agent')||'');else await removeSubscription(storage,actor,typeof pb.endpoint==='string'?pb.endpoint:'');return reply({ok:true});}
   /* El cliente solo accede a su área: nada de las operaciones de gestoría ni de trabajadores. */
   if(actor.role==='client'){

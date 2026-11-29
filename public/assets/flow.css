@@ -1047,3 +1047,4 @@ button.wd-undo{background:#fff!important;border:1px solid #e5e7eb!important;colo
 .sa-done-toggle{display:flex;justify-content:center;margin-top:10px}
 .cchip.coord{outline:2px solid rgba(255,122,0,.45);outline-offset:1px}
 .session-expired{background:#fff4e0;border:1px solid #ffd59e;color:#7a3e00;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;line-height:1.45}
+.push-diag table{width:100%;font-size:13px;border-collapse:collapse}.push-diag td,.push-diag th{padding:6px 8px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left;vertical-align:top}.ebp-test{background:#ecfdf3!important;border-color:#b7ebc9!important}.icon-btn.top-notify.on{color:#16a34a}

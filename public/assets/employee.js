@@ -1135,7 +1135,7 @@ function toggleBellPanel(force){
 }
 function fillBellPanel(){
  const p=$('#emp-bell-panel');if(!p)return;const items=notifItems();
- p.innerHTML='<div class="ebp-head"><b>Notificaciones</b><button class="icon-close" data-action="bell-close" aria-label="Cerrar">×</button></div>'+(window.NovaNotify&&!window.NovaNotify.enabled()?'<button class="ebp-enable" data-action="notify-enable">🔔 Activar avisos en este dispositivo<small>Mensajes, servicios nuevos y urgentes aunque no tengas la app abierta en pantalla.</small></button>':'')+(items.length?items.map(x=>{
+ p.innerHTML='<div class="ebp-head"><b>Notificaciones</b><button class="icon-close" data-action="bell-close" aria-label="Cerrar">×</button></div>'+(window.NovaNotify&&window.NovaNotify.enabled()?'<button class="ebp-enable ebp-test" data-action="notify-test">🔔 Avisos activados · <u>Enviar aviso de prueba</u></button>':'')+(window.NovaNotify&&!window.NovaNotify.enabled()?'<button class="ebp-enable" data-action="notify-enable">🔔 Activar avisos en este dispositivo<small>Mensajes, servicios nuevos y urgentes aunque no tengas la app abierta en pantalla.</small></button>':'')+(items.length?items.map(x=>{
   if(x.kind==='offer')return offerCard(x.o,true);
   if(x.kind==='shift'){const s=service(x.a.serviceId);return '<button class="ebp-item" data-action="detail" data-id="'+esc(x.a.id)+'"><span class="ebp-ic shift">＋</span><span class="grow"><b>Te han asignado un turno</b><small>'+esc((s.name||'Servicio')+' · '+(x.a.date===today()?'Hoy':human(x.a.date))+' · '+x.a.start+'–'+x.a.end)+'</small><em>Pendiente de confirmar</em></span></button>';}
   return '<button class="ebp-item" data-page="messages"><span class="ebp-ic msg">✉</span><span class="grow"><b>Mensaje de la oficina</b><small>'+esc(String(x.m.content||'').slice(0,110))+'</small></span></button>';
@@ -1236,6 +1236,7 @@ document.addEventListener('click',async ev=>{
  if(action==='mobile-more'){$('.sidebar').classList.toggle('open');return}
  if(action==='redeem-qr')return redeemQr(id);
  if(action==='scan-qr')return scanQr(id);
+ if(action==='notify-test'){try{const d=await window.NovaNotify.test();notice(window.NovaNotify.describe(d));}catch(e){error(e)}return}
  if(action==='notify-enable'){try{await window.NovaNotify.enable();notice('Avisos activados en este dispositivo');window.NovaNotify.show('Avisos activados','Te avisaremos de mensajes, servicios nuevos y urgentes.',{tag:'nova-welcome'});fillBellPanel();}catch(e){error(e)}return}
  if(action==='edit-coord-shift')return coordShift(id);
  if(action==='crew-open'){const days=crewDayList().filter(d=>d.serviceId===id);const pick=days.find(d=>d.date===today())||days.find(d=>d.date>today())||days[days.length-1];location.href='/crew-control/'+(pick?'?service='+encodeURIComponent(pick.serviceId)+'&date='+encodeURIComponent(pick.date):'');return}
