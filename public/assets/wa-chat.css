@@ -14,7 +14,7 @@
 .wa-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 4% 12px;display:flex;flex-direction:column;gap:2px;
  background-color:var(--wa-bg);background-image:radial-gradient(rgba(0,0,0,.035) 1.2px,transparent 1.3px),radial-gradient(rgba(255,122,0,.05) 1.2px,transparent 1.3px);background-size:22px 22px,22px 22px;background-position:0 0,11px 11px}
 .wa-dark .wa-body{background-image:radial-gradient(rgba(255,255,255,.035) 1.2px,transparent 1.3px),radial-gradient(rgba(255,122,0,.06) 1.2px,transparent 1.3px)}
-.wa-day{display:flex;justify-content:center;margin:10px 0 6px;position:sticky;top:2px;z-index:1}
+.wa-day{display:flex;justify-content:center;margin:10px 0 6px}
 .wa-day span{background:var(--wa-day);color:var(--wa-sub);font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
 .wa-row{display:flex;margin-top:8px}.wa-row.cont{margin-top:2px}
 .wa-row.out{justify-content:flex-end}
@@ -78,7 +78,7 @@
  .chat-layout{min-height:0!important}
 }
 @media (min-width:851px){.chat-layout .chat-main.wa-screen{height:auto;min-height:560px;max-height:78vh;border-radius:0}}
-/* v96 · Mensajes en móvil (NOVA Office): cabecera compacta para ver los chats sin desplazar */
+/* v96/v97 · Mensajes (NOVA Office): cabecera compacta para ver los chats sin desplazar (móvil y ordenador) */
 @media (max-width:850px){
  .page:has(.chat-layout){padding-top:12px!important}
  .page:has(.chat-layout) .page-heading{flex-direction:row!important;align-items:center!important;justify-content:space-between;gap:10px!important;margin-bottom:10px!important}
@@ -93,4 +93,36 @@
  .page:has(.chat-layout) .chat-threads-head select{min-height:38px!important;height:38px;padding:6px 12px;font-size:14px;border-radius:99px}
  .page:has(.chat-layout) .wa-list .thread{padding:10px 12px}
  .page:has(.chat-layout) .wa-list .thread .avatar-sm{width:46px;height:46px}
+}
+
+/* v97 · cabecera compacta también en ordenador, y el chat ocupa el alto de la ventana */
+.page:has(.chat-layout) #section-label,.page:has(.chat-layout) #page-description{display:none!important}
+.page:has(.chat-layout) .page-heading{align-items:center!important;margin-bottom:12px!important}
+.page:has(.chat-layout) #page-title{font-size:26px!important;letter-spacing:-.8px}
+.page:has(.chat-layout) .msg-boxes{margin-bottom:10px}
+@media (min-width:851px){
+ .page:has(.chat-layout){padding-top:20px!important}
+ .page:has(.chat-layout) #page-actions .btn{min-height:38px;padding:0 14px}
+ .chat-layout{height:calc(100dvh - 250px);min-height:440px!important}
+ .chat-layout .chat-threads{max-height:none!important}
+ .chat-layout .chat-main.wa-screen{height:100%!important;min-height:0!important;max-height:none!important}
+}
+/* v97 · NOVA Crew: lista de chats (uno por persona del equipo NOVA) + conversación */
+.wa-split{display:grid;grid-template-columns:320px 1fr;padding:0!important;overflow:hidden;height:calc(100dvh - 210px);min-height:440px}
+.wa-split>.wa-screen{height:auto;min-height:0;border-radius:0}
+.wa-chatlist{border-right:1px solid rgba(0,0,0,.08);overflow:auto;background:#fff}
+.wa-li{width:100%;display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;background:transparent;text-align:left;font:inherit;color:#111b21;cursor:pointer;position:relative}
+.wa-li::after{content:"";position:absolute;left:72px;right:0;bottom:0;border-bottom:1px solid #eef0f2}
+.wa-li:hover{background:#f6f7f8}.wa-li.on{background:#fff3e8}
+.wa-li .wa-av{width:48px;height:48px;font-size:15px}
+.wa-li-main{flex:1;min-width:0}.wa-li-main b{display:block;font-size:15px;font-weight:700}
+.wa-li-main small{display:block;color:#667781;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.wa-li-meta{display:grid;justify-items:end;gap:5px;flex-shrink:0}.wa-li-meta small{font-size:11.5px;color:#667781}
+.wa-li-meta b{background:#ff7a00;color:#fff;border-radius:99px;min-width:21px;height:21px;display:grid;place-items:center;font-size:11.5px;padding:0 6px}
+.wa-li.unread .wa-li-meta small{color:#ff7a00;font-weight:700}.wa-li.unread .wa-li-main small{color:#111b21;font-weight:600}
+.wa-li-empty{padding:20px;color:#667781;font-size:14px}
+@media (max-width:850px){
+ .wa-split{display:block;height:auto;min-height:0}
+ .wa-split:not(.wa-view)>.wa-screen{display:none}
+ .wa-split .wa-chatlist{border:0}
 }

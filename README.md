@@ -1,5 +1,12 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v97
+
+- Al tocar el aviso de un mensaje se abre directamente ese chat (NOVA Office, NOVA Crew y NOVA Clientes), tanto si la app estaba cerrada como abierta.
+- NOVA Crew: el trabajador tiene un chat por separado con cada persona del equipo de gestión (lista de chats como WhatsApp, con no leídos por chat).
+- Arreglado: las fechas («Hoy», «21 de noviembre»…) ya no se solapan al desplazar el chat.
+- Mensajes de NOVA Office en ordenador: cabecera compacta y el chat ocupa el alto de la ventana.
+
 ## Novedades v96
 
 - Mensajes de NOVA Office en el móvil: cabecera compacta (título y «Mensaje a un grupo» en una línea, bandejas en una fila deslizable, buscador de conversación más pequeño) para ver los chats sin desplazar.
