@@ -156,6 +156,7 @@ test('original Crew Control interface works on NOVA data only for the Crew Head 
  assert.equal(saved.body.service.workers.find(w=>w.id===s.a1.id).especialidad,'HAND B','category stays until Gestoría applies it');
  const state=(await s.m('state')).body,a1=state.assignments.find(a=>a.id===s.a1.id);
  assert.ok(a1.checkIn);assert.ok(a1.checkOut);assert.equal(a1.actualHours,4);assert.equal(a1.categoryId,'HAND B');
+ assert.equal(a1.coordStart,'08:00');assert.equal(a1.coordEnd,'12:30','coordinator hours visible in Office right away (v86)');
  const req=state.incidents.find(i=>i.source==='crew-control');
  assert.equal(req.type,'category_change');assert.equal(req.requestedCategory,'HAND A');assert.equal(req.assignmentId,s.a1.id);
  // Stale copies, new staff and removals are rejected.

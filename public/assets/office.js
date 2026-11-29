@@ -1159,10 +1159,10 @@ function clockChips(p,a){
  else if(a&&slotPassed(a.date,start)){sCls='bad';sTxt='Sin fichar';}
  if(a&&a.checkOut){eCls='ok';eTxt='Salida '+madridHMd(a.checkOut).hm;}
  else if(a&&!a.noShow&&slotPassed(end<=start?new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):a.date,end)){eCls='bad';eTxt='Sin salida';}
- /* v85 · si hay fichaje, las horas grandes son las reales; lo previsto queda debajo. */
- const ds=a&&a.checkIn&&!a.noShow?madridHMd(a.checkIn).hm:start,de=a&&a.checkOut?madridHMd(a.checkOut).hm:end,changed=ds!==start||de!==end;
- const note=[changed?'Previsto '+start+'–'+end:'',sTxt&&!/^Entrada /.test(sTxt)?sTxt:(sTxt.includes('tarde')?sTxt.split(' · ').slice(1).join(' · '):''),eTxt&&!/^Salida /.test(eTxt)?eTxt:''].filter(Boolean).join(' · ');
- return '<div class="clock-chips"><span class="cchip '+sCls+'" title="'+esc(sTxt||'Inicio previsto')+'">'+esc(ds)+'</span><span class="cchip '+eCls+'" title="'+esc(eTxt||'Fin previsto')+'">'+esc(de)+'</span></div>'+(note?'<small class="cchip-txt">'+esc(note)+'</small>':'')+'<small>'+esc(fmt(p.date))+(p.team?' · '+esc(p.team):'')+'</small>';
+ /* v86 · en grande, las horas del coordinador (horario que haya puesto o horas reales de Crew Control), al momento; debajo, el fichaje. */
+ const ds=a?.coordStart||start,de=a?.coordEnd||end,changed=ds!==p.start||de!==p.end;
+ const note=[sTxt,eTxt].filter(Boolean).join(' · ');
+ return '<div class="clock-chips"><span class="cchip '+sCls+(changed?' coord':'')+'" title="'+esc(changed?'Hora del coordinador (prevista '+p.start+')':'Inicio previsto')+'">'+esc(ds)+'</span><span class="cchip '+eCls+(changed?' coord':'')+'" title="'+esc(changed?'Hora del coordinador (prevista '+p.end+')':'Fin previsto')+'">'+esc(de)+'</span></div>'+(note?'<small class="cchip-txt">'+esc(note)+'</small>':'')+(changed?'<small class="cchip-txt">Previsto '+esc(p.start)+'–'+esc(p.end)+'</small>':'')+'<small>'+esc(fmt(p.date))+(p.team?' · '+esc(p.team):'')+'</small>';
 }
 function lineModal(lineId){
  const p=find('orderLines',lineId);if(!p)return;const a=list('assignments').find(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected'),w=a?find('workers',a.workerId):null;
