@@ -1,5 +1,12 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v125
+
+- Sociedades de facturación: en Datos fiscales el cliente puede añadir otras sociedades (razón social, NIF y dirección fiscal). En cada servicio (pestaña «Facturación») y al pedir un servicio nuevo elige a qué sociedad se factura, y si quiere, un día concreto a otra sociedad.
+- Al facturar un servicio desde Office se crea un borrador por cada sociedad, con sus días; al emitirlo, la factura sale a nombre de esa sociedad.
+- Las líneas de perfil caben en una sola fila (perfil · personas · desde · hasta · pausa · X) siempre que haya espacio; la pausa se muestra en minutos.
+- Arreglado: en el móvil el formulario de pedido se veía estrecho.
+
 ## Novedades v124
 
 - NOVA Clientes: el resumen del pedido es más pequeño y los servicios tienen más ancho. Cuando el espacio no da para una sola fila, cada línea de perfil se reparte en dos (perfil, personas y X arriba; desde, hasta y pausa abajo) sin que nada quede cortado. Lo mismo en Crear servicio de Office.

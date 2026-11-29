@@ -1224,7 +1224,7 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
 .emp-oncall-call svg{color:#ff9a3d!important}
 /* v124 · las líneas de perfil se adaptan al ancho real del servicio */
 .sf-turno{container-type:inline-size}
-@container (max-width:760px){
+@container (max-width:540px){
  .sf-turno .sf-xhead{display:none!important}
  .sf-turno .sf-xrow{grid-template-columns:repeat(3,minmax(0,1fr)) 40px!important;row-gap:8px;padding-bottom:10px;border-bottom:1px dashed #eee}
  .sf-turno .sf-xrow>label.sf-grow:nth-child(1){grid-column:1/3!important;grid-row:1}
@@ -1234,3 +1234,9 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
  .sf-turno .sf-xrow>:nth-child(4){grid-column:2!important;grid-row:2}
  .sf-turno .sf-xrow>:nth-child(5){grid-column:3/5!important;grid-row:2}
 }
+
+.sf-xhead,.sf-xrow{grid-template-columns:minmax(120px,2fr) 108px minmax(80px,.8fr) minmax(80px,.8fr) minmax(92px,.9fr) 40px!important;gap:8px!important}
+.sf-xrow .sf-stepper button{width:30px}
+@container (max-width:540px){.sf-turno .sf-xrow{grid-template-columns:repeat(3,minmax(0,1fr)) 40px!important}}
+.sf-turno{width:100%;box-sizing:border-box;min-width:0}
+@container (max-width:540px){.sf-turno .sf-xrow{grid-template-columns:repeat(3,minmax(0,1fr)) 40px!important}}
