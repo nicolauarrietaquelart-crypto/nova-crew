@@ -427,9 +427,13 @@ async function applyClientChange(db,actor,service,rows){
  const asg=(await rows0(db,'assignments')).filter(a=>a.serviceId===service.id&&!a.archived&&a.status!=='rejected');
  const blocks=(await rows0(db,'serviceBlocks')).filter(b=>b.serviceId===service.id&&!b.archived);
  const up=s=>String(s||'').toUpperCase();const hand=c=>/^HAND (A|B|C1|M)$/i.test(c||'');
- const gk=(date,cat)=>[date,hand(cat)||cat==='HAND'?'HAND':cat].join('|');
- const groups=new Map();for(const l of lines){const k=gk(l.date,l.categoryId,l.serviceType);(groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k)).old.push(l);}
- for(const r of rows){const k=gk(r.date,r.categoryId,r.serviceType);const g=groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k);for(let i=0;i<r.quantity;i++)g.slots.push(r);}
+ /* v80 · también por escenario (team) y ubicación: el cliente puede elegirlos al modificar. */
+ const places=(await rows0(db,'servicePlaces')).filter(p=>p.serviceId===service.id&&!p.archived);
+ const lp=l=>{const b=blocks.find(x=>x.id===l.blockId);return {team:l.team||b?.team||'',place:places.find(p=>p.id===(l.placeId||b?.placeId))?.name||''};};
+ const mainPlace=places.find(p=>p.name===service.venue)?.name||places[0]?.name||'';
+ const gk=(date,cat,team,place)=>[date,hand(cat)||cat==='HAND'?'HAND':cat,catKeyLite(team),catKeyLite(place||mainPlace)].join('|');
+ const groups=new Map();for(const l of lines){const x=lp(l);const k=gk(l.date,l.categoryId,x.team,x.place);(groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k)).old.push(l);}
+ for(const r of rows){const k=gk(r.date,r.categoryId,r.team,r.locationName);const g=groups.get(k)||groups.set(k,{old:[],slots:[]}).get(k);for(let i=0;i<r.quantity;i++)g.slots.push(r);}
  const out={added:0,removed:0,retimed:0,blocked:[]};
  const dates=rows.map(r=>r.date).concat(rows.map(r=>r.endDate||r.date));if(dates.length){const mn=dates.slice().sort()[0],mx=dates.slice().sort().at(-1);if(mn<service.date||mx>service.endDate){service={...service,date:mn<service.date?mn:service.date,endDate:mx>service.endDate?mx:service.endDate,revision:service.revision+1,updatedAt:now()};await db.put(key('services',service.id),service);}}
  for(const g of groups.values()){
@@ -443,9 +447,14 @@ async function applyClientChange(db,actor,service,rows){
    const a=assignedOf(l);if(a){try{await saveEntity(db,actor,'assignments',{...a,start:s.start,end:s.end,date:s.date,endDate,revision:a.revision});}catch(e){out.blocked.push((a.role||'')+' '+a.date+': '+e.message);}}
    out.retimed++;}
   for(let i=n;i<g.slots.length;i++){const s=g.slots[i],tpl=g.old[0]||lines.find(l=>l.date===s.date)||lines[0];
-   const blk=blocks.find(b=>b.date===s.date&&up(b.serviceType)===up(s.serviceType))||blocks.find(b=>b.date===s.date)||null;
+   let place=s.locationName?places.find(p=>catKeyLite(p.name)===catKeyLite(s.locationName)):places.find(p=>p.name===mainPlace);
+   if(s.locationName&&!place){place={id:uid(),serviceId:service.id,name:s.locationName,address:s.locationAddress||'',mapsUrl:'',lat:s.placeLat??null,lng:s.placeLng??null,radiusMeters:500,revision:1,createdAt:now()};await db.put(key('servicePlaces',place.id),place);places.push(place);}
+   const team=s.team||'',endD=s.end<=s.start?new Date(Date.parse(s.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):s.date;
+   let blk=blocks.find(b=>b.date===s.date&&up(b.serviceType)===up(s.serviceType||tpl?.serviceType)&&catKeyLite(b.team)===catKeyLite(team)&&(b.placeId||'')===(place?.id||''))||null;
+   if(!blk&&(team||s.locationName)){blk={id:uid(),serviceId:service.id,date:s.date,endDate:endD,start:s.start,end:s.end,serviceType:up(s.serviceType)||tpl?.serviceType||'MONTAJE',team,placeId:place?.id||'',coordinatorId:'',notes:'',revision:1,createdAt:now()};await db.put(key('serviceBlocks',blk.id),blk);blocks.push(blk);}
+   if(!blk)blk=blocks.find(b=>b.date===s.date&&up(b.serviceType)===up(s.serviceType)&&!b.team)||blocks.find(b=>b.date===s.date&&!b.team)||null;
    const cat=hand(s.categoryId)||s.categoryId==='HAND'?(tpl&&hand(tpl.categoryId)?tpl.categoryId:'HAND B'):s.categoryId;
-   try{await saveEntity(db,actor,'orderLines',{serviceId:service.id,blockId:blk?.id||'',categoryId:cat,serviceType:up(s.serviceType)||tpl?.serviceType||'MONTAJE',team:tpl?.team||'',placeId:blk?.placeId||'',date:s.date,start:s.start,end:s.end,endDate:s.end<=s.start?new Date(Date.parse(s.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):s.date,pause:tpl?.pause||0,dietCount:tpl?.dietCount||0,notes:'Añadido por el cliente'});out.added++;}
+   try{const nl=await saveEntity(db,actor,'orderLines',{serviceId:service.id,blockId:blk?.id||'',categoryId:cat,serviceType:up(s.serviceType)||tpl?.serviceType||'MONTAJE',team:team||blk?.team||'',placeId:place?.id||blk?.placeId||'',date:s.date,start:s.start,end:s.end,endDate:s.end<=s.start?new Date(Date.parse(s.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):s.date,pause:tpl?.pause||0,dietCount:tpl?.dietCount||0,notes:'Añadido por el cliente'});if(blk&&nl.blockId!==blk.id)await db.put(key('orderLines',nl.id),{...nl,blockId:blk.id});out.added++;}
    catch(e){out.blocked.push('No se pudo añadir '+s.date+' '+s.start+': '+e.message);}}
   for(let i=n;i<g.old.length;i++){const l=g.old[i];if(assignedOf(l)){out.blocked.push('Sobra 1 puesto con persona asignada · '+l.role+' · '+l.date+' '+l.start+'–'+l.end);continue;}
    await db.put(key('orderLines',l.id),{...l,archived:true,revision:l.revision+1,updatedAt:now()});out.removed++;}
@@ -454,6 +463,7 @@ async function applyClientChange(db,actor,service,rows){
  return out;
 }
 const rows0=(db,kind)=>rows(db,kind);
+const catKeyLite=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 /* v61 · creación de servicio (también desde la aceptación del cliente en su área) */
 async function serviceCreateCore(db,actor,b){
       const info=b.service||{},quoteId=text(b.quoteId),quote=quoteId?await record(db,'quotes',quoteId):null;
