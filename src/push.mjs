@@ -70,20 +70,24 @@ export async function removeSubscription(storage, user, endpoint) {
 export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch) {
   if (!notes?.length) return { sent: 0 };
   let keys; try { keys = await vapidKeys(storage, env); } catch { return { sent: 0 }; }
-  let sent = 0; const jobs = [];
+  let sent = 0; const jobs = [], log = [];
   for (const n of notes) for (const userId of new Set(n.userIds || [])) {
     const subs = [...(await storage.list({ prefix: subPrefix(userId) })).values()];
     for (const s of subs) jobs.push((async () => {
       try {
         const body = await encryptPayload(s, JSON.stringify({ title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent }));
         const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: n.urgent ? 'high' : 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
+        let detail = ''; if (!res.ok) { try { detail = (await res.text()).slice(0, 160); } catch {} }
+        log.push({ at: new Date().toISOString(), userId, title: n.title, host: new URL(s.endpoint).host, status: res.status, detail });
         if (res.status === 404 || res.status === 410) await storage.delete(subPrefix(userId) + s.id);
         else if (res.ok) sent++;
-      } catch { /* un móvil sin conexión no debe romper nada */ }
+      } catch (e) { log.push({ at: new Date().toISOString(), userId, title: n.title, host: (() => { try { return new URL(s.endpoint).host } catch { return '' } })(), status: 0, detail: String(e?.message || e).slice(0, 160) }); }
     })());
   }
   await Promise.allSettled(jobs);
-  return { sent };
+  /* Registro de los últimos envíos (diagnóstico en la app). */
+  if (log.length) { try { const prev = (await storage.get('office/pushLog')) || []; await storage.put('office/pushLog', [...log, ...prev].slice(0, 60)); } catch {} }
+  return { sent, log };
 }
 
 /* Observa lo que se guarda en una operación y decide a quién avisar. */
@@ -119,7 +123,7 @@ export async function notesFrom(storage, actor, events) {
     if (next.archived) continue;
     if (kind === 'messages' && !prev && next.recipientId) {
       const from = users.find(u => u.id === next.senderId);
-      add([next.recipientId], { title: 'Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId), tag: 'msg-' + next.id });
+      add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId), tag: 'msg-' + next.id });
     } else if (kind === 'clientMessages' && !prev) {
       if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(next.text), url: '/', tag: 'cmsg-' + next.id });
       else add(ofClient(next.clientId), { title: 'Mensaje de la oficina', body: clip(next.text), url: '/cliente', tag: 'cmsg-' + next.id });
@@ -130,10 +134,10 @@ export async function notesFrom(storage, actor, events) {
       add(managers, { title: T[next.type] || 'Nueva petición de cliente', body: clip(next.title || ''), url: '/', tag: 'req-' + next.id });
     } else if (kind === 'offers' && !prev && next.status === 'open') {
       const ids = (next.targets || []).flatMap(ofWorker), i = next.info || {};
-      add(ids, { title: next.urgent ? '⚡ Servicio urgente' : 'Nueva oferta de servicio', body: clip((i.serviceName || '') + ' · ' + dmy(i.date) + ' ' + (i.start || '') + '–' + (i.end || '') + (i.category ? ' · ' + i.category : '')), url: '/empleado', tag: 'offer-' + next.id, urgent: !!next.urgent });
+      add(ids, { title: next.urgent ? '🚨 Buscamos personal urgentemente' : '📣 Buscamos personal', body: clip((i.serviceName || '') + ' · ' + dmy(i.date) + ' ' + (i.start || '') + '–' + (i.end || '') + (i.category ? ' · ' + i.category : '')), url: '/empleado', tag: 'offer-' + next.id, urgent: !!next.urgent });
     } else if (kind === 'assignments' && next.workerId && next.status !== 'rejected') {
       const ids = ofWorker(next.workerId);
-      if (!prev && next.status === 'pending') add(ids, { title: 'Nuevo servicio asignado', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end + '. Confírmalo en la app.'), url: '/empleado', tag: 'shift-' + next.id });
+      if (!prev && ['pending', 'confirmed'].includes(next.status)) add(ids, { title: 'Nueva asignación', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end + '. Confírmalo en la app.'), url: '/empleado', tag: 'shift-' + next.id });
       else if (prev && prev.status !== 'rejected' && !next.checkOut && (prev.date !== next.date || prev.start !== next.start || prev.end !== next.end)) add(ids, { title: 'Cambio de horario', body: clip((await svcName(next.serviceId)) + ': ahora ' + dmy(next.date) + ' ' + next.start + '–' + next.end + ' (antes ' + prev.start + '–' + prev.end + ')'), url: '/empleado', tag: 'chg-' + next.id });
     } else if (kind === 'quotes' && next.status === 'issued' && prev?.status !== 'issued' && next.clientId) {
       add(ofClient(next.clientId), { title: 'Nuevo presupuesto', body: clip((next.serviceName || next.number || 'Presupuesto') + ': revísalo y respóndelo en NOVA Clientes.'), url: '/cliente', tag: 'quote-' + next.id });
@@ -143,3 +147,5 @@ export async function notesFrom(storage, actor, events) {
   }
   return out;
 }
+
+export async function listSubscriptions(storage, userId) { return [...(await storage.list({ prefix: userId ? subPrefix(userId) : 'office/pushSubs/' })).values()]; }

@@ -18,6 +18,10 @@
   /* En iPhone los avisos solo funcionan con NOVA añadida a la pantalla de inicio. */
   needsInstall(){return isIOS&&!standalone();},
   subscribePush,
+  /* v89 · prueba de avisos: vuelve a registrar este dispositivo y envía un aviso de prueba. */
+  async test(){const ok=await subscribePush();if(!ok)throw new Error(pushOk?'No se ha podido registrar este dispositivo para avisos. Revisa que el permiso de notificaciones esté permitido para NOVA.':'Este navegador no admite avisos push.'+(isIOS?' En iPhone, añade NOVA a la pantalla de inicio y ábrela desde ahí.':''));const r=await fetch('/api/office/push-test',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:'{}'});const d=await r.json();if(!r.ok)throw new Error(d.error||'No se ha podido enviar la prueba.');return d;},
+  async status(){const r=await fetch('/api/office/push-status',{credentials:'same-origin'});return r.json();},
+  describe(d){if(!d.results?.length)return 'Este dispositivo no está registrado para avisos.';const okN=d.results.filter(x=>x.status>=200&&x.status<300).length;return okN?'Aviso de prueba enviado a '+okN+' dispositivo(s). Debería llegarte en unos segundos.':'El servicio de avisos ha respondido con error: '+d.results.map(x=>x.host+' '+x.status+(x.detail?' ('+x.detail+')':'')).join(' · ');},
   state(){return !supported?'unsupported':Notification.permission},
   enabled(){return supported&&Notification.permission==='granted'&&get('off')!=='1'},
   async enable(){if(!supported||(isIOS&&!standalone()))throw new Error('En iPhone (Safari o Chrome): pulsa Compartir → «Añadir a pantalla de inicio», abre NOVA desde ese icono, inicia sesión y activa los avisos allí.');const p=await Notification.requestPermission();if(p!=='granted')throw new Error('Has bloqueado las notificaciones. Actívalas en los ajustes del navegador para esta web.');set('off','0');await registration();await subscribePush();return true;},
