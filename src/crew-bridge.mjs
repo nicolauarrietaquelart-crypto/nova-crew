@@ -174,6 +174,9 @@ export function createCrewBridge(h){
      const pause=validHM(w.actualPause)?toMin(w.actualPause):0;
      actual=money(Math.max(0,span-pause)/60);
     }
+    /* v86 · horas que marca el coordinador (Crew Head): se guardan en el turno para verlas en Office al momento. */
+    const cs=validHM(w.actualStart)?w.actualStart:'',ce=validHM(w.actualEnd)?w.actualEnd:'';
+    if(cs!==(a.coordStart||'')||ce!==(a.coordEnd||'')){Object.assign(a,{coordStart:cs,coordEnd:ce});changed=true;if(!events.includes('shift'))events.push('shift');}
     if(actual!==(a.actualHours??null)){
      const minimum=Number(a.minimumHours||0),workerHours=a.noShow?0:Math.max(minimum,actual??Number(a.hours||0));
      Object.assign(a,{actualHours:actual,workerHours,workerUnits:a.rateUnit==='day'?(a.noShow?0:1):workerHours});

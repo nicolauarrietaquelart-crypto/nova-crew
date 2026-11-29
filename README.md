@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v86
+
+- **Horas del puesto en Office**: en grande, las horas que haya puesto el coordinador (el horario cambiado en Coordinación o las horas reales marcadas en Crew Control), visibles al momento aunque aún no se haya cerrado el día; si difieren de lo previsto se marcan en naranja y debajo aparece «Previsto …». Debajo también, las horas de fichaje (entrada, salida y retraso).
+
 ## Novedades v85
 
 - **Crew Control solo con servicios activos**: se abre únicamente el mismo día del servicio (o la noche anterior si el turno sigue en marcha). Se quitan el botón «Cambiar servicio» y el selector de día; fuera de fecha se indica cuándo se abrirá. En NOVA Crew, «Abrir Crew Control» y las tarjetas de Coordinación solo enlazan los días activos. El servidor también lo impide.
