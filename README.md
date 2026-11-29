@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v102
+
+- NOVA Office en el móvil: al elegir a alguien en «Nueva conversación» se abre su chat a pantalla completa (antes no se abría).
+
 ## Novedades v101
 
 - Se recuperan los cambios de v97, v98 y v99 (el problema de carga en el iPhone no venía del código: era el bloqueo de LaLiga a Cloudflare en algunos operadores).

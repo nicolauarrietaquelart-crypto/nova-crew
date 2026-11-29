@@ -661,7 +661,7 @@ function managerMessagesPage(onlyChat){
  markMessagesSeen();renderNav();
  if(msgPeer)window.WaChat.wire($('#chat-main'),{key:'m:'+msgPeer,onBack:()=>{msgMobileChat=false;window.WaChat.closed();managerMessagesPage();}});
  if(msgPeer&&msgPeer.startsWith('c:')&&(cth.get(msgPeer)||[]).some(m=>m.from==='client'&&!m.readByOffice))api('client-messages-seen',{clientId:msgPeer.slice(2)}).then(load).catch(()=>{});
- const sel=$('#msg-new-peer');if(sel)sel.onchange=()=>{if(sel.value){msgPeer=sel.value;managerMessagesPage();$('#chat-main textarea, .chat-compose textarea')?.focus();}};
+ const sel=$('#msg-new-peer');if(sel)sel.onchange=()=>{if(sel.value){msgPeer=sel.value;msgMobileChat=true;managerMessagesPage();$('#chat-main textarea, .chat-compose textarea')?.focus();}};
  const after=async ta=>{ta.value='';ta.dispatchEvent(new Event('input'));ta.focus();data=await api('state');managerMessagesPage(true);};
  const f=$('#manager-message-form');if(f){const ta=f.querySelector('textarea');f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;try{await api('message-send',Object.fromEntries(new FormData(f)));await after(ta);}catch(e){toast(e.message,true)}finally{b.disabled=false}};}
  const cf=$('#client-message-form');if(cf){const ta=cf.querySelector('textarea');cf.onsubmit=async ev=>{ev.preventDefault();const b=cf.querySelector('[type=submit]');b.disabled=true;try{await api('client-message-reply',{clientId:msgPeer.slice(2),text:ta.value});await after(ta);}catch(e){toast(e.message,true)}finally{b.disabled=false}};}
