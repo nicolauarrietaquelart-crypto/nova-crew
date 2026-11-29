@@ -272,3 +272,14 @@ test('v107 · oficina: silenciar y borrar chats',async()=>{
  assert.ok(!(await s.m('state')).body.serviceChats.some(g=>g.serviceId===s.service.id),'el grupo borrado no vuelve a salir');
  assert.equal((await s.request('chat-mute',{key:'x',muted:true},s.people.hand1.cookie)).status,403);
 });
+
+test('v110 · dietas en el cierre: pago al trabajador y cobro al cliente por separado',async()=>{
+ const s=await scenario();
+ const r=await s.m('assignment-diets',{id:s.a1.id,dietCount:1,dietClientCount:2});assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal(r.body.record.dietCount,1);assert.equal(r.body.record.dietClientCount,2);
+ const sv=(await s.m('state')).body.services.find(x=>x.id===s.service.id);
+ const st=await s.m('settlement-confirm',{serviceId:s.service.id,revision:sv.revision});assert.equal(st.status,200,JSON.stringify(st.body));
+ const mine=(await s.request('state',null,s.people.hand1.cookie)).body.assignments.find(a=>a.id===s.a1.id);
+ assert.ok(mine.dietPayAmount>0,'el trabajador ve la dieta en su liquidación');
+ assert.equal((await s.m('assignment-diets',{id:s.a1.id,dietCount:2})).status,200,'tras certificar se puede corregir el pago');
+});

@@ -53,7 +53,9 @@ const COORD_PLUS=0.63;
 /* v69 · Regularizaciones: importes que la empresa suma o resta al trabajador en un turno. El cliente no los ve. */
 const regPay=a=>Math.round((a.regularizations||[]).reduce((n,r)=>n+Number(r.amount||0),0)*100)/100;
 const coordPay=a=>a.noShow?0:Math.round(Number(a.workerHours??a.hours??0)*Number(a.coordPlusRate||0)*100)/100;
-const dietCharge=a=>a.noShow?0:Number(a.dietCount||0)*Number(a.dietClientRate??DIET_DEFAULT.clientRate);
+/* v110 · las dietas cobradas al cliente pueden ser distintas de las pagadas al trabajador (dietClientCount). */
+const dietClientCount=a=>Number(a.dietClientCount??a.dietCount??0);
+const dietCharge=a=>a.noShow?0:dietClientCount(a)*Number(a.dietClientRate??DIET_DEFAULT.clientRate);
 const date = s => {const d=text(s,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.isNaN(Date.parse(d+'T12:00:00Z'))||new Date(d+'T12:00:00Z').toISOString().slice(0,10)!==d)fail('Fecha incorrecta.');return d;};
 const time = s => {if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))fail('Hora incorrecta.');return s;};
 /* «Adrià López González» → «adrialopezgonzalez» */
@@ -255,7 +257,7 @@ function publicAssignment(a,actor){
  if(actor.role==='manager')return a;
  const {costRate,chargeRate,baseCostRate,baseChargeRate,clientHours,billableHours,clientUnits,workerHours,workerUnits,minimumHours,incrementPercent,settlementStatus,settledAt,noShowChargeApproved,clientSchedule,...rest}=a;
  // Worker receives only their own gross remuneration and settlement state, never customer rates.
- if(actor.role!=='manager'&&a.workerId===actor.workerId)return {...rest,grossPay:a.settlementStatus==='confirmed'?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:a.settlementStatus==='confirmed'?regPay(a):null,coordPlus:a.settlementStatus==='confirmed'?coordPay(a):null,payStatus:a.settlementStatus==='confirmed'?'confirmed':'pending',paidHours:a.settlementStatus==='confirmed'?(a.workerUnits??a.workerHours??a.hours):null};
+ if(actor.role!=='manager'&&a.workerId===actor.workerId)return {...rest,dietPayAmount:a.settlementStatus==='confirmed'?dietPay(a):null,grossPay:a.settlementStatus==='confirmed'?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:a.settlementStatus==='confirmed'?regPay(a):null,coordPlus:a.settlementStatus==='confirmed'?coordPay(a):null,payStatus:a.settlementStatus==='confirmed'?'confirmed':'pending',paidHours:a.settlementStatus==='confirmed'?(a.workerUnits??a.workerHours??a.hours):null};
  return rest;
 }
 async function view(db,actor){
@@ -625,7 +627,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(!(req.headers.get('content-type')||'').startsWith('application/json'))fail('Se requiere JSON.',415);
    if(Number(req.headers.get('content-length'))>7500000)fail('El archivo supera el tamaño permitido.',413);
   }
-  if(op==='status'&&req.method==='GET')return reply({ok:true,version:'v109',configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
+  if(op==='status'&&req.method==='GET')return reply({ok:true,version:'v110',configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
   const raw=req.method==='POST'?await req.text():'';if(raw.length>7500000)fail('Petición demasiado grande.',413);let b={};if(raw){try{b=JSON.parse(raw);}catch{fail('JSON incorrecto.');}}
   const ip=req.headers.get('cf-connecting-ip')||'local';
   if(op==='client-register'){
@@ -1884,6 +1886,17 @@ export function createOfficeApi(storage,env={},ctx=null){
      const issuedDate=now().slice(0,10),dueDate=new Date(Date.parse(issuedDate+'T12:00:00Z')+30*86400000).toISOString().slice(0,10);
      return {record:await saveEntity(db,actor,'quotes',{clientId:service.clientId,serviceId:service.id,date:issuedDate,dueDate,notes:'Presupuesto generado desde comanda; revisar cantidades y condiciones.',lines})};
     }
+    if(op==='assignment-diets'){
+     /* v110 · dietas en el cierre: pago al trabajador y cobro al cliente. Con liquidación certificada se puede corregir el pago; el cobro, mientras no haya factura emitida. */
+     managerOnly(actor);const a=await record(db,'assignments',required(b.id,'la asignación'));
+     const wc=b.dietCount==null||b.dietCount===''?Number(a.dietCount||0):number(b.dietCount,0,3),cc=b.dietClientCount==null||b.dietClientCount===''?dietClientCount(a):number(b.dietClientCount,0,3);
+     if(!Number.isInteger(wc)||!Number.isInteger(cc))fail('Número de dietas no válido.');
+     const svc=await db.get(key('services',a.serviceId)),invoiced=(await rows(db,'invoices')).some(i=>i.serviceId===a.serviceId&&i.status!=='draft'&&!i.archived&&(!Array.isArray(i.assignmentIds)||i.assignmentIds.includes(a.id)));
+     if(invoiced&&cc!==dietClientCount(a))fail('La factura ya está emitida: el cobro de dietas no se puede cambiar (haz una rectificativa).',409);
+     const value={...a,dietCount:wc,dietClientCount:cc,revision:(a.revision||0)+1,updatedAt:now()};
+     if(svc?.settlementStatus==='confirmed'){const dCost=dietPay(value)-dietPay(a),dRev=dietCharge(value)-dietCharge(a);await db.put(key('services',svc.id),{...svc,settlementCost:money(Number(svc.settlementCost||0)+dCost),settlementRevenue:money(Number(svc.settlementRevenue||0)+dRev),revision:svc.revision+1});}
+     await db.put(key('assignments',a.id),value);await audit(db,actor,'assignment-diets','assignments',a.id,'Pago: '+wc+' · Cobro: '+cc);return {record:value};
+    }
     if(op==='assignment-schedules'){
      /* v91 · horario que ve el trabajador (liquidación) y el que ve el cliente (factura), por separado. */
      managerOnly(actor);const a=await record(db,'assignments',required(b.id,'la asignación'));
@@ -1921,7 +1934,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     for(const a of assignments.sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start))){
      const cs=Array.isArray(a.clientSchedule)&&a.clientSchedule.length?a.clientSchedule:null,segTxt=cs?cs.map(x=>x.start+'–'+x.end+(x.pause?' (pausa '+x.pause+' min)':'')).join(' + '):'';
      lines.push({description:cs?`${service.name} · ${dmy(a.date)} · ${a.role} · ${segTxt}${a.noShow?' · Cancelación pactada (no presentado)':''}`:`${service.name} · ${dmy(a.date)} · ${a.role} · ${a.start}–${a.end} · ${pauseTxt(a)==='Sin pausa'?'Sin pausa':pauseTxt(a)+' (no facturada)'}${a.noShow?' · Cancelación pactada (no presentado)':''}`,quantity:a.clientUnits??a.billableHours??a.hours,price:a.chargeRate,vat:config.vat,...(a.rateUnit==='day'?{unit:'day'}:{})});
-     if(dietCharge(a)>0)lines.push({description:`Dietas · ${dmy(a.date)} ${a.start}–${a.end}`,unit:'diet',quantity:Number(a.dietCount),price:Number(a.dietClientRate??DIET_DEFAULT.clientRate),vat:config.vat,sub:true});
+     if(dietCharge(a)>0)lines.push({description:`Dietas · ${dmy(a.date)} ${a.start}–${a.end}`,unit:'diet',quantity:dietClientCount(a),price:Number(a.dietClientRate??DIET_DEFAULT.clientRate),vat:config.vat,sub:true});
     }
     const today=now().slice(0,10),due=new Date(Date.parse(today+'T12:00:00Z')+(await clientTerm(db,service.clientId,config))*86400000).toISOString().slice(0,10);
     const saved=await saveEntity(db,actor,'invoices',{clientId:service.clientId,serviceId:service.id,date:today,dueDate:due,lines,notes:day?'Cierre parcial del servicio · jornada del '+dmy(day):(existing.length?'Resto del servicio pendiente de facturar':'')});
