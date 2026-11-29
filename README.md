@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v121
+
+- En NOVA Clientes y en Crear servicio de Office, cada perfil de un turno es una línea con su propio horario (Desde / Hasta) y su X para quitarla, también la primera. Si se quita la primera, la siguiente pasa a ser la principal; si era la única, se quita el turno.
+- El resumen del turno muestra todos sus horarios y las horas se calculan línea a línea.
+
 ## Novedades v120
 
 - Crear servicio en NOVA Office funciona igual que la petición de NOVA Clientes: datos del servicio, calendario para marcar los días y turnos de cada día, con varios perfiles por turno (una línea debajo de otra), copiar turnos del día anterior o a todos los días, y resumen de turnos, personas y horas. Sigue pudiendo partir de un presupuesto.
