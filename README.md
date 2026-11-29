@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v113
+
+- Presupuestos: un turno termina el mismo día salvo que la hora de fin sea anterior a la de inicio (pasa la medianoche). Antes, una fecha de fin equivocada hacía que 10:00–15:00 contara como 29 h (p. ej. CREW HEAD 918,72 € en lugar de 6 h × tarifa). Al volver a guardar el presupuesto se recalcula.
+
 ## Novedades v112
 
 - NOVA Clientes: dentro de un mismo turno se pueden pedir varios perfiles («+ Añadir otro perfil a este turno», p. ej. 4 HAND y 3 CREW HEAD); al enviar se separa en una línea por perfil con el mismo horario.

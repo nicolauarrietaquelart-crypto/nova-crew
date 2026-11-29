@@ -1483,7 +1483,9 @@ export function createOfficeApi(storage,env={},ctx=null){
         if((tariff.schedule||'Tarifa estándar 2026')!==chosenSchedule)fail('La categoría no pertenece a la tarifa seleccionada.');
         if(tariff.clientRate==null)fail('Configura el precio cliente de '+tariff.name+' antes de presupuestar.');
         const qty=number(raw.quantity??1,1,100);if(!Number.isInteger(qty))fail('Número de personas no válido.');
-        const d=date(raw.date),last=date(raw.endDate||raw.date),from=time(raw.start),to=time(raw.end);
+        /* v113 · un turno termina el mismo día salvo que la hora de fin sea anterior o igual a la de inicio (pasa la medianoche):
+           antes una fecha de fin equivocada convertía 10:00–15:00 en 29 h. */
+        const d=date(raw.date),from=time(raw.start),to=time(raw.end),last=to<=from?new Date(Date.parse(d+'T12:00:00Z')+864e5).toISOString().slice(0,10):d;
         const span=(Date.parse(last+'T'+to+':00Z')-Date.parse(d+'T'+from+':00Z'))/3600000;
         const pause=number(raw.pause??0,0,24);if(span<=pause||span>48)fail('Horario del bloque incorrecto.');
         const billable=tariff.unit==='day'?1:Math.max(span-pause,tariff.minHours);
