@@ -6,6 +6,13 @@ export function createClientArea(h){
  const {applyClientChange,serviceFromQuote,rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone}=h;
 
  const STATUS_OPEN=['pending','in_review'];
+ /* v125 · Sociedades de facturación: además de sus datos fiscales principales (id ''), el cliente puede tener otras
+    sociedades y elegir a cuál se factura cada servicio, e incluso cada día de un servicio. */
+ const fiscalFrom=r=>{const f={legalName:text(r.legalName,200),taxId:text(r.taxId,40).toUpperCase(),street:text(r.street,250),postalCode:text(r.postalCode,12),city:text(r.city,80),province:text(r.province,80),country:text(r.country,80)||'España',billingEmail:text(r.billingEmail,200)};
+  if(!f.legalName)fail('Falta la razón social.');if(!f.taxId)fail('Falta el NIF/CIF.');if(!f.street||!f.postalCode||!f.city)fail('Completa la dirección fiscal (calle, CP y población).');
+  f.address=[f.street,[f.postalCode,f.city].filter(Boolean).join(' '),f.province&&f.province!==f.city?f.province:'',f.country&&f.country!=='España'?f.country:''].filter(Boolean).join(', ');f.name=f.legalName;return f;};
+ const entityIds=c=>new Set(['',...(c.billingEntities||[]).map(e=>e.id)]);
+ function cleanBilling(c,x){if(!x||typeof x!=='object')return null;const ids=entityIds(c),def=ids.has(String(x.default||''))?String(x.default||''):'';const days={};for(const [d,v] of Object.entries(x.days||{}))if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&ids.has(String(v))&&String(v)!==def)days[d]=String(v);return (def||Object.keys(days).length)?{default:def,days}:null;}
  const clientOf=async(db,actor)=>{const c=await record(db,'clients',actor.clientId);if(c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',403);return c;};
  const span=(d,last,from,to)=>(Date.parse(last+'T'+to+':00Z')-Date.parse(d+'T'+from+':00Z'))/3600000;
  const overnightEnd=(d,from,to)=>to<=from?new Date(Date.parse(d+'T12:00:00Z')+86400000).toISOString().slice(0,10):d;
@@ -59,12 +66,12 @@ export function createClientArea(h){
    const rating=ratings.find(r=>r.serviceId===s.id)||null;
    const rqx=reqs.find(x=>x.id===q?.requestId);const myPlaces=splaces.filter(p=>p.serviceId===s.id).map(p=>({name:p.name,address:p.address||'',lat:p.lat??null,lng:p.lng??null}));
    const stages=[...new Set([...(rqx?.stages||[]),...blocks.filter(b=>b.serviceId===s.id).map(b=>b.team),...sl.map(l=>l.team)].filter(Boolean))];
-   return {places:myPlaces,stages,id:s.id,ref:s.ref||'',name:s.name,venue:s.venue||'',date:s.date,endDate:s.endDate||s.date,status:s.status==='cancelled'?'cancelled':closed?'closed':'active',showWorkerNames:!!s.showWorkerNames,workerNames:names,staff,request:rq?{id:rq.id,title:rq.title,lines:rq.lines,notes:rq.notes,contactName:rq.contactName,contactPhone:rq.contactPhone,createdAt:rq.createdAt}:null,reports,rating,namesRequested:requests.some(r=>r.serviceId===s.id&&r.type==='names'&&['pending','in_review'].includes(r.status)),positions:plan,quoteId:q?.id||'',changes:requests.filter(r=>r.serviceId===s.id&&r.type==='change').sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,20).map(r=>({id:r.id,createdAt:r.createdAt,status:r.status,notes:r.notes||'',lines:(r.lines||[]).length,blocked:(r.applied?.blocked||[]).length})),pendingChange:requests.some(r=>r.serviceId===s.id&&r.type==='change'&&['pending','in_review'].includes(r.status))};
+   return {places:myPlaces,stages,id:s.id,ref:s.ref||'',name:s.name,venue:s.venue||'',date:s.date,endDate:s.endDate||s.date,status:s.status==='cancelled'?'cancelled':closed?'closed':'active',showWorkerNames:!!s.showWorkerNames,billing:s.billing||rqx?.billing||null,workerNames:names,staff,request:rq?{id:rq.id,title:rq.title,lines:rq.lines,notes:rq.notes,contactName:rq.contactName,contactPhone:rq.contactPhone,createdAt:rq.createdAt}:null,reports,rating,namesRequested:requests.some(r=>r.serviceId===s.id&&r.type==='names'&&['pending','in_review'].includes(r.status)),positions:plan,quoteId:q?.id||'',changes:requests.filter(r=>r.serviceId===s.id&&r.type==='change').sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,20).map(r=>({id:r.id,createdAt:r.createdAt,status:r.status,notes:r.notes||'',lines:(r.lines||[]).length,blocked:(r.applied?.blocked||[]).length})),pendingChange:requests.some(r=>r.serviceId===s.id&&r.type==='change'&&['pending','in_review'].includes(r.status))};
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const {passwordHash,salt,iterations,...user}=actor;
   /* El cliente nunca ve la tarifa aplicada: solo nombres de perfil, sin precios. Los importes llegan en el presupuesto emitido. */
   const categories=clientCards(card).map(({price,minHours,...c})=>c);
-  return {ok:true,user,client:{...client},company:{name:cfg.name,phone:cfg.phone,email:cfg.email,address:cfg.address,iban:cfg.iban||''},onCall:cfg.emergencyPhone||onCallPhone,vat,categories,requests,quotes,services,invoices,messages,managers:(await rows(db,'users')).filter(u=>u.role==='manager'&&u.active!==false&&!u.archived).map(u=>({id:u.id,name:u.name||u.username})).sort((a,b)=>String(a.name).localeCompare(String(b.name)))};
+  return {ok:true,user,client:{...client},company:{name:cfg.name,phone:cfg.phone,email:cfg.email,address:cfg.address,iban:cfg.iban||''},onCall:cfg.emergencyPhone||onCallPhone,vat,categories,requests,quotes,services,invoices,billingEntities:client.billingEntities||[],messages,managers:(await rows(db,'users')).filter(u=>u.role==='manager'&&u.active!==false&&!u.archived).map(u=>({id:u.id,name:u.name||u.username})).sort((a,b)=>String(a.name).localeCompare(String(b.name)))};
  }
 
  const geo=(a,b)=>{const x=Number(a),y=Number(b);return a!==''&&a!=null&&b!==''&&b!=null&&Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=90&&Math.abs(y)<=180?{placeLat:x,placeLng:y}:{placeLat:null,placeLng:null};};
@@ -79,6 +86,18 @@ export function createClientArea(h){
 
  async function op(db,actor,name,b){
   const client=await clientOf(db,actor);
+  if(name==='client-billing-entity-save'){
+   const e=b.entity||{},list=[...(client.billingEntities||[])],i=e.id?list.findIndex(x=>x.id===e.id):-1;if(e.id&&i<0)fail('Sociedad no encontrada.',404);
+   if(list.length>=20&&i<0)fail('Máximo 20 sociedades.');const value={id:i>=0?list[i].id:uid(),...fiscalFrom(e)};if(i>=0)list[i]=value;else list.push(value);
+   await db.put(key('clients',client.id),{...client,billingEntities:list,revision:client.revision+1,updatedAt:now()});await audit(db,actor,'client-billing-entity','clients',client.id,value.legalName);return {record:value};
+  }
+  if(name==='client-billing-entity-delete'){
+   const list=(client.billingEntities||[]).filter(x=>x.id!==b.id);await db.put(key('clients',client.id),{...client,billingEntities:list,revision:client.revision+1,updatedAt:now()});await audit(db,actor,'client-billing-entity-delete','clients',client.id,String(b.id||''));return {};
+  }
+  if(name==='client-service-billing'){
+   const s=await record(db,'services',required(b.serviceId,'el servicio'));if(s.clientId!==client.id||s.archived)fail('Servicio no encontrado.',404);
+   const billing=cleanBilling(client,b.billing);await db.put(key('services',s.id),{...s,billing:billing||{default:'',days:{}},revision:(s.revision||0)+1,updatedAt:now()});await audit(db,actor,'client-service-billing','services',s.id,'Facturación por sociedad');return {billing};
+  }
   if(name==='client-profile'){
    const r=b.record||{};revision(client,r);
    const fiscal={legalName:text(r.legalName,200),taxId:text(r.taxId,40).toUpperCase(),street:text(r.street,250),postalCode:text(r.postalCode,12),city:text(r.city,80),province:text(r.province,80),country:text(r.country,80)||'España',email:text(r.email,200),billingEmail:text(r.billingEmail,200),phone:text(r.phone,40),contact:text(r.contact,120)};
@@ -94,7 +113,7 @@ export function createClientArea(h){
    if(old)revision(old,r);
    const ls=cleanLines(r.lines),card=clientCards(await rateCard(db,client));for(const l of ls){const t=card.find(x=>x.id===l.categoryId);if(!t)fail('Categoría no disponible.');l.role=t.name;l.needsVehicle=!!t.runner&&!!l.needsVehicle;}
    const dates=ls.map(l=>l.date).sort();
-   const value={...(old||{}),id:old?.id||uid(),clientId:client.id,type:'quote',status:'pending',title:required(r.title,'el nombre del evento').slice(0,200),venue:text(r.venue,200),address:text(r.address,400),venueLat:Number.isFinite(Number(r.venueLat))&&r.venueLat!==''&&r.venueLat!==null?Number(r.venueLat):null,venueLng:Number.isFinite(Number(r.venueLng))&&r.venueLng!==''&&r.venueLng!==null?Number(r.venueLng):null,contactName:required(r.contactName,'la persona de contacto').slice(0,120),contactPhone:required(r.contactPhone,'el teléfono de contacto').slice(0,40),contactOnSite:text(r.contactOnSite,200),notes:text(r.notes,3000),places:cleanPlaces(r.places),stages:cleanStages(r.stages),lines:ls,dateFrom:dates[0],dateTo:ls.map(l=>l.endDate).sort().slice(-1)[0],
+   const value={...(old||{}),id:old?.id||uid(),clientId:client.id,type:'quote',status:'pending',title:required(r.title,'el nombre del evento').slice(0,200),venue:text(r.venue,200),address:text(r.address,400),venueLat:Number.isFinite(Number(r.venueLat))&&r.venueLat!==''&&r.venueLat!==null?Number(r.venueLat):null,venueLng:Number.isFinite(Number(r.venueLng))&&r.venueLng!==''&&r.venueLng!==null?Number(r.venueLng):null,contactName:required(r.contactName,'la persona de contacto').slice(0,120),contactPhone:required(r.contactPhone,'el teléfono de contacto').slice(0,40),contactOnSite:text(r.contactOnSite,200),notes:text(r.notes,3000),places:cleanPlaces(r.places),stages:cleanStages(r.stages),lines:ls,billing:cleanBilling(client,r.billing),dateFrom:dates[0],dateTo:ls.map(l=>l.endDate).sort().slice(-1)[0],
     createdAt:old?.createdAt||now(),createdBy:old?.createdBy||actor.id,updatedAt:now(),revision:(old?.revision||0)+1,changedByClient:!!old};
    await db.put(key('clientRequests',value.id),value);await audit(db,actor,old?'client-request-update':'client-request','clientRequests',value.id,value.title);return {record:value};
   }

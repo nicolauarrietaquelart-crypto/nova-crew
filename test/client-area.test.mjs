@@ -162,3 +162,20 @@ test('v120 · client chats privately with one manager; the other manager does no
  const mine=(await call('state',null,c)).body.messages;assert.equal(mine.find(m=>m.text==='Hola de Fran').managerId,fran.id);
  assert.equal((await call('client-message',{text:'x',managerId:'nobody'},c)).status,404);
 });
+test('v125 · client bills each day of a service to a different company; one invoice per company',async()=>{
+ const {call,g}=await base();
+ await call('client-register',{company:'Grupo SL',contact:'Ana',email:'a@g.es',phone:'600',username:'grupo',password:'client-pass-1234'});const c=(await call('login',{username:'grupo',password:'client-pass-1234'})).cookie;
+ let st=(await call('state',null,c)).body;
+ assert.equal((await call('client-profile',{record:{legalName:'Grupo SL',taxId:'B11111111',street:'C/ Uno 1',postalCode:'08001',city:'Barcelona',revision:st.client.revision}},c)).status,200);
+ const ent=await call('client-billing-entity-save',{entity:{legalName:'Filial Eventos SL',taxId:'b22222222',street:'C/ Dos 2',postalCode:'28001',city:'Madrid'}},c);assert.equal(ent.status,200,JSON.stringify(ent.body));
+ st=(await call('state',null,c)).body;assert.equal(st.billingEntities.length,1);const eid=st.billingEntities[0].id;
+ const sv=(await call('save',{kind:'services',record:{name:'Gira',clientId:st.client.id,venue:'X',date:'2026-12-01',endDate:'2026-12-02',start:'08:00',end:'12:00',required:2}},g)).body.record;
+ const w=(await call('save',{kind:'workers',record:{name:'W Uno',costRate:10,createAccess:false}},g)).body.record;
+ for(const d of ['2026-12-01','2026-12-02']){const a=await call('save',{kind:'assignments',record:{serviceId:sv.id,workerId:w.id,role:'FORKLIFTER',categoryId:'FORKLIFTER',date:d,endDate:d,start:'08:00',end:'12:00',costRate:10,chargeRate:20}},g);assert.equal(a.status,200,JSON.stringify(a.body));}
+ const sb=await call('client-service-billing',{serviceId:sv.id,billing:{default:'',days:{'2026-12-02':eid}}},c);assert.equal(sb.status,200,JSON.stringify(sb.body));
+ assert.equal((await call('state',null,c)).body.services.find(x=>x.id===sv.id).billing.days['2026-12-02'],eid);
+ const inv=await call('invoice-from-service',{serviceId:sv.id},g);assert.equal(inv.status,200,JSON.stringify(inv.body));assert.equal(inv.body.records.length,2);
+ const fil=inv.body.records.find(r=>r.billingEntityId===eid);assert.ok(fil);assert.equal(fil.assignmentIds.length,1);
+ const is=await call('issue',{kind:'invoices',id:fil.id,revision:fil.revision},g);assert.equal(is.status,200,JSON.stringify(is.body));assert.equal(is.body.record.customer.taxId,'B22222222');assert.equal(is.body.record.customer.name,'Filial Eventos SL');
+ const main=inv.body.records.find(r=>!r.billingEntityId);const im=await call('issue',{kind:'invoices',id:main.id,revision:main.revision},g);assert.equal(im.body.record.customer.taxId,'B11111111');
+});

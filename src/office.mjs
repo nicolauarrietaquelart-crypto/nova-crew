@@ -1982,16 +1982,26 @@ export function createOfficeApi(storage,env={},ctx=null){
     if(!assignments.length)fail(day?'No queda personal pendiente de facturar ese día.':'Todo el personal de este servicio ya está facturado.',409);
     const config=await settings(db),workers=await rows(db,'workers'),dmy=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
     const pauseTxt=a=>{const ap=String(a.actualPause||'');if(/^\d{1,2}:\d{2}$/.test(ap)){const m=Number(ap.split(':')[0])*60+Number(ap.split(':')[1]);return m?'Pausa '+(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min'):'Sin pausa';}const h=Number(a.pause||0);return h>0?'Pausa '+(h>=1?(Math.floor(h)+' h'+(Math.round((h%1)*60)?' '+Math.round((h%1)*60)+' min':'')):Math.round(h*60)+' min'):'Sin pausa';};
+    /* v125 · cada día se factura a la sociedad que eligió el cliente (servicio → día): una factura por sociedad. */
+    const cli=await record(db,'clients',service.clientId);let billing=service.billing||null;
+    if(!billing){const q=(await rows(db,'quotes')).find(x=>x.serviceId===service.id&&x.requestId);const rq=q?await db.get(key('clientRequests',q.requestId)):null;billing=rq?.billing||null;}
+    const ents=new Map((cli.billingEntities||[]).map(e=>[e.id,e]));const entOf=a=>{const id=String((billing?.days||{})[a.date]??billing?.default??'');return ents.has(id)?id:'';};
+    const groups=new Map();for(const a of assignments){const k=entOf(a);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a);}
+    const today=now().slice(0,10),due=new Date(Date.parse(today+'T12:00:00Z')+(await clientTerm(db,service.clientId,config))*86400000).toISOString().slice(0,10);
+    const made=[];
+    for(const [entId,group] of groups){
     const lines=[];
-    for(const a of assignments.sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start))){
+    for(const a of group.sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start))){
      const cs=Array.isArray(a.clientSchedule)&&a.clientSchedule.length?a.clientSchedule:null,segTxt=cs?cs.map(x=>x.start+'–'+x.end+(x.pause?' (pausa '+x.pause+' min)':'')).join(' + '):'';
      lines.push({description:cs?`${service.name} · ${dmy(a.date)} · ${a.role} · ${segTxt}${a.noShow?' · Cancelación pactada (no presentado)':''}`:`${service.name} · ${dmy(a.date)} · ${a.role} · ${a.start}–${a.end} · ${pauseTxt(a)==='Sin pausa'?'Sin pausa':pauseTxt(a)+' (no facturada)'}${a.noShow?' · Cancelación pactada (no presentado)':''}`,quantity:a.clientUnits??a.billableHours??a.hours,price:a.chargeRate,vat:config.vat,...(a.rateUnit==='day'?{unit:'day'}:{})});
      if(dietCharge(a)>0)lines.push({description:`Dietas · ${dmy(a.date)} ${a.start}–${a.end}`,unit:'diet',quantity:dietClientCount(a),price:Number(a.dietClientRate??DIET_DEFAULT.clientRate),vat:config.vat,sub:true});
     }
-    const today=now().slice(0,10),due=new Date(Date.parse(today+'T12:00:00Z')+(await clientTerm(db,service.clientId,config))*86400000).toISOString().slice(0,10);
-    const saved=await saveEntity(db,actor,'invoices',{clientId:service.clientId,serviceId:service.id,date:today,dueDate:due,lines,notes:day?'Cierre parcial del servicio · jornada del '+dmy(day):(existing.length?'Resto del servicio pendiente de facturar':'')});
-    const value={...saved,scope:day?'day':'service',serviceDate:day,assignmentIds:assignments.map(a=>a.id)};
-    await db.put(key('invoices',value.id),value);return {record:value};
+    const ent=entId?ents.get(entId):null,multi=groups.size>1;
+    const saved=await saveEntity(db,actor,'invoices',{clientId:service.clientId,serviceId:service.id,date:today,dueDate:due,lines,notes:[day?'Cierre parcial del servicio · jornada del '+dmy(day):(existing.length?'Resto del servicio pendiente de facturar':''),multi?'Facturación a '+(ent?ent.legalName:(cli.legalName||cli.name))+' · días '+[...new Set(group.map(a=>dmy(a.date)))].join(', '):''].filter(Boolean).join(' · ')});
+    const value={...saved,scope:day?'day':'service',serviceDate:day,assignmentIds:group.map(a=>a.id),...(ent?{billingEntityId:ent.id,customer:{...cli,...ent,id:cli.id,billingEntityId:ent.id}}:{})};
+    await db.put(key('invoices',value.id),value);made.push(value);
+    }
+    return {record:made[0],records:made};
    }
    if(op==='invoice-mark-sent'){
     managerOnly(actor);const r=await record(db,'invoices',b.id);revision(r,b);if(r.status==='draft')fail('Emite la factura antes de marcarla como enviada.',409);
@@ -1999,7 +2009,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    }
    if(op==='issue'){
     managerOnly(actor);const kind=b.kind==='quotes'?'quotes':'invoices',r=await record(db,kind,b.id);revision(r,b);if(r.archived||r.status!=='draft')fail('El documento ya está emitido.',409);
-    const config=await settings(db);if(!config.name||!config.taxId||!config.address)fail('Completa los datos fiscales de tu empresa en Ajustes.');const client=await record(db,'clients',r.clientId);if(!client.taxId||!client.address)fail('Completa el NIF y la dirección fiscal del cliente.');
+    const config=await settings(db);if(!config.name||!config.taxId||!config.address)fail('Completa los datos fiscales de tu empresa en Ajustes.');const client0=await record(db,'clients',r.clientId);let client=client0;if(kind==='invoices'&&r.billingEntityId){const ent=(client0.billingEntities||[]).find(e=>e.id===r.billingEntityId);if(!ent)fail('La sociedad de facturación de esta factura ya no existe en la ficha del cliente.',409);client={...client0,...ent,id:client0.id,billingEntityId:ent.id};}if(!client.taxId||!client.address)fail('Completa el NIF y la dirección fiscal del cliente.');
     const year=r.date.slice(0,4),series=(kind==='quotes'?'P-':'')+config.invoicePrefix,counterKey=`office/counter/${kind}/${series}/${year}`,n=(await db.get(counterKey)||0)+1;
     const previous=(await rows(db,kind)).filter(i=>i.number&&i.date.startsWith(year)&&i.series===series).sort((a,b)=>b.date.localeCompare(a.date))[0];if(previous&&r.date<previous.date)fail('La fecha es anterior a la última emisión de esta serie.');
     const value={...r,series,number:`${series}-${year}-${String(n).padStart(5,'0')}`,status:'issued',issuer:config,customer:client,issuedAt:now(),revision:r.revision+1,updatedAt:now()};await db.put(counterKey,n);await db.put(key(kind,r.id),value);await audit(db,actor,'issue',kind,r.id);return {record:value};
