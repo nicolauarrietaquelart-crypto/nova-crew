@@ -1263,3 +1263,7 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
 .emp-oncall-call+.emp-topmsg{margin-left:0}
 .emp-topmsg.on{border-color:#ff7f1f;color:#ff7f1f}
 .top-msg{display:grid!important;place-items:center}
+/* v130 · mensajes a la derecha, junto a la campana */
+.emp-topmsg{margin-left:auto!important;margin-right:8px!important}
+.emp-oncall-call~.emp-topmsg{margin-left:0!important}
+.emp-topmsg+.emp-bell{margin-left:0!important}

@@ -78,9 +78,9 @@ function navCount(k){if(k==='services')return myAssignments().filter(a=>!shiftCl
 function renderNav(){
  const isCoord=isNormalCoordinator()||isCrewHead();
  const item=key=>{const n=navCount(key);return '<button type="button" data-page="'+key+'" class="'+(page===key?'active':'')+'"><span class="nova-nav-icon">'+navIcon(key)+'</span><span class="nav-text">'+esc(names[key])+'</span>'+(n?'<b class="nav-count">'+n+'</b>':'')+'</button>'};
- $('#employee-nav').innerHTML=NAV_GROUPS.filter(([g])=>g!=='COORDINACIÓN'||isCoord).map(([g,keys])=>'<div class="nav-group">'+esc(g)+'</div>'+keys.filter(k=>k==='crewControl'?isCrewHead():k==='coordination'?(isNormalCoordinator()||isCrewHead()):true).map(item).join('')).join('');
+ {const h=NAV_GROUPS.filter(([g])=>g!=='COORDINACIÓN'||isCoord).map(([g,keys])=>'<div class="nav-group">'+esc(g)+'</div>'+keys.filter(k=>k==='crewControl'?isCrewHead():k==='coordination'?(isNormalCoordinator()||isCrewHead()):true).map(item).join('')).join('');const en=$('#employee-nav');if(en&&en._h!==h){en.innerHTML=h;en._h=h;}}
  const mob=['dashboard','services','clock',(isNormalCoordinator()||isCrewHead())?'coordination':'messages','more'];
- $('#mobile-nav').innerHTML=mob.map(k=>k==='more'?'<button data-action="mobile-more">'+navIcon('more')+'<small>Más</small></button>':k==='clock'?'<button data-page="clock" class="mobile-clock"><span class="fab">'+navIcon('clock')+'</span><small>Fichar</small></button>':'<button data-page="'+k+'" class="'+(page===k?'active':'')+'">'+navIcon(k)+(navCount(k)?'<b class="nav-count">'+navCount(k)+'</b>':'')+'<small>'+esc(k==='services'?'Servicios':k==='dashboard'?'Inicio':names[k])+'</small></button>').join('');
+ {const h=mob.map(k=>k==='more'?'<button data-action="mobile-more">'+navIcon('more')+'<small>Más</small></button>':k==='clock'?'<button data-page="clock" class="mobile-clock"><span class="fab">'+navIcon('clock')+'</span><small>Fichar</small></button>':'<button data-page="'+k+'" class="'+(page===k?'active':'')+'">'+navIcon(k)+(navCount(k)?'<b class="nav-count">'+navCount(k)+'</b>':'')+'<small>'+esc(k==='services'?'Servicios':k==='dashboard'?'Inicio':names[k])+'</small></button>').join('');const mn=$('#mobile-nav');if(mn&&mn._h!==h){mn.innerHTML=h;mn._h=h;}}
 }
 /* Hilo del turno: Asignado → Confirmación → Entrada → Salida */
 const SHIFT_FLOW=['Asignado','Confirmación','Entrada','Salida'];
@@ -245,9 +245,9 @@ function empThreadHTML(peer){
 function empChatVisible(){return !!empMsgPeer&&(!WaChat.mobile()||empMsgOpen)}
 /* Actualiza la conversación y la lista sin recargar la página (no se cierra el teclado). */
 function empChatRefresh(){
- const c=$('#emp-chat');if(c){const atB=c.scrollHeight-c.scrollTop-c.clientHeight<120;c.innerHTML=empThreadHTML(empMsgPeer);if(atB)c.scrollTop=c.scrollHeight;}
+ const c=$('#emp-chat');if(c){const atB=c.scrollHeight-c.scrollTop-c.clientHeight<120;WaChat.patch(c,empThreadHTML(empMsgPeer));if(atB)c.scrollTop=c.scrollHeight;}
  if(empChatVisible())empMarkSeenFor(empMsgPeer);
- const l=$('#emp-chatlist');if(l){l.innerHTML=empChatListHTML(empChatRows());wireEmpList();}
+ const l=$('#emp-chatlist');if(l){WaChat.patch(l,empChatListHTML(empChatRows()));wireEmpList();}
  renderNav();
 }
 function wireEmpList(){document.querySelectorAll('#emp-chatlist [data-peer]').forEach(b=>b.onclick=()=>{empMsgPeer=b.dataset.peer;empMsgOpen=true;messagesPage();});}
@@ -1176,7 +1176,7 @@ function offerCard(o,compact=false){
 function renderOnCallBtn(){
  const head=document.querySelector('header.top'),bell=$('#emp-bell');if(!head||!bell)return;
  const ph=String(state.onCallPhone||'670 514 308');let c=$('#emp-oncall-call');
- if(!c){c=document.createElement('a');c.id='emp-oncall-call';c.className='emp-oncall-call';head.insertBefore(c,bell);}
+ if(!c){c=document.createElement('a');c.id='emp-oncall-call';c.className='emp-oncall-call';head.insertBefore(c,$('#emp-top-msg')||bell);}
  c.href='tel:+34'+ph.replace(/[^\d]/g,'');c.title='Llamar al teléfono de guardia '+ph;c.setAttribute('aria-label','Llamar al teléfono de guardia '+ph);
  c.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span><small>Guardia</small><b>'+esc(ph)+'</b></span>';
 }
@@ -1186,7 +1186,7 @@ function renderBell(){
  if(state.officeMode&&!$('#mode-office')){const a=document.createElement('a');a.id='mode-office';a.className='mode-btn';a.href='/';a.title='Volver a NOVA Office';a.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Modo oficina</span>';head.appendChild(a);}
  let b=$('#emp-bell');if(!b){b=document.createElement('button');b.id='emp-bell';b.type='button';b.className='emp-bell';b.setAttribute('aria-label','Notificaciones');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="emp-bell-n" hidden></span>';const pill=head.querySelector('.session-pill');head.insertBefore(b,pill);b.onclick=e=>{e.stopPropagation();toggleBellPanel();};}
  /* v129 · botón de mensajes en la barra superior */
- {let m=$('#emp-top-msg');if(!m){m=document.createElement('button');m.id='emp-top-msg';m.type='button';m.className='emp-bell emp-topmsg';m.dataset.page='messages';m.setAttribute('aria-label','Mensajes');m.title='Mensajes';head.insertBefore(m,b);}const u=unreadCount();m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'+(u?'<span class="emp-bell-n">'+(u>9?'9+':u)+'</span>':'');m.classList.toggle('has',u>0);m.classList.toggle('on',page==='messages');}
+ {let m=$('#emp-top-msg');if(!m){m=document.createElement('button');m.id='emp-top-msg';m.type='button';m.className='emp-bell emp-topmsg';m.dataset.page='messages';m.setAttribute('aria-label','Mensajes');m.title='Mensajes';}if(m.nextElementSibling!==b)head.insertBefore(m,b);{const oc=$('#emp-oncall-call');if(oc&&oc.nextElementSibling!==m)head.insertBefore(oc,m);}const u=unreadCount();m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'+(u?'<span class="emp-bell-n">'+(u>9?'9+':u)+'</span>':'');m.classList.toggle('has',u>0);m.classList.toggle('on',page==='messages');}
  const n=notifItems().filter(x=>x.new).length,badge=b.querySelector('.emp-bell-n');badge.hidden=!n;badge.textContent=n>9?'9+':n;b.classList.toggle('has',n>0);
  if($('#emp-bell-panel')?.classList.contains('open'))fillBellPanel();
 }

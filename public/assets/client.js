@@ -60,7 +60,7 @@ function navCount(k){if(k==='messages')return (S.messages||[]).filter(m=>m.from=
 function render(){const call=String(S.onCall||'').replace(/\s/g,'');
  $('#cl-company-name').textContent=S.client.name;$('#cl-initials').textContent=S.client.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
  for(const el of [$('#cl-oncall'),$('#cl-oncall-side')].filter(Boolean)){el.href='tel:'+call;el.querySelector('b').textContent=S.onCall;}
- clTopMsg();$('#cl-nav').innerHTML=NAV.map(([k,l])=>{const n=navCount(k);return `<button data-page="${k}" class="${(NAV_OF[page]||page)===k?'on':''}">${ic(k)}${l}${n?`<b>${n}</b>`:''}</button>`;}).join('');
+ clTopMsg();$('#cl-nav')._h=null;$('#cl-nav').innerHTML=NAV.map(([k,l])=>{const n=navCount(k);return `<button data-page="${k}" class="${(NAV_OF[page]||page)===k?'on':''}">${ic(k)}${l}${n?`<b>${n}</b>`:''}</button>`;}).join('');
  $('#cl-title').textContent=page==='order'&&editSvcId?'Modificar servicio':detailId?({quotes:'Presupuesto',services:'Servicio',invoices:'Factura'}[page]||TITLES[page]):TITLES[page];
  const fn={messages:messagesPage,orders:ordersPage,home,order:orderPage,requests:requestsPage,quotes:quotesPage,services:servicesPage,invoices:invoicesPage,profile:profilePage}[page]||home;
  $('#cl-content').innerHTML='';fn();$('#cl-side').classList.remove('open');}
@@ -231,7 +231,7 @@ function serviceDetail(id){const s=S.services.find(x=>x.id===id);if(!s){detailId
 
 /* ---------- Mensajes con la oficina ---------- */
 function clTopMsg(){const top=$('.cl-top');if(!top||!S)return;let m=$('#cl-top-msg');if(!m){m=document.createElement('button');m.id='cl-top-msg';m.type='button';m.className='cl-topmsg';m.dataset.page='messages';m.setAttribute('aria-label','Mensajes');m.title='Mensajes';top.appendChild(m);}const n=navCount('messages');m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'+(n?'<b>'+(n>9?'9+':n)+'</b>':'');m.classList.toggle('on',page==='messages');}
-function clNav(){clTopMsg();$('#cl-nav').innerHTML=NAV.map(([k,l])=>{const n=navCount(k);return `<button data-page="${k}" class="${(NAV_OF[page]||page)===k?'on':''}">${ic(k)}${l}${n?`<b>${n}</b>`:''}</button>`;}).join('');}
+function clNav(){clTopMsg();const cn=$('#cl-nav'),h=NAV.map(([k,l])=>{const n=navCount(k);return `<button data-page="${k}" class="${(NAV_OF[page]||page)===k?'on':''}">${ic(k)}${l}${n?`<b>${n}</b>`:''}</button>`;}).join('');if(cn&&cn._h!==h){cn.innerHTML=h;cn._h=h;}}
 /* v120 · lista de chats: uno con todo el equipo y uno privado con cada gestor. clThread: '' = equipo · id del gestor = privado. */
 let clThread='',clOpen=false;
 const clIni=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
@@ -241,7 +241,7 @@ function clRows(){const team={id:'',name:S.company?.name||'Equipo NOVA',sub:'Tod
 function clListHTML(){return clRows().map(r=>`<button type="button" class="wa-li${r.id===clThread?' on':''}${r.unread?' unread':''}" data-thread="${esc(r.id)}"><span class="wa-av${r.team?' cl-team':''}">${r.team?'N':esc(clIni(r.name))}</span><span class="wa-li-main"><b>${esc(r.name)}</b><small>${r.last?(r.last.from==='client'?'Tú: ':'')+esc(WaChat.preview(r.last.text,r.last.attachment)):esc(r.sub)}</small></span><span class="wa-li-meta">${r.last?`<small>${esc(WaChat.when(r.last.createdAt))}</small>`:''}${r.unread?`<b>${r.unread}</b>`:''}</span></button>`).join('');}
 function clThreadHTML(){const ms=clMsgs(clThread);
  return WaChat.thread(ms.map(m=>({id:m.id,del:m.from==='client',mine:m.from==='client',text:m.text,att:m.attachment,at:m.createdAt,author:m.from==='client'?(m.authorName&&ms.some(x=>x.from==='client'&&x.authorName&&x.authorName!==m.authorName)?m.authorName:''):(clThread?'':(m.authorName||'')),meta:m.serviceId?(S.services.find(x=>x.id===m.serviceId)?.name||''):'',read:m.from==='client'?!!m.readByOffice:undefined})),clThread?'Escribe aquí y solo te responderá esta persona.':'Escríbenos y te responderemos aquí. Para urgencias durante un servicio, llama a guardia.');}
-function clRefresh(){const l=$('#chat-list');if(l){const atB=l.scrollHeight-l.scrollTop-l.clientHeight<120;l.innerHTML=clThreadHTML();if(atB)l.scrollTop=l.scrollHeight;}const c=$('#cl-chatlist');if(c){c.innerHTML=clListHTML();wireClList();}}
+function clRefresh(){const l=$('#chat-list');if(l){const atB=l.scrollHeight-l.scrollTop-l.clientHeight<120;WaChat.patch(l,clThreadHTML());if(atB)l.scrollTop=l.scrollHeight;}const c=$('#cl-chatlist');if(c){WaChat.patch(c,clListHTML());wireClList();}}
 function wireClList(){document.querySelectorAll('#cl-chatlist [data-thread]').forEach(b=>b.onclick=()=>{clThread=b.dataset.thread;clOpen=true;messagesPage();});}
 function clMarkRead(){if(clMsgs(clThread).some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{managerId:clThread}).then(()=>{clMsgs(clThread).forEach(m=>m.readByClient=true);const c=$('#cl-chatlist');if(c){c.innerHTML=clListHTML();wireClList();}clNav();}).catch(()=>{});}
 function messagesPage(){
