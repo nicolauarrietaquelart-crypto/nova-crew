@@ -293,3 +293,11 @@ test('v111 · borrar mensajes: el autor o la oficina',async()=>{
  assert.equal((await s.m('message-delete',{kind:'groupMessages',id:g2.body.record.id})).status,200,'la oficina borra cualquiera');
  assert.equal((await s.m('state')).body.groupMessages.length,0);
 });
+
+test('v113 · presupuesto: 10:00–15:00 con fecha de fin equivocada no cuenta 29 h',async()=>{
+ const s=await scenario();
+ const st=(await s.m('state')).body,client=st.clients[0],ch=st.tariffs.find(t=>/CREW HEAD/.test(t.name)&&(t.schedule||'Tarifa estándar 2026')==='Tarifa estándar 2026');
+ const q=await s.m('quote-plan-save',{record:{clientId:client.id,schedule:'Tarifa estándar 2026',staffPlan:[{categoryId:ch.id,quantity:1,date:'2027-03-10',endDate:'2027-03-11',start:'10:00',end:'15:00',serviceType:'LOAD IN'}]}});
+ assert.equal(q.status,200,JSON.stringify(q.body));const p=q.body.record.staffPlan[0];
+ assert.equal(p.endDate,'2027-03-10');assert.equal(p.billable,Math.max(5,ch.minHours||0));
+});

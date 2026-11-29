@@ -154,7 +154,7 @@ function quotePlanEstimate(){
    Object.fromEntries([...row.querySelectorAll('[data-plan]')].map(el=>[el.dataset.plan,el.value])))){
   if(!p.categoryId)continue;
   const t=rates.find(x=>x.id===p.categoryId),n=Number(p.quantity),pause=Number(p.pause||0);
-  const from=Date.parse(p.date+'T'+p.start+':00Z'),to=Date.parse(p.endDate+'T'+p.end+':00Z');
+  const endD=p.end<=p.start?new Date(Date.parse(p.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):p.date,from=Date.parse(p.date+'T'+p.start+':00Z'),to=Date.parse(endD+'T'+p.end+':00Z');
   if(!t||t.clientRate==null||!Number.isFinite(from)||!Number.isFinite(to)||to<=from||!Number.isInteger(n)||n<1){invalid++;continue}
   const units=t.unit==='day'?1:Math.max((to-from)/3600000-pause,t.minHours);
   if(units<=0){invalid++;continue}
