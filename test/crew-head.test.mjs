@@ -206,3 +206,17 @@ test('worker categories opened by Gestoría gate assignments; Gestoría can uplo
  assert.equal((await s.m('employee-photo-upload',{workerId:w.id,mime:'image/png',content:png})).status,200);
  assert.ok((await s.m('state')).body.employeePhotoIds.includes(w.id));
 });
+
+test('v103 · chat de grupo del servicio: Crew Head y oficina escriben, el resto lee',async()=>{
+ const s=await scenario();
+ const head=(await s.request('state',null,s.people.head.cookie)).body;
+ const g=head.serviceChats.find(x=>x.serviceId===s.service.id);assert.ok(g,'el servicio con Crew Head tiene grupo');assert.equal(g.canWrite,true);assert.equal(g.archived,false);
+ const hand=(await s.request('state',null,s.people.hand1.cookie)).body;
+ const gh=hand.serviceChats.find(x=>x.serviceId===s.service.id);assert.ok(gh,'los trabajadores del servicio están en el grupo');assert.equal(gh.canWrite,false);
+ assert.equal((await s.request('group-message-send',{serviceId:s.service.id,content:'Hola'},s.people.hand1.cookie)).status,403);
+ assert.equal((await s.request('group-message-send',{serviceId:s.service.id,content:'Equipo, a las 14:00 en el muelle'},s.people.head.cookie)).status,200);
+ assert.equal((await s.m('group-message-send',{serviceId:s.service.id,content:'Recibido'})).status,200);
+ const after=(await s.request('state',null,s.people.hand1.cookie)).body;
+ assert.equal(after.groupMessages.filter(m=>m.serviceId===s.service.id).length,2);
+ const office=(await s.m('state')).body;assert.ok(office.serviceChats.some(x=>x.serviceId===s.service.id&&x.members.length>=4));
+});

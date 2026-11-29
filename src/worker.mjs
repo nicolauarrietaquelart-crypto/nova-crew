@@ -302,7 +302,14 @@ export default {
     safe.headers.set('Referrer-Policy','same-origin');
     safe.headers.set('Permissions-Policy','camera=(self), geolocation=(self), microphone=()');
     safe.headers.set('Strict-Transport-Security','max-age=31536000');
-    safe.headers.set('Cache-Control','no-store');
+    /* v103 · velocidad: los archivos con versión (?v=) se guardan en el móvil un año (cambian de nombre al publicar);
+       el resto de estáticos, unos minutos; las páginas se revalidan y la API nunca se guarda. */
+    const isApi=url.pathname==='/api'||url.pathname.startsWith('/api/');
+    if(!isApi&&response.ok&&url.pathname.startsWith('/assets/')&&url.searchParams.has('v'))safe.headers.set('Cache-Control','public, max-age=31536000, immutable');
+    else if(!isApi&&response.ok&&/\.(png|svg|ico|webmanifest|woff2?|jpg|jpeg|webp)$/.test(url.pathname))safe.headers.set('Cache-Control','public, max-age=86400, stale-while-revalidate=604800');
+    else if(!isApi&&response.ok&&url.pathname.startsWith('/assets/')&&url.pathname!=='/sw.js')safe.headers.set('Cache-Control','public, max-age=300, stale-while-revalidate=86400');
+    else if(!isApi&&response.ok&&url.pathname!=='/sw.js'&&(response.headers.get('content-type')||'').includes('text/html'))safe.headers.set('Cache-Control','no-cache');
+    else safe.headers.set('Cache-Control','no-store');
     if(url.pathname==='/crew-control'||url.pathname.startsWith('/crew-control/')){
       // The original Crew Control interface relies on inline handlers and CDN libraries (Excel export).
       safe.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://servicios.penny-wise.es https://www.grupopennywise.com; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");

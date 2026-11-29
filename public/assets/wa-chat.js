@@ -1,6 +1,8 @@
 /* v94 · Chat con aspecto de WhatsApp para NOVA Office, NOVA Crew y NOVA Clientes.
    En móvil la conversación ocupa toda la pantalla (cabecera con «atrás», fondo, burbujas con hora y barra de escribir). */
 (()=>{
+ /* v103 · la fuente se carga sin bloquear la página: si Google Fonts va lento, NOVA se ve igual con la fuente del sistema. */
+ if(!document.querySelector('link[href*="Plus+Jakarta+Sans"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';document.head.appendChild(l);}
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const mq=window.matchMedia('(max-width:850px)');
  const touch=window.matchMedia('(pointer:coarse)').matches;

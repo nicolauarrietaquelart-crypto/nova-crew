@@ -87,6 +87,26 @@ async function coordPlusIds(db){
   const ln=lines.get(a.orderLineId),bk=ln?.blockId?blocks.get(ln.blockId):null,sv=svcs.get(a.serviceId);
   const coordId=ln?.coordinatorId||bk?.coordinatorId||(!bk?sv?.coordinatorId:'');if(coordId&&ids.includes(coordId))set.add(a.id);}
  return set;}
+/* v103 · Chat de grupo por servicio: se crea solo cuando el servicio tiene Crew Head.
+   Están los trabajadores del servicio (menos Catering y Runner); escriben solo el Crew Head y la oficina.
+   Al terminar el último día desaparece para los trabajadores y queda archivado (solo lectura) para la oficina. */
+const roleKey=r=>String(r||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
+const groupExcluded=r=>{const n=roleKey(r);return n.includes('catering')||n.includes('runner');};
+export async function serviceGroups(db){
+ const byWorker=new Map();for(const u of await rows(db,'users')){if(!u.workerId||u.archived||u.active===false)continue;if(!byWorker.has(u.workerId))byWorker.set(u.workerId,[]);byWorker.get(u.workerId).push(u.id);}
+ const svcs=new Map((await rows(db,'services')).map(s=>[s.id,s])),g=new Map();
+ for(const a of await rows(db,'assignments')){
+  if(a.archived||a.status==='rejected'||a.status==='cancelled')continue;
+  const s=svcs.get(a.serviceId);if(!s||s.archived||s.status==='cancelled'||s.status==='deleted')continue;
+  let x=g.get(a.serviceId);if(!x){x={serviceId:a.serviceId,name:s.name||'Servicio',heads:new Set(),members:new Set(),firstDay:'',lastDay:''};g.set(a.serviceId,x);}
+  const end=a.endDate||a.date;if(end&&end>x.lastDay)x.lastDay=end;if(a.date&&(!x.firstDay||a.date<x.firstDay))x.firstDay=a.date;
+  const ids=byWorker.get(a.workerId)||[];
+  if(isCrewHeadRole(a.role))for(const i of ids){x.heads.add(i);x.members.add(i);}
+  else if(!groupExcluded(a.role))for(const i of ids)x.members.add(i);
+ }
+ const today=MADRID_DAY.format(new Date());
+ return [...g.values()].filter(x=>x.heads.size).map(x=>({serviceId:x.serviceId,name:x.name,firstDay:x.firstDay,lastDay:x.lastDay,archived:!!x.lastDay&&x.lastDay<today,heads:[...x.heads],members:[...x.members]}));
+}
 async function crewHeadDays(db,actor){
  const set=new Set();if(actor.role!=='worker'||!actor.workerId)return set;
  // Crew Head por categoría: quien tiene asignado un puesto de CREW HEAD ese día ve todo el servicio de ese día en Crew Control.
@@ -251,6 +271,10 @@ async function view(db,actor){
   const coordinatorWorkers=actor.role==='manager'?[]:(await rows(db,'workers')).filter(w=>coordinatorRoster.some(a=>a.workerId===w.id)).map(w=>({id:w.id,name:w.name,phone:w.phone,specialty:w.specialty}));
   const coordinatorCandidates=actor.role==='manager'?[]:(await rows(db,'users')).filter(u=>u.active&&u.role==='worker'&&coordinatorRoster.some(a=>a.workerId===u.workerId)).map(u=>({id:u.id,name:u.name,workerId:u.workerId}));
   const messages=(await rows(db,'messages')).filter(m=>actor.role==='manager'||m.senderId===actor.id||m.recipientId===actor.id).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).slice(-200);
+  const myGroups=(await serviceGroups(db)).filter(g=>actor.role==='manager'||(!g.archived&&g.members.includes(actor.id)));
+  const serviceChats=myGroups.map(g=>({serviceId:g.serviceId,name:g.name,firstDay:g.firstDay,lastDay:g.lastDay,archived:g.archived,heads:g.heads,memberCount:g.members.length,members:actor.role==='manager'?g.members:undefined,canWrite:!g.archived&&(actor.role==='manager'||g.heads.includes(actor.id))}));
+  const groupIds=new Set(myGroups.map(g=>g.serviceId));
+  const groupMessages=(await rows(db,'groupMessages')).filter(m=>groupIds.has(m.serviceId)).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).slice(-800);
   const profile=actor.workerId?await db.get(key('employeeProfiles',actor.workerId))||{}:{};
   const trainingAcks=(await rows(db,'trainingAcks')).filter(a=>actor.role==='manager'||a.workerId===actor.workerId);
   const hasProfilePhoto=!!(actor.workerId&&await db.get(key('employeePhotos',actor.workerId)));
@@ -262,7 +286,7 @@ async function view(db,actor){
   for(const r of coordinatorRoster){const src=assignments.find(x=>x.id===r.id)||r;r.closed=isClosedA(src);r.closedByMe=coordClosures.some(c=>c.closedBy===actor.id&&c.assignmentIds.includes(r.id));}
   const companySettings=await settings(db);
   const plusIds=actor.role==='manager'?await coordPlusIds(db):new Set();
-  const result={ok:true,user:cleanUser(actor),company:{name:companySettings.name,phone:companySettings.phone,address:companySettings.address,email:companySettings.email,staffNotice:companySettings.staffNotice||'',emergencyPhone:companySettings.emergencyPhone||''},users:directory,workers,services,assignments:assignments.map(a=>{const p=publicAssignment(a,actor);if(actor.role==='manager')p.coordPlusRate=a.settlementStatus==='confirmed'?(a.coordPlusRate||0):(plusIds.has(a.id)?COORD_PLUS:0);p.closed=isClosedA(a);if(actor.role!=='manager'&&a.orderLineId){const slot=allSlots.find(l=>l.id===a.orderLineId);if(slot){p.serviceType=slot.serviceType||'';const blk=allBlocks.find(x=>x.id===slot.blockId&&!x.archived);if(blk)p.blockInfo={serviceType:blk.serviceType||'',clientCatering:!!blk.clientCatering,hasPause:!!blk.hasPause,uniform:blk.uniform||'Uniformidad PW',epi:blk.epi||EPI_DEFAULT,notes:blk.notes||''};const cid=blk?.coordinatorId||allOperators.find(o=>o.blockId===slot.blockId&&o.kind==='coordinator'&&!o.archived)?.userId;p.geoClock=!cid||cid===actor.id;if(cid){const cu=allUsers.find(u=>u.id===cid),cw=cu?.workerId?allWorkersRaw.find(w=>w.id===cu.workerId):null;if(cu)p.coordinator={name:cw?.name||cu.name,phone:cw?.phone||''};}}}return p;}),coordinatorRoster,coordinatorBlocks,coordinatorWorkers,coordinatorCandidates,coordinatorServiceIds:assignedServices,normalCoordinationServiceIds:[...new Set([...allServices.filter(x=>x.coordinatorId===actor.id&&!x.archived).map(x=>x.id),...allCoordinators.filter(c=>c.userId===actor.id&&!c.archived).map(c=>c.serviceId),...allBlocks.filter(c=>c.coordinatorId===actor.id&&!c.archived).map(c=>c.serviceId),...allOperators.filter(o=>o.userId===actor.id&&!o.archived&&o.kind!=='crew_head').map(o=>o.serviceId)])],crewTeams:(await rows(db,'crewTeams')).filter(t=>!t.archived&&actor.role!=='manager'&&coordinatorBlocks.some(b=>b.id===t.blockId)),crewHeadDays:[...crewDays].map(x=>{const [serviceId,date]=x.split('|');return {serviceId,date};}),crewDayClosures:(await rows(db,'crewDayClosures')).filter(c=>actor.role==='manager'||crewDays.has(c.serviceId+'|'+c.date)),categoryOptions:crewDays.size?(await tariffCatalog(db)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name,schedule:t.schedule||'Tarifa estándar 2026'})):[],documents,availability,weeklyAvailability,messages,profile,hasProfilePhoto,trainingAcks,incidents,servicePlaces:(await rows(db,'servicePlaces')).filter(p=>!p.archived&&(!serviceScope||serviceScope.has(p.serviceId)))};
+  const result={ok:true,user:cleanUser(actor),company:{name:companySettings.name,phone:companySettings.phone,address:companySettings.address,email:companySettings.email,staffNotice:companySettings.staffNotice||'',emergencyPhone:companySettings.emergencyPhone||''},users:directory,workers,services,assignments:assignments.map(a=>{const p=publicAssignment(a,actor);if(actor.role==='manager')p.coordPlusRate=a.settlementStatus==='confirmed'?(a.coordPlusRate||0):(plusIds.has(a.id)?COORD_PLUS:0);p.closed=isClosedA(a);if(actor.role!=='manager'&&a.orderLineId){const slot=allSlots.find(l=>l.id===a.orderLineId);if(slot){p.serviceType=slot.serviceType||'';const blk=allBlocks.find(x=>x.id===slot.blockId&&!x.archived);if(blk)p.blockInfo={serviceType:blk.serviceType||'',clientCatering:!!blk.clientCatering,hasPause:!!blk.hasPause,uniform:blk.uniform||'Uniformidad PW',epi:blk.epi||EPI_DEFAULT,notes:blk.notes||''};const cid=blk?.coordinatorId||allOperators.find(o=>o.blockId===slot.blockId&&o.kind==='coordinator'&&!o.archived)?.userId;p.geoClock=!cid||cid===actor.id;if(cid){const cu=allUsers.find(u=>u.id===cid),cw=cu?.workerId?allWorkersRaw.find(w=>w.id===cu.workerId):null;if(cu)p.coordinator={name:cw?.name||cu.name,phone:cw?.phone||''};}}}return p;}),coordinatorRoster,coordinatorBlocks,coordinatorWorkers,coordinatorCandidates,coordinatorServiceIds:assignedServices,normalCoordinationServiceIds:[...new Set([...allServices.filter(x=>x.coordinatorId===actor.id&&!x.archived).map(x=>x.id),...allCoordinators.filter(c=>c.userId===actor.id&&!c.archived).map(c=>c.serviceId),...allBlocks.filter(c=>c.coordinatorId===actor.id&&!c.archived).map(c=>c.serviceId),...allOperators.filter(o=>o.userId===actor.id&&!o.archived&&o.kind!=='crew_head').map(o=>o.serviceId)])],crewTeams:(await rows(db,'crewTeams')).filter(t=>!t.archived&&actor.role!=='manager'&&coordinatorBlocks.some(b=>b.id===t.blockId)),crewHeadDays:[...crewDays].map(x=>{const [serviceId,date]=x.split('|');return {serviceId,date};}),crewDayClosures:(await rows(db,'crewDayClosures')).filter(c=>actor.role==='manager'||crewDays.has(c.serviceId+'|'+c.date)),categoryOptions:crewDays.size?(await tariffCatalog(db)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name,schedule:t.schedule||'Tarifa estándar 2026'})):[],documents,availability,weeklyAvailability,messages,serviceChats,groupMessages,profile,hasProfilePhoto,trainingAcks,incidents,servicePlaces:(await rows(db,'servicePlaces')).filter(p=>!p.archived&&(!serviceScope||serviceScope.has(p.serviceId)))};
  {const offs=(await rows(db,'offers'));result.offers=actor.role==='manager'?offs.filter(o=>o.status==='open'||o.closedAt>new Date(Date.now()-14*86400000).toISOString()):offs.filter(o=>o.status==='open'&&o.targets.includes(actor.workerId)&&(o.info.endDate||o.info.date)>=new Date().toISOString().slice(0,10)).map(o=>({id:o.id,info:o.info,message:o.message,urgent:!!o.urgent,status:o.status,createdAt:o.createdAt,myAnswer:o.responses[actor.workerId]?.answer||''}));}
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
@@ -787,6 +811,16 @@ export function createOfficeApi(storage,env={},ctx=null){
      if(recipientId===actor.id)fail('Selecciona otro destinatario.');
      const id=uid(),value={id,senderId:actor.id,recipientId,content:text(b.content,2000),createdAt:now()};
      await db.put(key('messages',id),value);await audit(db,actor,'send','messages',id);return {record:value};
+    }
+    if(op==='group-message-send'){
+     const serviceId=text(b.serviceId),content=required(b.content,'el mensaje');
+     if(content.length>2000)fail('El mensaje supera 2000 caracteres.');
+     const g=(await serviceGroups(db)).find(x=>x.serviceId===serviceId);
+     if(!g)fail('Este servicio no tiene chat de grupo.',404);
+     if(g.archived)fail('El chat de este servicio está archivado.',409);
+     if(actor.role!=='manager'&&!g.heads.includes(actor.id))fail('En este grupo solo escriben el Crew Head y el equipo NOVA.',403);
+     const id=uid(),value={id,serviceId,senderId:actor.id,senderName:actor.name||'',senderRole:actor.role==='manager'?'office':'crewhead',content:text(b.content,2000),createdAt:now()};
+     await db.put(key('groupMessages',id),value);await audit(db,actor,'send','groupMessages',id);return {record:value};
     }
     if(op==='crew-open')return await crewBridge.open(db,actor,b);
     if(op==='crew-snapshot')return b.mode==='put'?await crewBridge.put(db,actor,text(b.code,10),b.payload):await crewBridge.get(db,actor,text(b.code,10));
