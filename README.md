@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v112
+
+- NOVA Clientes: dentro de un mismo turno se pueden pedir varios perfiles («+ Añadir otro perfil a este turno», p. ej. 4 HAND y 3 CREW HEAD); al enviar se separa en una línea por perfil con el mismo horario.
+- NOVA Clientes sin liquid glass: vuelve el diseño claro en naranja, gris y blanco (también el chat y la barra del móvil).
+
 ## Novedades v111
 
 - Servidor: el Durable Object de NOVA Office se reinicia solo cuando el Worker ya va por una versión nueva (`src/version.mjs`, cabecera `x-nova-version`), para que los cambios publicados funcionen al momento. Nueva migración `v4-office-autorestart` (mismos datos).
