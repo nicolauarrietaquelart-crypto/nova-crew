@@ -10,7 +10,7 @@
  async function subscribePush(){if(!pushOk)return false;try{const r=await registration();if(!r)return false;let sub=await r.pushManager.getSubscription();if(!sub){const res=await fetch('/api/office/push-key',{credentials:'same-origin'});if(!res.ok)return false;const {publicKey}=await res.json();sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(publicKey)});}await post('push-subscribe',{subscription:sub.toJSON()});return true;}catch{return false}}
  async function unsubscribePush(){try{const r=await registration();const sub=r&&await r.pushManager.getSubscription();if(sub){await post('push-unsubscribe',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();}}catch{}}
  let reg=null;
- async function registration(){if(!supported)return null;if(reg)return reg;try{reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});try{reg.update();}catch{}await navigator.serviceWorker.ready;}catch{reg=null}return reg;}
+ async function registration(){if(!supported)return null;if(reg)return reg;try{reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;}catch{reg=null}return reg;}
  const key=k=>'nova-notify-'+k;
  const get=k=>{try{return localStorage.getItem(key(k))}catch{return null}},set=(k,v)=>{try{localStorage.setItem(key(k),v)}catch{}};
  window.NovaNotify={
