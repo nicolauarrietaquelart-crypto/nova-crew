@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v129
+
+- Botón de mensajes (icono vectorial) en la barra superior de NOVA Office, NOVA Clientes y NOVA Crew, con el número de mensajes sin leer; lleva directo a Mensajes.
+
 ## Novedades v128
 
 - Las pausas solo pueden ser de horas enteras (0, 1 h, 2 h o 3 h) en Clientes, Crear servicio, puestos, bloques y horarios para facturación.
