@@ -220,13 +220,15 @@ function serviceDetail(id){const s=S.services.find(x=>x.id===id);if(!s){detailId
  const rf=$('#rate');if(rf)rf.onsubmit=async e=>{e.preventDefault();const scores={};rf.querySelectorAll('.stars').forEach(st=>scores[st.dataset.k]=st.querySelectorAll('.on').length);if(Object.values(scores).some(v=>!v))return toast('Puntúa todos los aspectos.',true);try{await api('client-rating',{serviceId:s.id,scores,comment:rf.comment.value});await load();toast('¡Gracias por tu valoración!');}catch(x){toast(x.message,true);}};}
 
 /* ---------- Mensajes con la oficina ---------- */
+function clThreadHTML(){const ms=S.messages||[];
+ return WaChat.thread(ms.map(m=>({mine:m.from==='client',text:m.text,at:m.createdAt,author:m.from==='client'?(m.authorName&&ms.some(x=>x.from==='client'&&x.authorName&&x.authorName!==m.authorName)?m.authorName:''):(m.authorName||''),meta:m.serviceId?(S.services.find(x=>x.id===m.serviceId)?.name||''):'',read:m.from==='client'?!!m.readByOffice:undefined})),'Escríbenos y te responderemos aquí. Para urgencias durante un servicio, llama a guardia.');}
 function messagesPage(){const ms=S.messages||[];
- $('#cl-content').innerHTML=`<section class="panel chat"><div class="chat-list" id="chat-list">${ms.length?ms.map(m=>`<div class="msg ${m.from==='client'?'me':''}"><div class="bubble">${esc(m.text).replace(/\n/g,'<br>')}</div><small>${m.from==='client'?esc(m.authorName||'Tú'):esc(S.company?.name||'NOVA')+(m.authorName?' · '+esc(m.authorName):'')} · ${new Date(m.createdAt).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${m.serviceId?' · '+esc(S.services.find(x=>x.id===m.serviceId)?.name||''):''}</small></div>`).join(''):'<div class="empty"><b>Escríbenos</b>Te responderemos aquí. Para urgencias durante un servicio, llama a guardia.</div>'}</div>
- <form id="chat-form" class="chat-form"><textarea name="text" required placeholder="Escribe tu mensaje…" rows="2"></textarea><button class="btn primary" type="submit">Enviar</button></form></section>`;
- const l=$('#chat-list');l.scrollTop=l.scrollHeight;const f=$('#chat-form');f.addEventListener('input',()=>dirty=!!f.text.value.trim());
- f.text.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))f.requestSubmit();});
- f.onsubmit=async e=>{e.preventDefault();try{await api('client-message',{text:f.text.value});dirty=false;await load();}catch(x){toast(x.message,true);}};
- if(ms.some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{}).then(()=>{S.messages.forEach(m=>m.readByClient=true);render();}).catch(()=>{});}
+ /* v94 · Chat estilo WhatsApp (en el móvil, a pantalla completa). */
+ $('#cl-content').innerHTML=`<section class="panel chat wa-screen wa-dark wa-full" id="cl-wa">${WaChat.head({title:S.company?.name||'NOVA',sub:'Equipo NOVA · te respondemos aquí',avatar:'N'})}<div class="wa-body" id="chat-list">${clThreadHTML()}</div>${WaChat.compose({id:'chat-form',name:'text',max:3000,placeholder:'Mensaje'})}</section>`;
+ const f=$('#chat-form');WaChat.wire($('#cl-wa'),{key:'cl',onBack:()=>{page='home';render();}});
+ f.addEventListener('input',()=>dirty=!!f.text.value.trim());
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.wa-send');b.disabled=true;try{await api('client-message',{text:f.text.value});dirty=false;f.text.value='';f.text.dispatchEvent(new Event('input'));dirty=false;f.text.focus();S=await api('state');const l=$('#chat-list');if(l){l.innerHTML=clThreadHTML();l.scrollTop=l.scrollHeight;}}catch(x){toast(x.message,true);}finally{b.disabled=false;}};
+ if(ms.some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{}).then(()=>{S.messages.forEach(m=>m.readByClient=true);}).catch(()=>{});}
 
 /* ---------- Facturas ---------- */
 function invoicesPage(){if(detailId)return invoiceDetail(detailId);const t=tab||'pending';const pend=unpaid(),paid=S.invoices.filter(i=>i.status==='paid');const rows=t==='pending'?pend:paid;
@@ -307,7 +309,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 });
 
 /* Tiempo real: si la gestoría cambia algo, se actualiza solo (salvo si estás escribiendo). */
-setInterval(async()=>{if(!S||document.hidden)return;try{const r=await api('rev');if(r.role&&r.role!=='client'){S=null;authScreen();toast('En este navegador se ha entrado con otra cuenta. Vuelve a entrar como cliente.',true);return;}if(dirty||$('#cl-modal').open){rev=r.rev;return;}if(rev&&r.rev!==rev){const y=window.scrollY;await load();window.scrollTo({top:y});}rev=r.rev;}catch{}},5000);
+setInterval(async()=>{if(!S||document.hidden)return;try{const r=await api('rev');if(r.role&&r.role!=='client'){S=null;authScreen();toast('En este navegador se ha entrado con otra cuenta. Vuelve a entrar como cliente.',true);return;}if(page==='messages'&&$('#chat-list')&&!$('#cl-modal').open){if(rev&&r.rev!==rev){S=await api('state');const l=$('#chat-list');if(l){const atB=l.scrollHeight-l.scrollTop-l.clientHeight<120;l.innerHTML=clThreadHTML();if(atB)l.scrollTop=l.scrollHeight;}if(S.messages.some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{}).catch(()=>{});}rev=r.rev;return;}if(dirty||$('#cl-modal').open){rev=r.rev;return;}if(rev&&r.rev!==rev){const y=window.scrollY;await load();window.scrollTo({top:y});}rev=r.rev;}catch{}},5000);
 load().catch(e=>{authScreen();toast(e.message,true);});
 function addStage(){const i=$('#stage-new');const v=(i?.value||'').trim();if(!v)return;draft.stages=draft.stages||[];if(!draft.stages.some(x=>x.toLowerCase()===v.toLowerCase()))draft.stages.push(v);dirty=true;orderPage();setTimeout(()=>$('#stage-new')?.focus(),0);}
 })();

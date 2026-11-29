@@ -214,15 +214,23 @@ function settlementsPage(){
 function tutorialsPage(){
  $('#employee-content').innerHTML='<div class="section-title"><h2>Guías rápidas</h2><p class="muted">Todo lo que necesitas para usar tu área de empleado.</p></div><div class="guide-list">'+guides.map(([title,body],i)=>'<details class="panel guide" '+(i===0?'open':'')+'><summary>'+esc(title)+'</summary><p class="muted">'+esc(body)+'</p></details>').join('')+'</div>';
 }
+function empThreadHTML(){
+ const users=(state.users||[]).filter(u=>u.role==='manager'),seen=empSeen();
+ const items=(state.messages||[]).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):'',author:!mine&&users.length>1?((state.users||[]).find(u=>u.id===m.senderId)?.name||''):''}});
+ return WaChat.thread(items,'Todavía no hay mensajes. Escríbenos si necesitas algo.');
+}
 function messagesPage(){
- const messages=state.messages||[],users=(state.users||[]).filter(u=>u.role==='manager'),seen=empSeen();
- const chat=messages.map(m=>{const mine=m.senderId===state.user.id;return '<div class="bubble '+(mine?'mine':'')+(!mine&&m.createdAt>seen?' new':'')+'">'+(m.broadcastId?'<span class="bubble-tag">Aviso · '+esc(m.audience||'NOVA')+'</span>':'')+'<p>'+esc(m.content)+'</p><small>'+(mine?'Tú':esc((state.users||[]).find(u=>u.id===m.senderId)?.name||'NOVA'))+' · '+stamp(m.createdAt)+'</small></div>'}).join('');
- $('#employee-content').innerHTML='<div class="section-title"><h2>Mensajes</h2><p class="muted">Tu conversación privada.</p></div><section class="panel chat"><div class="chat-scroll" id="emp-chat">'+(chat||'<p class="empty">Todavía no hay mensajes. Escríbenos si necesitas algo.</p>')+'</div>'+
- '<form id="employee-message-form" class="chat-compose">'+(users.length>1?'<select class="field" name="recipientId" required aria-label="Destinatario">'+users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+'</option>').join('')+'</select>':'<input type="hidden" name="recipientId" value="'+esc(users[0]?.id||'')+'">')+'<textarea name="content" class="field" maxlength="2000" required rows="2" placeholder="Escribe tu mensaje…"></textarea><button class="primary" type="submit">Enviar</button></form></section>';
+ /* v94 · Chat estilo WhatsApp: en el móvil ocupa toda la pantalla. */
+ const users=(state.users||[]).filter(u=>u.role==='manager');
+ const sel=users.length>1?'<select name="recipientId" required aria-label="Destinatario">'+users.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.name)+'</option>').join('')+'</select>':'<input type="hidden" name="recipientId" value="'+esc(users[0]?.id||'')+'">';
+ $('#employee-content').innerHTML='<div class="section-title wa-hide-m"><h2>Mensajes</h2><p class="muted">Tu conversación privada.</p></div><section class="panel chat wa-screen wa-full" id="emp-wa">'+
+  WaChat.head({title:'NOVA',sub:'Tu conversación privada',avatar:'N'})+
+  '<div class="wa-body" id="emp-chat">'+empThreadHTML()+'</div>'+
+  WaChat.compose({id:'employee-message-form',placeholder:'Mensaje',before:sel})+'</section>';
  empMarkSeen();renderNav();
- const sc=$('#emp-chat');if(sc)sc.scrollTop=sc.scrollHeight;
+ WaChat.wire($('#emp-wa'),{key:'emp',onBack:()=>{page='dashboard';render();}});
  const f=$('#employee-message-form');if(!users.length){f.querySelector('button').disabled=true}
- f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;try{await api('message-send',Object.fromEntries(new FormData(f)));await load();notice('Mensaje enviado')}catch(e){error(e)}finally{b.disabled=false}};
+ f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;const ta=f.querySelector('textarea'),body=Object.fromEntries(new FormData(f));try{await api('message-send',body);ta.value='';ta.dispatchEvent(new Event('input'));ta.focus();state=await api('state');empMarkSeen();const c=$('#emp-chat');if(c){c.innerHTML=empThreadHTML();c.scrollTop=c.scrollHeight;}renderNav();}catch(e){error(e)}finally{b.disabled=false}};
 }
 /* Página completa del servicio (como «Resumen del servicio»), no ventana emergente. */
 let serviceDetailId='',servicePrev='services';
@@ -1350,5 +1358,5 @@ window.addEventListener('online',()=>{if(state.user)load()});
 window.addEventListener('popstate',()=>{const m=location.hash.match(/^#\/servicio\/(.+)$/);if(m&&myAssignments().some(a=>a.id===decodeURIComponent(m[1]))){serviceDetailId=decodeURIComponent(m[1]);page='service';}else if(page==='service')page=servicePrev||'services';render();});
 load();
 /* v33 tiempo real */
-(()=>{let rev=null,pending=false,lastHidden=0;setInterval(async()=>{if(!state.user||pending)return;if(document.hidden){if(Date.now()-lastHidden<30000)return;lastHidden=Date.now();}try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json();if(rev===null){rev=d.rev;return;}if(d.rev!==rev&&$('#clock-qr')&&qrWatch&&!isLoading){rev=d.rev;pending=true;try{await load();await checkQrAccepted();}finally{pending=false;}return;}if(d.rev===rev||!canAutoRefresh()||document.querySelector('.nqr'))return;pending=true;rev=d.rev;const y=window.scrollY;try{await load();window.scrollTo({top:y});}finally{pending=false;}}catch{}},3000);})();
+(()=>{let rev=null,pending=false,lastHidden=0;setInterval(async()=>{if(!state.user||pending)return;if(document.hidden){if(Date.now()-lastHidden<30000)return;lastHidden=Date.now();}try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json();if(rev===null){rev=d.rev;return;}if(d.rev!==rev&&$('#clock-qr')&&qrWatch&&!isLoading){rev=d.rev;pending=true;try{await load();await checkQrAccepted();}finally{pending=false;}return;}if(d.rev!==rev&&page==='messages'&&$('#emp-chat')&&!isLoading&&!$('#employee-modal').open){rev=d.rev;pending=true;try{state=await api('state');empMarkSeen();const c=$('#emp-chat');if(c){const atB=c.scrollHeight-c.scrollTop-c.clientHeight<120;c.innerHTML=empThreadHTML();if(atB)c.scrollTop=c.scrollHeight;}renderNav();}finally{pending=false;}return;}if(d.rev===rev||!canAutoRefresh()||document.querySelector('.nqr'))return;pending=true;rev=d.rev;const y=window.scrollY;try{await load();window.scrollTo({top:y});}finally{pending=false;}}catch{}},3000);})();
 })();

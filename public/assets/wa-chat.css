@@ -1,0 +1,80 @@
+/* v94 · Chat estilo WhatsApp (NOVA Office, NOVA Crew y NOVA Clientes) */
+.wa-screen{--wa-bg:#efeae2;--wa-in:#fff;--wa-out:#ffe2c7;--wa-ink:#111b21;--wa-sub:#667781;--wa-head:#fff;--wa-bar:#f0f2f5;--wa-field:#fff;--wa-day:#fff;--wa-accent:#ff7a00;--wa-read:#53bdeb;
+ display:flex;flex-direction:column;min-height:0;height:min(72vh,760px);background:var(--wa-bg);color:var(--wa-ink);border-radius:inherit;overflow:hidden;font-family:inherit}
+.wa-screen.wa-dark{--wa-bg:#0b141a;--wa-in:#202c33;--wa-out:#7a3a07;--wa-ink:#e9edef;--wa-sub:#8696a0;--wa-head:#202c33;--wa-bar:#202c33;--wa-field:#2a3942;--wa-day:#182229;--wa-read:#53bdeb}
+.wa-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--wa-head);border-bottom:1px solid rgba(0,0,0,.07);flex-shrink:0;min-height:60px}
+.wa-dark .wa-head{border-bottom-color:rgba(255,255,255,.06)}
+.wa-back{display:none;border:0;background:transparent;color:var(--wa-ink);width:36px;height:40px;margin-left:-8px;padding:0;place-items:center;border-radius:50%}
+.wa-back svg{width:24px;height:24px}
+.wa-av{width:40px;height:40px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-weight:800;font-size:14px;background:linear-gradient(180deg,#ff9a3d,#ff7a00);color:#fff;overflow:hidden}
+.wa-av svg{width:20px;height:20px}
+.wa-title{flex:1;min-width:0}.wa-title b{display:block;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--wa-ink)}
+.wa-title small{display:block;font-size:12px;color:var(--wa-sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-head>.btn,.wa-head>button:not(.wa-back){margin-left:auto}
+.wa-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 4% 12px;display:flex;flex-direction:column;gap:2px;
+ background-color:var(--wa-bg);background-image:radial-gradient(rgba(0,0,0,.035) 1.2px,transparent 1.3px),radial-gradient(rgba(255,122,0,.05) 1.2px,transparent 1.3px);background-size:22px 22px,22px 22px;background-position:0 0,11px 11px}
+.wa-dark .wa-body{background-image:radial-gradient(rgba(255,255,255,.035) 1.2px,transparent 1.3px),radial-gradient(rgba(255,122,0,.06) 1.2px,transparent 1.3px)}
+.wa-day{display:flex;justify-content:center;margin:10px 0 6px;position:sticky;top:2px;z-index:1}
+.wa-day span{background:var(--wa-day);color:var(--wa-sub);font-size:12px;font-weight:600;padding:5px 12px;border-radius:8px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.wa-row{display:flex;margin-top:8px}.wa-row.cont{margin-top:2px}
+.wa-row.out{justify-content:flex-end}
+.wa-b{position:relative;max-width:min(78%,560px);padding:6px 9px 8px;border-radius:9px;background:var(--wa-in);box-shadow:0 1px .5px rgba(11,20,26,.13);font-size:15px;line-height:1.38;color:var(--wa-ink)}
+.wa-row.out .wa-b{background:var(--wa-out)}
+.wa-row:not(.cont).in .wa-b{border-top-left-radius:0}.wa-row:not(.cont).out .wa-b{border-top-right-radius:0}
+.wa-row:not(.cont).in .wa-b::before,.wa-row:not(.cont).out .wa-b::before{content:"";position:absolute;top:0;width:9px;height:13px;background:inherit}
+.wa-row:not(.cont).in .wa-b::before{left:-8px;clip-path:polygon(100% 0,0 0,100% 100%)}
+.wa-row:not(.cont).out .wa-b::before{right:-8px;clip-path:polygon(0 0,100% 0,0 100%)}
+.wa-b.new{box-shadow:0 0 0 2px rgba(255,122,0,.45)}
+.wa-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.wa-text::after{content:"";display:inline-block;width:62px}
+.wa-row.in .wa-text::after{width:40px}
+.wa-author{display:block;font-size:13px;font-weight:700;color:#d9600a;margin-bottom:1px}
+.wa-dark .wa-author{color:#ffa45c}
+.wa-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#b4531a;background:rgba(255,122,0,.12);border-radius:99px;padding:2px 8px;margin:1px 0 4px}
+.wa-dark .wa-tag{color:#ffb67a;background:rgba(255,122,0,.18)}
+.wa-meta{display:block;font-size:12px;color:var(--wa-sub);margin-top:3px}
+.wa-time{position:absolute;right:8px;bottom:4px;display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--wa-sub);white-space:nowrap}
+.wa-row.out .wa-time{color:rgba(17,27,33,.55)}.wa-dark .wa-row.out .wa-time{color:rgba(255,255,255,.65)}
+.wa-tick{display:inline-flex;color:inherit}.wa-tick svg{width:16px;height:11px;fill:currentColor}.wa-tick.read{color:var(--wa-read)}
+.wa-empty{margin:auto;text-align:center;padding:20px}
+.wa-empty span{display:inline-block;background:#fff6d9;color:#54656f;font-size:13px;line-height:1.5;padding:8px 14px;border-radius:8px;max-width:320px;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+.wa-dark .wa-empty span{background:#182229;color:#ffd279}
+.wa-compose{display:flex;align-items:flex-end;gap:8px;padding:8px 10px;background:var(--wa-bar);flex-shrink:0;margin:0;border:0}
+.wa-compose select{flex:0 0 auto;max-width:42%;height:46px;border-radius:23px;border:0;background:var(--wa-field);color:var(--wa-ink);padding:0 12px;font:inherit;font-size:14px;min-height:0}
+.wa-input{flex:1;min-width:0;background:var(--wa-field);border-radius:23px;padding:5px 16px;display:flex;align-items:center;min-height:46px;box-shadow:0 1px .5px rgba(11,20,26,.08)}
+.wa-input textarea{flex:1;width:100%;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:var(--wa-ink)!important;resize:none;font:inherit;font-size:16px;line-height:22px;padding:7px 0!important;margin:0;min-height:22px!important;max-height:132px;height:36px;border-radius:0!important}
+.wa-input textarea::placeholder{color:var(--wa-sub)}
+.wa-send{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:0;background:var(--wa-accent);color:#fff;display:grid;place-items:center;padding:0;box-shadow:0 2px 6px rgba(255,122,0,.35);min-height:0}
+.wa-send svg{width:22px;height:22px;fill:currentColor;margin-left:3px}
+.wa-send:disabled{opacity:.55}
+/* Móvil: pantalla completa como WhatsApp */
+@media (max-width:850px){
+ .wa-full.wa-screen,.wa-view .wa-screen{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:1000;border-radius:0;margin:0}
+ .wa-full .wa-back,.wa-view .wa-back,.wa-full.wa-screen .wa-back{display:grid}
+ .wa-full .wa-head,.wa-view .wa-head,.wa-full.wa-screen .wa-head{padding-top:calc(10px + env(safe-area-inset-top));min-height:calc(60px + env(safe-area-inset-top))}
+ .wa-full .wa-compose,.wa-view .wa-compose,.wa-full.wa-screen .wa-compose{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ body.wa-open{overflow:hidden}
+ .wa-b{max-width:84%}
+}
+/* Lista de chats (bandeja) estilo WhatsApp en móvil */
+@media (max-width:850px){
+ .wa-list .thread{padding:12px 14px;gap:12px;border-bottom:0;position:relative}
+ .wa-list .thread::after{content:"";position:absolute;left:72px;right:0;bottom:0;border-bottom:1px solid var(--line,#e9edef)}
+ .wa-list .thread .avatar-sm{width:50px;height:50px;font-size:15px}
+ .wa-list .thread strong{font-size:16px;font-weight:600}
+ .wa-list .thread .grow small{font-size:14px;margin-top:3px}
+ .wa-list .thread-meta small{font-size:12px}
+ .wa-list .thread-meta b{background:#ff7a00;color:#fff;min-width:22px;height:22px;display:grid;place-items:center;font-size:12px;padding:0 6px}
+ .wa-list .thread.selected{background:transparent}
+}
+@media (max-width:850px){
+ .wa-hide-m{display:none!important}
+ /* Nada por encima puede «atrapar» la pantalla completa (transformaciones, filtros, animaciones). */
+ body.wa-open *:has(.wa-screen),body.wa-open .wa-screen{animation:none!important;transform:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important}
+}
+@media (max-width:850px){
+ .chat-layout:not(.wa-view) .chat-main{display:none}
+ .chat-layout .chat-threads{max-height:none!important;border:0!important}
+ .chat-layout{min-height:0!important}
+}
+@media (min-width:851px){.chat-layout .chat-main.wa-screen{height:auto;min-height:560px;max-height:78vh;border-radius:0}}
