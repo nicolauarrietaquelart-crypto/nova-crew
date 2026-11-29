@@ -1219,3 +1219,6 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
  .sf-xrow>:nth-child(5){grid-column:1/-1;grid-row:4}
  .sf-sumbox .btn.primary{margin-left:0!important;flex:1}
 }
+/* v123 · botón de guardia en NOVA Crew: texto blanco sobre negro */
+.emp-oncall-call,.emp-oncall-call *{color:#fff!important}
+.emp-oncall-call svg{color:#ff9a3d!important}

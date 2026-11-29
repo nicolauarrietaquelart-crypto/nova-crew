@@ -59,7 +59,7 @@ const NAV_OF={requests:'orders',quotes:'orders',services:'orders'};
 function navCount(k){if(k==='messages')return (S.messages||[]).filter(m=>m.from==='office'&&!m.readByClient).length;if(k==='orders')return pendingQuotes().length;if(k==='invoices')return unpaid().length;if(k==='profile')return fiscalOk()?0:1;return 0;}
 function render(){const call=String(S.onCall||'').replace(/\s/g,'');
  $('#cl-company-name').textContent=S.client.name;$('#cl-initials').textContent=S.client.name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
- for(const el of [$('#cl-oncall'),$('#cl-oncall-side')]){el.href='tel:'+call;el.querySelector('b').textContent=S.onCall;}
+ for(const el of [$('#cl-oncall'),$('#cl-oncall-side')].filter(Boolean)){el.href='tel:'+call;el.querySelector('b').textContent=S.onCall;}
  $('#cl-nav').innerHTML=NAV.map(([k,l])=>{const n=navCount(k);return `<button data-page="${k}" class="${(NAV_OF[page]||page)===k?'on':''}">${ic(k)}${l}${n?`<b>${n}</b>`:''}</button>`;}).join('');
  $('#cl-title').textContent=page==='order'&&editSvcId?'Modificar servicio':detailId?({quotes:'Presupuesto',services:'Servicio',invoices:'Factura'}[page]||TITLES[page]):TITLES[page];
  const fn={messages:messagesPage,orders:ordersPage,home,order:orderPage,requests:requestsPage,quotes:quotesPage,services:servicesPage,invoices:invoicesPage,profile:profilePage}[page]||home;

@@ -189,7 +189,7 @@
 /* iPhone: textos y botones nunca en azul del sistema */
 button,input,select,textarea{color:inherit;-webkit-text-fill-color:currentColor}
 a{color:inherit}
-a[href^="tel"],a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}
+:where(a[href^="tel"],a[x-apple-data-detectors]){color:inherit!important;text-decoration:none!important}
 input::placeholder,textarea::placeholder{-webkit-text-fill-color:#9aa0a8;color:#9aa0a8}
 /* barras de desplazamiento finas, dentro del panel y sin flechas */
 *{scrollbar-width:thin;scrollbar-color:rgba(23,25,28,.22) transparent}
