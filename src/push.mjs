@@ -109,6 +109,8 @@ export function watchDb(db, events) {
 const clip = (s, n = 140) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const dmy = d => d ? String(d).split('-').reverse().join('/') : '';
 
+/* v106 · texto del aviso cuando el mensaje lleva adjunto */
+const withAtt = (t, a) => t || (a ? (a.kind === 'image' ? '📷 Foto' : a.kind === 'audio' ? '🎤 Audio' : a.kind === 'video' ? '🎬 Vídeo' : '📎 ' + (a.name || 'Archivo')) : '');
 export async function notesFrom(storage, actor, events) {
   if (!events.length) return [];
   const users = [...(await storage.list({ prefix: 'office/users/' })).values()].filter(u => u && u.active !== false && !u.archived);
@@ -142,18 +144,18 @@ export async function notesFrom(storage, actor, events) {
     if (next.archived) continue;
     if (kind === 'messages' && !prev && next.recipientId) {
       const from = users.find(u => u.id === next.senderId);
-      add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId) + '#chat=' + encodeURIComponent(next.senderId), tag: 'msg-' + next.id });
+      add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(withAtt(next.content, next.attachment)), url: urlFor(next.recipientId) + '#chat=' + encodeURIComponent(next.senderId), tag: 'msg-' + next.id });
     } else if (kind === 'groupMessages' && !prev) {
       /* v103 · chat de grupo del servicio: avisa a los del grupo (y a la oficina si escribe el Crew Head). */
       const g = (await serviceGroups(storage)).find(x => x.serviceId === next.serviceId);
       if (g) {
-        const n = { title: '👥 ' + g.name, body: clip((next.senderName ? next.senderName + ': ' : '') + next.content), tag: 'grp-' + next.serviceId };
+        const n = { title: '👥 ' + g.name, body: clip((next.senderName ? next.senderName + ': ' : '') + withAtt(next.content, next.attachment)), tag: 'grp-' + next.serviceId };
         add(g.members.filter(id => !managers.includes(id)), { ...n, url: '/empleado#chat=' + encodeURIComponent('g:' + next.serviceId) });
         if (next.senderRole !== 'office') add(managers, { ...n, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
       }
     } else if (kind === 'clientMessages' && !prev) {
-      if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(next.text), url: '/#chat=' + encodeURIComponent('c:' + next.clientId), tag: 'cmsg-' + next.id });
-      else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(next.text), url: '/cliente#chat', tag: 'cmsg-' + next.id });
+      if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(withAtt(next.text, next.attachment)), url: '/#chat=' + encodeURIComponent('c:' + next.clientId), tag: 'cmsg-' + next.id });
+      else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(withAtt(next.text, next.attachment)), url: '/cliente#chat', tag: 'cmsg-' + next.id });
     } else if (kind === 'staffAlerts' && !prev) {
       add(managers, { title: 'Baja: ' + await workerName(next.workerId), body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + (next.start || '') + ' · ' + (next.category || '') + ' — ' + (next.reason || '')), url: '/', tag: 'alert-' + next.id, urgent: true });
     } else if (kind === 'clientRequests' && !prev && next.status === 'pending') {

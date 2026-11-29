@@ -90,6 +90,18 @@ async function coordPlusIds(db){
 /* v103 · Chat de grupo por servicio: se crea solo cuando el servicio tiene Crew Head.
    Están los trabajadores del servicio (menos Catering y Runner); escriben solo el Crew Head y la oficina.
    Al terminar el último día desaparece para los trabajadores y queda archivado (solo lectura) para la oficina. */
+/* v106 · adjuntos en los chats (fotos, archivos y audios). Se guardan troceados como los documentos; máx. 5 MB. */
+const CHAT_MIMES={'image/jpeg':'image','image/png':'image','image/webp':'image','image/gif':'image','image/heic':'image','image/heif':'image',
+ 'audio/webm':'audio','audio/ogg':'audio','audio/mp4':'audio','audio/mpeg':'audio','audio/aac':'audio','audio/wav':'audio','audio/x-m4a':'audio','video/mp4':'video','video/quicktime':'video','video/webm':'video',
+ 'application/pdf':'file','text/plain':'file','text/csv':'file','application/zip':'file','application/msword':'file','application/vnd.ms-excel':'file',
+ 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'file','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'file','application/vnd.openxmlformats-officedocument.presentationml.presentation':'file'};
+const chatMime=m=>String(m||'').toLowerCase().split(';')[0].trim();
+async function chatAttachment(db,actor,id){
+ if(!id)return null;const f=await db.get('office/chatFiles/'+String(id).slice(0,80));
+ if(!f||f.createdBy!==actor.id)fail('Adjunto no encontrado.',404);if(f.attachedTo)fail('Este adjunto ya se ha enviado.',409);
+ await db.put('office/chatFiles/'+f.id,{...f,attachedTo:now()});
+ return {id:f.id,name:f.name,mime:f.mime,size:f.size,kind:f.kind,...(f.duration?{duration:f.duration}:{})};
+}
 const roleKey=r=>String(r||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
 const groupExcluded=r=>{const n=roleKey(r);return n.includes('catering')||n.includes('runner');};
 export async function serviceGroups(db){
@@ -449,7 +461,7 @@ async function backfillRefs(db){if(await db.get('office/meta/refsBackfilled'))re
  await db.put('office/meta/refsBackfilled',now());}
 const crewBridge=createCrewBridge({rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween});
 const ON_CALL_PHONE='670 514 308';
-const clientArea=createClientArea({applyClientChange,serviceFromQuote:(db,actor,b)=>serviceCreateCore(db,actor,b),rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone:ON_CALL_PHONE});
+const clientArea=createClientArea({chatAttachment,applyClientChange,serviceFromQuote:(db,actor,b)=>serviceCreateCore(db,actor,b),rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone:ON_CALL_PHONE});
 const READ_ONLY_POST=new Set(['client-geocode','assignment-history','history','activity-by-service','geocode','crew-open']);
 /* v68 · Aplica al servicio el cambio de turnos pedido por el cliente (días, horarios y nº de personas).
    Por grupo (día · perfil · tipo de trabajo): ajusta horarios de los puestos existentes, crea los que faltan y
@@ -660,6 +672,26 @@ export function createOfficeApi(storage,env={},ctx=null){
   if(req.method==='GET'&&op==='push-status'){const mine=await listSubscriptions(storage,actor.id),all=actor.role==='manager'?await listSubscriptions(storage):[];const log=((await storage.get('office/pushLog'))||[]).filter(l=>actor.role==='manager'||l.userId===actor.id).slice(0,30);const users=actor.role==='manager'?Object.fromEntries((await rows(storage,'users')).map(u=>[u.id,u.name])):{};return reply({ok:true,devices:mine.map(d=>({host:new URL(d.endpoint).host,createdAt:d.createdAt,userAgent:d.userAgent})),allDevices:all.length,byUser:actor.role==='manager'?Object.entries(all.reduce((m,d)=>{m[d.userId]=(m[d.userId]||0)+1;return m;},{})).map(([id,n])=>({name:users[id]||id,devices:n})):[],log:log.map(l=>({...l,user:users[l.userId]||''}))});}
   if(req.method==='POST'&&op==='push-test'){const r=await deliver(storage,env,[{userIds:[actor.id],title:'🔔 Aviso de prueba',body:'Si ves esto, los avisos de NOVA funcionan en este dispositivo.',url:actor.role==='client'?'/cliente':actor.role==='manager'?'/':'/empleado',tag:'nova-test'}],env.__pushFetch||globalThis.fetch);return reply({ok:true,sent:r.sent,results:(r.log||[]).map(l=>({host:l.host,status:l.status,detail:l.detail}))});}
   if(req.method==='POST'&&(op==='push-subscribe'||op==='push-unsubscribe')){const pb=b||{};if(op==='push-subscribe')await saveSubscription(storage,actor,pb.subscription,req.headers.get('user-agent')||'');else await removeSubscription(storage,actor,typeof pb.endpoint==='string'?pb.endpoint:'');return reply({ok:true});}
+  if(req.method==='POST'&&op==='chat-file-upload'){
+   const mime=chatMime(b.mime),kind=CHAT_MIMES[mime];if(!kind)fail('Ese tipo de archivo no se puede enviar por el chat.');
+   const content=String(b.content||'');if(!/^[A-Za-z0-9+/]+={0,2}$/.test(content)||content.length%4!==0)fail('Archivo incorrecto.');
+   const size=Math.floor(content.length*3/4)-(content.endsWith('==')?2:content.endsWith('=')?1:0);if(size<1||size>5*1024*1024)fail('El archivo debe ocupar como máximo 5 MB.');
+   const name=(text(b.name,140)||(kind==='audio'?'Audio':kind==='image'?'Foto':'Archivo')).replace(/[\r\n/\\"]/g,'_');
+   const id=uid(),chunks=Math.ceil(content.length/60000),duration=kind==='audio'?Math.max(0,Math.min(3600,Math.round(Number(b.duration)||0))):0;
+   await storage.transaction(async db=>{for(let i=0;i<chunks;i++)await db.put('office/chatfile/'+id+'/'+i,content.slice(i*60000,(i+1)*60000));await db.put('office/chatFiles/'+id,{id,name,mime,kind,size,chunks,duration,createdBy:actor.id,createdAt:now()});});
+   return reply({ok:true,file:{id,name,mime,kind,size,...(duration?{duration}:{})}});
+  }
+  if(req.method==='GET'&&op==='chat-file'){
+   const f=await storage.get('office/chatFiles/'+String(url.searchParams.get('id')||'').slice(0,80));if(!f)fail('Archivo no encontrado.',404);
+   let ok=actor.role==='manager'||f.createdBy===actor.id;
+   if(!ok&&actor.role==='client')ok=(await rows(storage,'clientMessages')).some(m=>m.attachment?.id===f.id&&m.clientId===actor.clientId);
+   if(!ok&&actor.role!=='client'){ok=(await rows(storage,'messages')).some(m=>m.attachment?.id===f.id&&(m.senderId===actor.id||m.recipientId===actor.id));
+    if(!ok){const gm=(await rows(storage,'groupMessages')).find(m=>m.attachment?.id===f.id);if(gm){const g=(await serviceGroups(storage)).find(x=>x.serviceId===gm.serviceId);ok=!!g&&!g.archived&&g.members.includes(actor.id);}}}
+   if(!ok)fail('No tienes acceso a este archivo.',403);
+   const parts=[];for(let i=0;i<f.chunks;i++){const s=await storage.get('office/chatfile/'+f.id+'/'+i);if(typeof s!=='string')fail('Archivo incompleto.',500);parts.push(s);}
+   const bytes=Uint8Array.from(atob(parts.join('')),c=>c.charCodeAt(0)),inline=f.kind!=='file'||f.mime==='application/pdf';
+   return new Response(bytes,{headers:{'content-type':f.mime,'content-disposition':(inline?'inline':'attachment')+"; filename*=UTF-8''"+encodeURIComponent(f.name),'cache-control':'private, max-age=86400','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'"}});
+  }
   /* El cliente solo accede a su área: nada de las operaciones de gestoría ni de trabajadores. */
   if(actor.role==='client'){
    if(req.method==='GET'&&op==='state')return reply(await clientArea.view(storage,actor));
@@ -725,8 +757,8 @@ export function createOfficeApi(storage,env={},ctx=null){
     await db.put(key('clientRequests',r.id),value);await audit(db,actor,'client-request-'+b.status,'clientRequests',r.id,r.title);return {record:value};
    }
    if(op==='client-message-reply'){
-    managerOnly(actor);const c=await record(db,'clients',required(b.clientId,'el cliente'));const t=text(b.text,3000).trim();if(!t)fail('Escribe la respuesta.');
-    const m={id:uid(),clientId:c.id,from:'office',authorName:actor.name,text:t,serviceId:text(b.serviceId),createdAt:now(),readByClient:false,readByOffice:true};await db.put(key('clientMessages',m.id),m);
+    managerOnly(actor);const c=await record(db,'clients',required(b.clientId,'el cliente'));const t=text(b.text,3000).trim();if(!t&&!b.attachmentId)fail('Escribe la respuesta.');const attachment=await chatAttachment(db,actor,b.attachmentId);
+    const m={id:uid(),clientId:c.id,from:'office',authorName:actor.name,text:t,...(attachment?{attachment}:{}),serviceId:text(b.serviceId),createdAt:now(),readByClient:false,readByOffice:true};await db.put(key('clientMessages',m.id),m);
     for(const x of (await rows(db,'clientMessages')).filter(x=>x.clientId===c.id&&x.from==='client'&&!x.readByOffice))await db.put(key('clientMessages',x.id),{...x,readByOffice:true});
     await audit(db,actor,'client-message-reply','clients',c.id,t.slice(0,120));return {record:m};
    }
@@ -820,23 +852,25 @@ export function createOfficeApi(storage,env={},ctx=null){
      await audit(db,actor,'employee-profile','workers',wid);return {record:value};
     }
     if(op==='message-send'){
-     const recipientId=text(b.recipientId),content=required(b.content,'el mensaje');
-     if(content.length>2000)fail('El mensaje supera 2000 caracteres.');
+     const recipientId=text(b.recipientId),content=String(b.content||'').trim();
+     if(!content&&!b.attachmentId)fail('Escribe el mensaje.');if(content.length>2000)fail('El mensaje supera 2000 caracteres.');
      if(actor.role!=='manager'){
       const recipient=await record(db,'users',recipientId);if(recipient.role!=='manager'||!recipient.active)fail('Solo puedes escribir a NOVA.',403);
      }else{const recipient=await record(db,'users',recipientId);if(!recipient.active)fail('Destinatario inactivo.');}
      if(recipientId===actor.id)fail('Selecciona otro destinatario.');
-     const id=uid(),value={id,senderId:actor.id,recipientId,content:text(b.content,2000),createdAt:now()};
+     const attachment=await chatAttachment(db,actor,b.attachmentId);
+     const id=uid(),value={id,senderId:actor.id,recipientId,content:text(content,2000),...(attachment?{attachment}:{}),createdAt:now()};
      await db.put(key('messages',id),value);await audit(db,actor,'send','messages',id);return {record:value};
     }
     if(op==='group-message-send'){
-     const serviceId=text(b.serviceId),content=required(b.content,'el mensaje');
-     if(content.length>2000)fail('El mensaje supera 2000 caracteres.');
+     const serviceId=text(b.serviceId),content=String(b.content||'').trim();
+     if(!content&&!b.attachmentId)fail('Escribe el mensaje.');if(content.length>2000)fail('El mensaje supera 2000 caracteres.');
      const g=(await serviceGroups(db)).find(x=>x.serviceId===serviceId);
      if(!g)fail('Este servicio no tiene chat de grupo.',404);
      if(g.archived)fail('El chat de este servicio está archivado.',409);
      if(actor.role!=='manager'&&!g.heads.includes(actor.id))fail('En este grupo solo escriben el Crew Head y el equipo NOVA.',403);
-     const id=uid(),value={id,serviceId,senderId:actor.id,senderName:actor.name||'',senderRole:actor.role==='manager'?'office':'crewhead',content:text(b.content,2000),createdAt:now()};
+     const attachment=await chatAttachment(db,actor,b.attachmentId);
+     const id=uid(),value={id,serviceId,senderId:actor.id,senderName:actor.name||'',senderRole:actor.role==='manager'?'office':'crewhead',content:text(content,2000),...(attachment?{attachment}:{}),createdAt:now()};
      await db.put(key('groupMessages',id),value);await audit(db,actor,'send','groupMessages',id);return {record:value};
     }
     if(op==='crew-open')return await crewBridge.open(db,actor,b);

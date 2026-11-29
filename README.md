@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v106
+
+- Chats (NOVA Office, NOVA Crew y NOVA Clientes, también los grupos): adjuntar fotos, vídeos y archivos (clip) y grabar audios (micrófono, hasta 3 min). Las fotos se reducen antes de subirlas; máximo 5 MB por archivo. Cada archivo solo lo ven quienes están en esa conversación.
+
 ## Novedades v105
 
 - Puestos de reserva: en «Añadir puestos» hay «Tipo de puesto → Reserva». Se crean como HAND A y salen como RESERVA en el bloque; si al liquidar siguen siendo de reserva, se pagan y facturan a 3 horas. Botón «Quitar reserva» para liquidarlos con su categoría y horas reales.

@@ -300,7 +300,7 @@ export default {
     safe.headers.set('X-Content-Type-Options','nosniff');
     safe.headers.set('X-Frame-Options','DENY');
     safe.headers.set('Referrer-Policy','same-origin');
-    safe.headers.set('Permissions-Policy','camera=(self), geolocation=(self), microphone=()');
+    safe.headers.set('Permissions-Policy','camera=(self), geolocation=(self), microphone=(self)');
     safe.headers.set('Strict-Transport-Security','max-age=31536000');
     /* v103 · velocidad: los archivos con versión (?v=) se guardan en el móvil un año (cambian de nombre al publicar);
        el resto de estáticos, unos minutos; las páginas se revalidan y la API nunca se guarda. */
