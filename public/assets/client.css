@@ -193,3 +193,39 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 .chg-hist-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .chg-row{display:flex;gap:12px;align-items:center;font-size:13px;background:#181a1f;border:1px solid #2e3139;border-radius:10px;padding:8px 12px}
 .chg-row .grow{flex:1;min-width:0;color:#d3d6dc}
+
+/* ===== v83 · Liquid glass ===== */
+:root{--glass:rgba(28,31,38,.46);--glass-2:rgba(40,44,54,.42);--glass-hi:rgba(255,255,255,.09);--glass-br:rgba(255,255,255,.10);--glass-blur:saturate(170%) blur(22px)}
+body{background:#0b0c0f}
+/* luces ambientales detrás del cristal */
+body::before,body::after{content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;filter:blur(90px);opacity:.55}
+body::before{width:620px;height:620px;left:-140px;top:-160px;background:radial-gradient(circle,#ff7a00 0,rgba(255,122,0,.0) 70%);opacity:.32}
+body::after{width:700px;height:700px;right:-200px;bottom:-240px;background:radial-gradient(circle,#7c3aed 0,rgba(124,58,237,0) 70%);opacity:.22}
+.cl-app,.cl-auth{background:radial-gradient(900px 600px at 70% 10%,rgba(56,189,248,.07),transparent 60%),radial-gradient(800px 600px at 30% 90%,rgba(255,122,0,.06),transparent 60%)}
+/* superficie de cristal */
+.cl-side,.panel,.kpi,.item,.ord,.cl-card,.turno,.day-block,.chg-row,.xplace,.est-box,.order-side .panel,.cl-oncall,.cl-oncall-side,.urgent,.notice,.cl-company,.chat,.msg,.tabs,.svc-tabs,.cl-tabs,dialog#cl-modal{
+ background:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.018) 42%,rgba(255,255,255,.035)),var(--glass)!important;
+ -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+ border:1px solid var(--glass-br)!important;
+ box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 rgba(0,0,0,.25),0 10px 34px rgba(0,0,0,.35)!important}
+.cl-side{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015)),rgba(18,20,25,.55)!important;border-width:0 1px 0 0!important;border-radius:0}
+.cl-top{background:rgba(11,12,15,.42)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.hero{background:linear-gradient(135deg,rgba(255,122,0,.22),rgba(255,122,0,.05) 55%,rgba(124,58,237,.10)),var(--glass)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid rgba(255,170,90,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 16px 44px rgba(0,0,0,.4)}
+.kpi.hot,.ord.hot,.item.hot{background:linear-gradient(155deg,rgba(255,122,0,.20),rgba(255,122,0,.04)),var(--glass)!important;border-color:rgba(255,150,60,.38)!important}
+.kpi:hover,.item:hover,.ord:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.2)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 18px 44px rgba(0,0,0,.45)!important}
+/* campos y botones de cristal */
+input,select,textarea{background:rgba(255,255,255,.045)!important;border-color:rgba(255,255,255,.12)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+input:focus,select:focus,textarea:focus{border-color:rgba(255,140,40,.7)!important;box-shadow:0 0 0 4px rgba(255,122,0,.16)!important;outline:none}
+select option{background:#16181d}
+.btn:not(.primary),.chip,.dd,.cl-menu button,.cl-tabs button,.tabs button,.svc-tabs button{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.btn:not(.primary):not(.bad),.chip:not(.on),.dd:not(.on){background:rgba(255,255,255,.06)!important;border-color:rgba(255,255,255,.13)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.btn:not(.primary):hover,.chip:not(.on):hover,.dd:not(.on):not([disabled]):hover{background:rgba(255,255,255,.11)!important}
+.btn.primary,.chip.on,.dd.on{background:linear-gradient(180deg,#ff9a3d,#ff7a00 55%,#f06f00)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px rgba(255,122,0,.32)!important;border-color:rgba(255,180,110,.6)!important}
+.cl-tabs button.on,.tabs button.on,.svc-tabs button.on{background:rgba(255,255,255,.13)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;color:#fff!important}
+.cl-menu button.on,.cl-menu a.on{background:linear-gradient(90deg,rgba(255,122,0,.22),rgba(255,122,0,.06))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+dialog#cl-modal{background:linear-gradient(155deg,rgba(255,255,255,.09),rgba(255,255,255,.02)),rgba(22,24,30,.72)!important}
+dialog::backdrop{background:rgba(5,6,8,.45)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.badge{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.panel,.kpi,.item,.ord,.cl-card,.cl-side{background:#181a1f!important}}
+@media (prefers-reduced-transparency:reduce){.panel,.kpi,.item,.ord,.cl-card,.cl-side,dialog#cl-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background:#181a1f!important}}
+.cl-auth-art{background:radial-gradient(120% 80% at 0% 0%,rgba(255,122,0,.22) 0,rgba(18,19,22,.35) 60%)!important;-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border-right:1px solid var(--glass-br)}

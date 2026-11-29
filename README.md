@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v83
+
+- **NOVA Clientes con efecto liquid glass**: paneles, tarjetas, menú lateral, cabecera, ventanas, campos y botones son de cristal translúcido (desenfoque, brillo superior y bordes luminosos) sobre luces ambientales naranja y violeta. Botones principales con relieve naranja. Si el navegador no admite desenfoque o el usuario pide menos transparencia, se usan superficies sólidas.
+
 ## Novedades v82
 
 - **NOVA Clientes solo en modo oscuro**: toda el área de clientes (acceso, inicio, servicios, nuevo servicio, mensajes, facturas, datos fiscales y ventanas) usa un tema oscuro con los acentos naranjas de NOVA. Los presupuestos y facturas se siguen mostrando como documento en papel blanco, igual que el PDF.
