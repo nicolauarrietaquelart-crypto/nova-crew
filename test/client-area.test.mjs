@@ -148,3 +148,17 @@ test('v79 · request with several places and stages becomes a service with those
  assert.ok(g3.orderLines.filter(l=>l.serviceId===sv.id&&!l.archived&&l.team==='Escenario 1').every(l=>l.start==='06:30'));
  assert.equal((await call('state',null,c)).body.services.find(s=>s.id===sv.id).changes.length,3);
 });
+test('v120 · client chats privately with one manager; the other manager does not see it',async()=>{
+ const {call,g}=await base();
+ const reg=await call('client-register',{company:'Privado SL',contact:'Ana',email:'ana@priv.es',phone:'600000001',taxId:'b87654321',username:'privado',password:'client-pass-1234'});const c=reg.cookie;
+ const fran=(await call('user',{record:{name:'Fran',username:'fran',role:'manager',password:'fran-password-123'}},g)).body.record;
+ const fc=(await call('login',{username:'fran',password:'fran-password-123'})).cookie;
+ const st=(await call('state',null,c)).body;assert.ok(st.managers.some(m=>m.id===fran.id));
+ assert.equal((await call('client-message',{text:'Solo Fran',managerId:fran.id},c)).status,200);
+ assert.equal((await call('client-message',{text:'Para todos'},c)).status,200);
+ const sg=(await call('state',null,g)).body.clientMessages.map(m=>m.text),sf=(await call('state',null,fc)).body.clientMessages.map(m=>m.text);
+ assert.deepEqual(sg,['Para todos']);assert.ok(sf.includes('Solo Fran')&&sf.includes('Para todos'));
+ const cid=st.client.id;assert.equal((await call('client-message-reply',{clientId:cid,private:true,text:'Hola de Fran'},fc)).status,200);
+ const mine=(await call('state',null,c)).body.messages;assert.equal(mine.find(m=>m.text==='Hola de Fran').managerId,fran.id);
+ assert.equal((await call('client-message',{text:'x',managerId:'nobody'},c)).status,404);
+});

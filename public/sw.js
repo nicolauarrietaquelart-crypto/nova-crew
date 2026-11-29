@@ -48,8 +48,22 @@ self.addEventListener('notificationclick',e=>{
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{};}catch{try{d={body:e.data&&e.data.text()};}catch{}}
   const title=d.title||'NOVA',opts={body:d.body||'Tienes novedades en NOVA.',tag:d.tag||undefined,renotify:!!d.tag,icon:'/assets/icon-192.png',badge:'/assets/icon-192.png',data:{url:d.url||'/'},requireInteraction:true,silent:false,vibrate:[300,120,300,120,300]};
-  e.waitUntil(self.registration.showNotification(title,opts));
+  e.waitUntil((async()=>{await self.registration.showNotification(title,opts);try{await catchUp(d);}catch{}})());
 });
+/* v120 · avisos perdidos con el móvil apagado o sin cobertura: Apple/Google solo guardan el último. Al llegar ese,
+   se piden a NOVA los que faltan desde el último visto y se muestran también (como mucho 6, sin repetir). */
+async function pushState(v){const c=await caches.open('nova-push-state');if(v===undefined){const r=await c.match('/__push-state');return r?r.json():{};}await c.put('/__push-state',new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}}));}
+async function catchUp(d){
+  const st=await pushState(),seen=new Set(st.ids||[]);if(d.id)seen.add(d.id);
+  const since=Number(st.at||0)||Date.now()-6*3600000;
+  const r=await fetch('/api/office/push-inbox?since='+since,{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;
+  const {items=[],now}=await r.json();const open=new Set((await self.registration.getNotifications()).map(n=>n.tag).filter(Boolean));
+  if(!st.at){await pushState({at:Math.max(Number(now||0),...items.map(x=>x.at)),ids:items.map(x=>x.id).slice(-80)});return;}
+  const missed=items.filter(x=>!seen.has(x.id)&&!(x.tag&&open.has(x.tag))&&x.id!==d.id).slice(-6);
+  for(const x of missed){await self.registration.showNotification(x.title||'NOVA',{body:x.body||'',tag:x.tag||('m-'+x.id),icon:'/assets/icon-192.png',badge:'/assets/icon-192.png',data:{url:x.url||'/'},silent:true});seen.add(x.id);}
+  for(const x of items)seen.add(x.id);
+  await pushState({at:Math.max(Number(d.at||0),...items.map(x=>x.at),since),ids:[...seen].slice(-80)});
+}
 self.addEventListener('pushsubscriptionchange',e=>{
   e.waitUntil((async()=>{try{const r=await fetch('/api/office/push-key',{credentials:'same-origin'});const {publicKey}=await r.json();const pad='='.repeat((4-publicKey.length%4)%4),raw=atob((publicKey+pad).replace(/-/g,'+').replace(/_/g,'/')),key=Uint8Array.from(raw,c=>c.charCodeAt(0));const sub=await self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});await fetch('/api/office/push-subscribe',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({subscription:sub.toJSON()})});}catch{}})());
 });

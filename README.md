@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v120
+
+- Crear servicio en NOVA Office funciona igual que la petición de NOVA Clientes: datos del servicio, calendario para marcar los días y turnos de cada día, con varios perfiles por turno (una línea debajo de otra), copiar turnos del día anterior o a todos los días, y resumen de turnos, personas y horas. Sigue pudiendo partir de un presupuesto.
+- NOVA Clientes: además del chat con todo el equipo, el cliente puede hablar por separado con cada gestor. En Office cada gestor ve su chat privado con el cliente («· privado») y solo a él le llegan esos avisos.
+- Avisos con el móvil apagado o sin cobertura: Apple y Google solo guardan el último; al recibirlo, el móvil recupera de NOVA los avisos que se perdió (de los últimos 4 días) y los muestra también.
+
 ## Novedades v119
 
 - Avisos con la app cerrada más fiables: si el servicio de avisos (Apple/Google) falla por un problema pasajero, NOVA lo reintenta a los 1, 3, 10 y 30 minutos en vez de perderlo.
