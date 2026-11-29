@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v111
+
+- Servidor: el Durable Object de NOVA Office se reinicia solo cuando el Worker ya va por una versión nueva (`src/version.mjs`, cabecera `x-nova-version`), para que los cambios publicados funcionen al momento. Nueva migración `v4-office-autorestart` (mismos datos).
+- Chats: borrar mensajes (papelera al pasar el ratón o al tocar el mensaje). Cada uno borra los suyos; la oficina puede borrar cualquiera. Se borran para todos, con su archivo.
+
 ## Novedades v110
 
 - Dietas en el cierre de liquidación (NOVA Office): nueva columna «Dietas» con **Pago** (al trabajador) y **Cobro** (al cliente) por separado, editable también tras certificar (el cobro, mientras no haya factura emitida). La factura usa las dietas de cobro.

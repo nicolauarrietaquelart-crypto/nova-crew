@@ -1,5 +1,6 @@
-import {OfficeStateV2} from './office.mjs';
-export {OfficeStateV2};
+import {OfficeStateV3} from './office.mjs';
+import {NOVA_VERSION} from './version.mjs';
+export {OfficeStateV3};
 import {handleCrewStore,handleSmallCoord} from './crew-store.mjs';
 /* NOVA Crew v14 — Cloudflare Workers + SQLite Durable Object.
    DEMONSTRATION ONLY. Credentials are public demo credentials.
@@ -287,7 +288,7 @@ export default {
       response=await crewControlApi(request,env,url);
     }else if(url.pathname.startsWith('/api/office/')){
       if(!env.OFFICE_STATE)return bad('Almacenamiento de gestión no configurado.',503);
-      response=await env.OFFICE_STATE.get(env.OFFICE_STATE.idFromName('nova-office-production-v1')).fetch(request);
+      {const fwd=new Request(request);fwd.headers.set('x-nova-version',NOVA_VERSION);response=await env.OFFICE_STATE.get(env.OFFICE_STATE.idFromName('nova-office-production-v1')).fetch(fwd);}
     }else if(url.pathname==='/api'){
       // Public, hardcoded demo accounts cannot access operational data.
       if(env.ENABLE_LEGACY_DEMO!=='true')return bad('El acceso de demostración está desactivado. Accede al nuevo portal NOVA Crew.',410);

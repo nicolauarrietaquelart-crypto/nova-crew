@@ -177,3 +177,11 @@
 .muted-ic svg{width:13px;height:13px;vertical-align:-2px;color:#8a8f98}
 /* los avisos (toasts) siempre por encima del chat a pantalla completa */
 #toast{z-index:3000!important}
+/* v111 · borrar mensajes */
+.wa-del{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#c4261d;display:none;place-items:center;padding:0;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.18);z-index:2;min-height:0}
+.wa-dark .wa-del{background:rgba(32,44,51,.95)}
+.wa-del svg{width:16px;height:16px}
+.wa-row.out .wa-del{right:auto;left:-34px;top:50%;transform:translateY(-50%)}
+.wa-row.in .wa-del{right:-34px;top:50%;transform:translateY(-50%)}
+@media (hover:hover){.wa-b:hover .wa-del{display:grid}}
+.wa-b.show-del .wa-del{display:grid}
