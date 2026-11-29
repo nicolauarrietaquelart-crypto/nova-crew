@@ -49,3 +49,29 @@ test('v87 · subscriptions receive signed, encrypted pushes for messages, offers
  const ps=(await call('push-status',null,g)).body;assert.equal(ps.devices.length,1);assert.ok(ps.log.length>=1);
  assert.equal((await call('push-unsubscribe',{endpoint:gb.sub.endpoint},g)).status,200);assert.equal((await db.list({prefix:'office/pushSubs/'})).size,0);
 });
+import {notesFrom,urgentReminders} from '../src/push.mjs';
+test('v90 · workers are told when they are removed or their shift changes; urgent offers repeat every 2 minutes until covered',async()=>{
+ const db=database();
+ await db.put('office/users/u1',{id:'u1',role:'worker',workerId:'w1',active:true,name:'Pau'});await db.put('office/users/m',{id:'m',role:'manager',active:true,name:'Fran'});
+ await db.put('office/services/s1',{id:'s1',name:'Rosalía'});
+ const base={id:'a1',workerId:'w1',serviceId:'s1',date:'2030-05-01',start:'08:00',end:'16:00',status:'confirmed',categoryId:'HB',role:'HAND B',team:''};
+ let n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,status:'rejected',withdrawn:true}}]);
+ assert.equal(n.length,1);assert.match(n[0].title,/Ya no estás/);assert.deepEqual(n[0].userIds,['u1']);
+ n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,archived:true}}]);assert.match(n[0].title,/Ya no estás/);
+ n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,team:'Escenario 2'}}]);assert.match(n[0].title,/Cambio en tu servicio/);assert.match(n[0].body,/Escenario 2/);
+ n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,start:'09:00'}}]);assert.match(n[0].title,/Cambio de horario/);
+ await db.put('office/assignments/a1',base);
+ n=await notesFrom(db,{id:'m'},[{kind:'services',prev:{id:'s1',name:'Rosalía',venue:'Palau'},next:{id:'s1',name:'Rosalía',venue:'Fòrum'}}]);assert.match(n[0].body,/Fòrum/);
+ // urgent offers
+ const offer={id:'o1',orderLineId:'l1',serviceId:'s1',urgent:true,status:'open',targets:['w1'],responses:{},info:{serviceName:'Rosalía',date:'2030-05-01',start:'08:00',end:'16:00',category:'HAND B'}};
+ await db.put('office/offers/o1',offer);
+ n=await notesFrom(db,{id:'m'},[{kind:'offers',prev:null,next:offer}]);assert.equal(n[0].title,'🚨 URGENTE · ROSALÍA');assert.match(n[0].body,/URGENTEMENTE/);
+ const calls=[];const fake=async()=>{calls.push(1);return new Response(null,{status:201});};
+ let r=await urgentReminders(db,{},fake);assert.equal(r.pending,1);
+ assert.ok((await db.get('office/offers/o1')).lastReminderAt);
+ r=await urgentReminders(db,{},fake);assert.equal((await db.get('office/offers/o1')).reminders,1,'not again before 2 minutes');
+ await db.put('office/offers/o1',{...(await db.get('office/offers/o1')),lastReminderAt:new Date(Date.now()-130000).toISOString()});
+ await urgentReminders(db,{},fake);assert.equal((await db.get('office/offers/o1')).reminders,2);
+ await db.put('office/assignments/a2',{id:'a2',orderLineId:'l1',workerId:'w9',status:'confirmed'});
+ r=await urgentReminders(db,{},fake);assert.equal(r.pending,0,'covered → stops');
+});

@@ -1,7 +1,7 @@
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {createClientArea} from './client-area.mjs';
-import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions} from './push.mjs';
+import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
 const enc = new TextEncoder();
 const now = () => new Date().toISOString();
@@ -156,7 +156,7 @@ function coordApply(a,c,all){
    if(a.checkOut)fail('No se modifica el horario previsto de un turno ya finalizado.',409);
    const endDate=end<=start?addDay(a.date,1):a.date,span=(Date.parse(endDate+'T'+end+':00Z')-Date.parse(a.date+'T'+start+':00Z'))/3600000;
    if(span<=0||span>24)fail('Horario incorrecto.');
-   for(const o of all)if(o.workerId===a.workerId&&o.id!==a.id&&a.date+'T'+start<(o.endDate||o.date)+'T'+o.end&&endDate+'T'+end>o.date+'T'+o.start)fail('Ya tiene otro turno en ese horario.',409);
+   for(const o of all)if(o.status!=='rejected'&&o.workerId===a.workerId&&o.id!==a.id&&a.date+'T'+start<(o.endDate||o.date)+'T'+o.end&&endDate+'T'+end>o.date+'T'+o.start)fail('Ya tiene otro turno en ese horario.',409);
    const hours=money(span-Number(a.pause||0));if(hours<=0)fail('La pausa supera la duración del turno.');
    Object.assign(next,{start,end,endDate,hours});events.push('horario '+a.start+'–'+a.end+' → '+start+'–'+end);
   }
@@ -247,7 +247,7 @@ async function view(db,actor){
   const allUsers=await rows(db,'users'),allWorkersRaw=await rows(db,'workers');
   const crewDays=await crewHeadDays(db,actor),blockCrewDay=b=>datesBetween(b.date,b.endDate||b.date).some(d=>crewDays.has(b.serviceId+'|'+d));
   const coordinatorBlocks=actor.role==='manager'?[]:allBlocks.filter(b=>!b.archived&&(ownAssignedServices.has(b.serviceId)||ownBlockIds.has(b.id)||blockCrewDay(b))).map(b=>({id:b.id,serviceId:b.serviceId,date:b.date,endDate:b.endDate,start:b.start,end:b.end,serviceType:b.serviceType,team:b.team,placeId:b.placeId,revision:b.revision,own:ownBlockIds.has(b.id),lead:blockCrewDay(b),operators:allOperators.filter(o=>o.blockId===b.id&&!o.archived).map(o=>({id:o.id,userId:o.userId,kind:o.kind,revision:o.revision}))}));
-  const coordinatorRoster=actor.role==='manager'?[]:(await rows(db,'assignments')).filter(a=>!a.archived&&(ownAssignedServices.has(a.serviceId)||assignedSlots.has(a.orderLineId)||isCrewDay(crewDays,a))).map(a=>{const slot=allSlots.find(l=>l.id===a.orderLineId);return {id:a.id,serviceId:a.serviceId,workerId:a.workerId,role:a.role,categoryId:a.categoryId||'',crew:isCrewDay(crewDays,a),team:a.team,placeId:a.placeId,date:a.date,start:a.start,endDate:a.endDate,end:a.end,blockId:slot?.blockId||'',serviceType:slot?.serviceType||'',status:a.status,contacted:a.contacted===true,vestColor:a.vestColor||'',dietCount:a.dietCount??0,pauseScheduledHours:a.pauseScheduledHours??0,rating:a.rating??0,pauseStart:a.pauseStart||'',pauseEnd:a.pauseEnd||'',checkIn:a.checkIn,checkOut:a.checkOut,noShow:a.noShow===true,actualHours:a.actualHours??null,hours:a.hours,pause:a.pause||0,actualPause:a.actualPause||'',ratingUniformidad:a.ratingUniformidad||0,ratingActitud:a.ratingActitud||0,ratingPuntualidad:a.ratingPuntualidad||0,coordNotes:a.coordNotes||'',revision:a.revision}});
+  const coordinatorRoster=actor.role==='manager'?[]:(await rows(db,'assignments')).filter(a=>!a.archived&&a.status!=='rejected'&&(ownAssignedServices.has(a.serviceId)||assignedSlots.has(a.orderLineId)||isCrewDay(crewDays,a))).map(a=>{const slot=allSlots.find(l=>l.id===a.orderLineId);return {id:a.id,serviceId:a.serviceId,workerId:a.workerId,role:a.role,categoryId:a.categoryId||'',crew:isCrewDay(crewDays,a),team:a.team,placeId:a.placeId,date:a.date,start:a.start,endDate:a.endDate,end:a.end,blockId:slot?.blockId||'',serviceType:slot?.serviceType||'',status:a.status,contacted:a.contacted===true,vestColor:a.vestColor||'',dietCount:a.dietCount??0,pauseScheduledHours:a.pauseScheduledHours??0,rating:a.rating??0,pauseStart:a.pauseStart||'',pauseEnd:a.pauseEnd||'',checkIn:a.checkIn,checkOut:a.checkOut,noShow:a.noShow===true,actualHours:a.actualHours??null,hours:a.hours,pause:a.pause||0,actualPause:a.actualPause||'',ratingUniformidad:a.ratingUniformidad||0,ratingActitud:a.ratingActitud||0,ratingPuntualidad:a.ratingPuntualidad||0,coordNotes:a.coordNotes||'',revision:a.revision}});
   const coordinatorWorkers=actor.role==='manager'?[]:(await rows(db,'workers')).filter(w=>coordinatorRoster.some(a=>a.workerId===w.id)).map(w=>({id:w.id,name:w.name,phone:w.phone,specialty:w.specialty}));
   const coordinatorCandidates=actor.role==='manager'?[]:(await rows(db,'users')).filter(u=>u.active&&u.role==='worker'&&coordinatorRoster.some(a=>a.workerId===u.workerId)).map(u=>({id:u.id,name:u.name,workerId:u.workerId}));
   const messages=(await rows(db,'messages')).filter(m=>actor.role==='manager'||m.senderId===actor.id||m.recipientId===actor.id).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).slice(-200);
@@ -345,7 +345,7 @@ async function saveEntity(db,actor,kind,b){
   const endDate=date(b.endDate||service.endDate),start=time(b.start||service.start),end=time(b.end||service.end),from=Date.parse(startDate+'T'+start+':00Z'),to=Date.parse(endDate+'T'+end+':00Z');
   if(to<=from)fail('El horario de fin debe ser posterior al inicio.');
   const pause=number(b.pause,0,24),hours=money((to-from)/3600000-pause);if(hours<=0)fail('La pausa supera la duración del turno.');
-  for(const a of all.filter(a=>a.id!==old?.id&&!a.archived&&a.workerId===worker.id)){
+  for(const a of all.filter(a=>a.id!==old?.id&&!a.archived&&a.status!=='rejected'&&a.workerId===worker.id)){
    const other=await db.get(key('services',a.serviceId));if(other?.status==='cancelled'||other?.archived)continue;
    if(from<Date.parse(a.endDate+'T'+a.end+':00Z')&&to>Date.parse(a.date+'T'+a.start+':00Z'))fail('Este trabajador ya tiene otro servicio en ese horario.',409);
   }
@@ -548,13 +548,16 @@ async function serviceCreateCore(db,actor,b){
 }
 export function createOfficeApi(storage,env={},ctx=null){
  /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
- const sendPush=async(actor,events)=>{try{const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);await Promise.race([job,new Promise(r=>setTimeout(r,5000))]);}catch(e){console.error('NOVA push failed',e?.name);}};
+ const sendPush=async(actor,events)=>{try{if(events.some(e=>e.kind==='offers'&&!e.prev&&e.next?.urgent)&&storage.setAlarm){try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+URGENT_EVERY)await storage.setAlarm(Date.now()+URGENT_EVERY);}catch{}}const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);await Promise.race([job,new Promise(r=>setTimeout(r,5000))]);}catch(e){console.error('NOVA push failed',e?.name);}};
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}/* v88 · sesión deslizante: caduca tras 12 h sin uso (máximo 30 días), para no echar al gestor a mitad de trabajo. */
   if(s.expires-Date.now()<SESSION_IDLE-3600000&&Date.now()-(s.createdAt||0)<SESSION_MAX){try{await storage.put(k,{...s,expires:Date.now()+SESSION_IDLE,createdAt:s.createdAt||Date.now()});}catch{}}
   return {actor:u,sessionKey:k};}
  async function session(u){const token=random();await storage.put('office/session/'+await digest(token),{userId:u.id,version:u.version,expires:Date.now()+SESSION_IDLE,createdAt:Date.now()});return reply({ok:true,user:cleanUser(u)},200,{'set-cookie':cookie(token)});}
- return async function handle(req){try{
+ /* v90 · alarma del Durable Object: recordatorios de urgentes cada 2 minutos mientras sigan sin cubrir. */
+ handle.alarm=async()=>{try{const r=await urgentReminders(storage,env,env.__pushFetch||globalThis.fetch);if(r.pending&&storage.setAlarm)await storage.setAlarm(Date.now()+URGENT_EVERY);}catch(e){console.error('NOVA urgent reminders failed',e?.name);if(storage.setAlarm)try{await storage.setAlarm(Date.now()+URGENT_EVERY)}catch{}}};
+ return handle;
+ async function handle(req){try{
   const url=new URL(req.url),op=url.pathname.slice('/api/office/'.length)||'status';
   if(!['GET','POST'].includes(req.method))fail('Método no permitido.',405);
   if(req.method==='POST'){
@@ -620,6 +623,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   if(req.method==='GET'){
    if(op==='state'&&actor.role==='manager'&&!(await storage.get('office/meta/refsBackfilled')))await storage.transaction(db=>backfillRefs(db));
    if(op==='rev')return reply({ok:true,role:actor.role,rev:Number(await storage.get('office/meta/rev')||0)});
+   if(op==='state'&&actor.role==='manager'&&storage.getAlarm){try{if(!(await storage.getAlarm())&&[...(await storage.list({prefix:'office/offers/'})).values()].some(o=>o.urgent&&o.status==='open'))await storage.setAlarm(Date.now()+5000);}catch{}}
    if(op==='state')return reply(await view(storage,actor));
    if(op==='employee-photo'){
      const workerId=text(url.searchParams.get('workerId')||actor.workerId);
@@ -1795,4 +1799,5 @@ export function createOfficeApi(storage,env={},ctx=null){
 export class OfficeState {
  constructor(ctx,env){this.api=createOfficeApi(ctx.storage,env,ctx);}
  fetch(req){return this.api(req);}
+ async alarm(){return this.api.alarm();}
 }
