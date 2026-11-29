@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v128
+
+- Las pausas solo pueden ser de horas enteras (0, 1 h, 2 h o 3 h) en Clientes, Crear servicio, puestos, bloques y horarios para facturación.
+
 ## Novedades v127
 
 - Pausa más compacta en cada línea (0 · 30m · 1h · 1h30 · 2h).
