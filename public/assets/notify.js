@@ -39,8 +39,12 @@
   every(id,ms){const t=JSON.parse(get('times')||'{}'),n=Date.now();if(t[id]&&n-t[id]<ms)return false;t[id]=n;for(const k of Object.keys(t))if(n-t[k]>86400000)delete t[k];set('times',JSON.stringify(t));return true;}
  };
  if(supported&&Notification.permission==='granted'&&get('off')!=='1')registration().then(()=>subscribePush());
- /* v103 · el service worker guarda la app en el dispositivo para que abra rápido aunque la conexión vaya lenta. */
  else if('serviceWorker' in navigator)window.addEventListener('load',()=>registration());
+ /* v119 · al volver a la app se renueva el registro de avisos de este dispositivo (como mucho cada 10 min),
+    por si el sistema lo ha caducado mientras estaba cerrada: así los siguientes avisos siguen llegando. */
+ let lastSub=Date.now();
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!supported||Notification.permission!=='granted'||get('off')==='1')return;if(Date.now()-lastSub<600000)return;lastSub=Date.now();registration().then(()=>subscribePush());});
+ /* v103 · el service worker guarda la app en el dispositivo para que abra rápido aunque la conexión vaya lenta. */
  /* v93 · Al entrar con una cuenta en un dispositivo (navegador o app instalada) se pregunta automáticamente por los avisos. */
  const app=location.pathname.startsWith('/cliente')?'NOVA Clientes':location.pathname.startsWith('/empleado')?'NOVA Crew':'NOVA Office';
  let asking=false,lastUser='';

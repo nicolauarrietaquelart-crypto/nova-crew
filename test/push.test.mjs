@@ -75,3 +75,14 @@ test('v90 · workers are told when they are removed or their shift changes; urge
  await db.put('office/assignments/a2',{id:'a2',orderLineId:'l1',workerId:'w9',status:'confirmed'});
  r=await urgentReminders(db,{},fake);assert.equal(r.pending,0,'covered → stops');
 });
+test('v119 · a push that fails for a temporary reason is retried from the alarm',async()=>{
+ const {deliver,retryPending}=await import('../src/push.mjs');
+ const db=database();let alarm=null;db.setAlarm=async t=>{alarm=t;};db.getAlarm=async()=>alarm;
+ const b=await browserSub();await db.put('office/pushSubs/u1/s1',{id:'s1',userId:'u1',endpoint:'https://push.test/abc',keys:b.sub.keys});
+ const calls=[];let status=503;const f=async url=>{calls.push(url);return new Response(null,{status});};
+ const r=await deliver(db,{},[{userIds:['u1'],title:'Hola',body:'x'}],f);
+ assert.equal(r.retries,1);assert.ok(alarm);const [k,v]=[...(await db.list({prefix:'office/pushRetry/'}))][0];
+ await db.put(k,{...v,at:Date.now()-1});status=201;
+ const left=await retryPending(db,{},f);assert.equal(calls.length,2);assert.equal(left.left,0);
+ assert.equal((await db.list({prefix:'office/pushRetry/'})).size,0);
+});

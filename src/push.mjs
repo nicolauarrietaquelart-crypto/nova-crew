@@ -68,27 +68,52 @@ export async function removeSubscription(storage, user, endpoint) {
 }
 
 /* Envía avisos. notes: [{userIds:[], title, body, url, tag, urgent}] · fetchImpl permite probarlo sin red. */
-export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch) {
+/* v119 · un aviso que falla por un problema pasajero (red, 429, 5xx del servicio de avisos) se reintenta
+   desde la alarma del Durable Object: 1, 3, 10 y 30 min. Así no se pierden avisos con la app cerrada. */
+export const RETRY_DELAYS = [60000, 180000, 600000, 1800000];
+const retryKey = id => 'office/pushRetry/' + id;
+export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch, only = null) {
   if (!notes?.length) return { sent: 0 };
   let keys; try { keys = await vapidKeys(storage, env); } catch { return { sent: 0 }; }
-  let sent = 0; const jobs = [], log = [];
+  let sent = 0, retries = 0; const jobs = [], log = [];
   for (const n of notes) for (const userId of new Set(n.userIds || [])) {
-    const subs = [...(await storage.list({ prefix: subPrefix(userId) })).values()];
+    let subs = [...(await storage.list({ prefix: subPrefix(userId) })).values()];
+    if (only) subs = subs.filter(s => s.id === only);
     for (const s of subs) jobs.push((async () => {
+      const retry = async status => {
+        const attempt = Number(n.attempt || 0);
+        if (attempt >= RETRY_DELAYS.length) return;
+        const id = (n.id || Math.random().toString(36).slice(2)) + '-' + s.id;
+        try { await storage.put(retryKey(id), { id, at: Date.now() + RETRY_DELAYS[attempt], subId: s.id, userId, status, note: { title: n.title, body: n.body, url: n.url, tag: n.tag, urgent: !!n.urgent, attempt: attempt + 1 } }); retries++; } catch {}
+      };
       try {
         const body = await encryptPayload(s, JSON.stringify({ title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent }));
-        const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
+        const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '345600', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
         let detail = ''; if (!res.ok) { try { detail = (await res.text()).slice(0, 160); } catch {} }
         log.push({ at: new Date().toISOString(), userId, title: n.title, host: new URL(s.endpoint).host, status: res.status, detail });
         if (res.status === 404 || res.status === 410) await storage.delete(subPrefix(userId) + s.id);
         else if (res.ok) sent++;
-      } catch (e) { log.push({ at: new Date().toISOString(), userId, title: n.title, host: (() => { try { return new URL(s.endpoint).host } catch { return '' } })(), status: 0, detail: String(e?.message || e).slice(0, 160) }); }
+        else if (res.status === 429 || res.status >= 500 || res.status === 0) await retry(res.status);
+      } catch (e) { await retry(0); log.push({ at: new Date().toISOString(), userId, title: n.title, host: (() => { try { return new URL(s.endpoint).host } catch { return '' } })(), status: 0, detail: String(e?.message || e).slice(0, 160) }); }
     })());
   }
   await Promise.allSettled(jobs);
+  if (retries && storage.setAlarm) { try { const cur = await storage.getAlarm?.(); if (!cur || cur > Date.now() + RETRY_DELAYS[0]) await storage.setAlarm(Date.now() + RETRY_DELAYS[0]); } catch {} }
   /* Registro de los últimos envíos (diagnóstico en la app). */
   if (log.length) { try { const prev = (await storage.get('office/pushLog')) || []; await storage.put('office/pushLog', [...log, ...prev].slice(0, 60)); } catch {} }
-  return { sent, log };
+  return { sent, log, retries };
+}
+/* Reintentos pendientes que ya tocan (los llama la alarma). Devuelve cuántos quedan. */
+export async function retryPending(storage, env, fetchImpl = globalThis.fetch) {
+  const now = Date.now(); let left = 0;
+  for (const [k, r] of await storage.list({ prefix: 'office/pushRetry/' })) {
+    if (!r || !r.note) { await storage.delete(k); continue; }
+    if (r.at > now) { left++; continue; }
+    await storage.delete(k);
+    await deliver(storage, env, [{ ...r.note, id: r.id.split('-')[0], userIds: [r.userId] }], fetchImpl, r.subId);
+  }
+  for (const r of (await storage.list({ prefix: 'office/pushRetry/' })).values()) if (r?.at > now) left++;
+  return { left };
 }
 
 /* Observa lo que se guarda en una operación y decide a quién avisar. */
@@ -149,7 +174,7 @@ export async function notesFrom(storage, actor, events) {
       /* v103 · chat de grupo del servicio: avisa a los del grupo (y a la oficina si escribe el Crew Head). */
       const g = (await serviceGroups(storage)).find(x => x.serviceId === next.serviceId);
       if (g) {
-        const n = { title: '👥 ' + g.name, body: clip((next.senderName ? next.senderName + ': ' : '') + withAtt(next.content, next.attachment)), tag: 'grp-' + next.serviceId };
+        const n = { title: '👥 ' + g.name, body: clip((next.senderName ? next.senderName + ': ' : '') + withAtt(next.content, next.attachment)), tag: 'grp-' + next.serviceId + '-' + next.id };
         add(g.members.filter(id => !managers.includes(id)), { ...n, url: '/empleado#chat=' + encodeURIComponent('g:' + next.serviceId) });
         if (next.senderRole !== 'office') add(managers, { ...n, muteKey: 'g:' + next.serviceId, muteDefault: true, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
       }

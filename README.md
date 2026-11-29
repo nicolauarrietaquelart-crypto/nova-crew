@@ -1,5 +1,12 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v119
+
+- Avisos con la app cerrada más fiables: si el servicio de avisos (Apple/Google) falla por un problema pasajero, NOVA lo reintenta a los 1, 3, 10 y 30 minutos en vez de perderlo.
+- Los avisos guardados para dispositivos apagados o sin conexión duran 4 días en lugar de 1.
+- Al volver a abrir la app se renueva el registro de avisos del dispositivo, por si el sistema lo había caducado mientras estaba cerrada.
+- Los mensajes del grupo de un servicio ya no se pisan entre sí: cada mensaje es su propio aviso.
+
 ## Novedades v118
 
 - Crew Control actualizado a la última versión; el Crew Head sigue sin poder borrar personal y Gestoría mantiene el cierre.
