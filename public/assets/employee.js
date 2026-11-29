@@ -227,7 +227,7 @@ const empGroupMsgs=id=>(state.groupMessages||[]).filter(m=>'g:'+m.serviceId===id
 function empNameOf(id){const g=empGroupOf(id);if(g)return g.name;return (state.users||[]).find(u=>u.id===id)?.name||'NOVA'}
 function empChatRows(){
  const msgs=state.messages||[],mgrs=(state.users||[]).filter(u=>u.role==='manager');
- const ids=[...new Set([...mgrs.map(u=>u.id),...msgs.map(empPeerOf)])].filter(Boolean);
+ const ids=[...new Set([...mgrs.map(u=>u.id),...msgs.map(empPeerOf)])].filter(id=>id&&id!==state.user?.id);
  const groups=(state.serviceChats||[]).map(g=>{const id='g:'+g.serviceId,t=empGroupMsgs(id),l=t.at(-1),seen=empSeenFor(id);return {id,group:true,name:g.name,last:l?{senderId:l.senderId,content:(l.senderId===state.user.id?'':(l.senderName||'')+': ')+WaChat.preview(l.content,l.attachment),createdAt:l.createdAt}:{senderId:'',content:'Grupo del servicio',createdAt:g.firstDay?g.firstDay+'T00:00:00':''},unread:t.filter(m=>m.senderId!==state.user.id&&m.createdAt>seen).length};});
  return [...groups,...ids.map(id=>{const t=msgs.filter(m=>empPeerOf(m)===id),last=t.at(-1),seen=empSeenFor(id);return {id,name:empNameOf(id),last,unread:t.filter(m=>m.senderId===id&&m.createdAt>seen).length};})]
   .sort((x,y)=>String(y.last?.createdAt||'').localeCompare(String(x.last?.createdAt||''))||x.name.localeCompare(y.name));

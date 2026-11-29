@@ -106,6 +106,8 @@ async function chatAttachment(db,actor,id){
  return {id:f.id,name:f.name,mime:f.mime,size:f.size,kind:f.kind,...(f.duration?{duration:f.duration}:{})};
 }
 const catOrder=r=>{const n=String(r||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');return n.includes('crewhead')?0:n.includes('forklift')?1:n.includes('handc1')?2:n.includes('handb')?3:n.includes('handm')?4:n.includes('handa')?5:6;};
+/* v116 · la ficha de trabajador de la gente de oficina solo abre CREW HEAD y Coordinador de personal (sin HAND ni Steelhand). */
+async function officeWorkerCategories(db){const names=[...new Set((await tariffCatalog(db)).filter(t=>t.active!==false&&/crewhead|coordinador/.test(String(t.name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/g,''))).map(t=>t.name))];return names.length?names:['CREW HEAD'];}
 const roleKey=r=>String(r||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
 const groupExcluded=r=>{const n=roleKey(r);return n.includes('catering')||n.includes('runner');};
 export async function serviceGroups(db){
@@ -599,6 +601,14 @@ export function createOfficeApi(storage,env={},ctx=null){
  /* v104 · PRUEBAS, una sola vez (no es una regla): disponibilidad total para todos los trabajadores que existen hoy.
     Semanal de lunes a domingo 00:00–24:00 y los días ya marcados desde hoy pasan a disponibles todo el día.
     Copia de lo anterior en office/system/oneoff/avail-total-backup por si hay que deshacerlo. Los trabajadores nuevos no se tocan. */
+ let officeCatsDone=false;
+ /* v116 · una vez: las fichas de trabajador ya enlazadas a usuarios de oficina pasan a solo CREW HEAD / Coordinador de personal. */
+ async function oneOffOfficeCats(){
+  if(officeCatsDone||globalThis.NOVA_SKIP_ONEOFF)return;officeCatsDone=true;const F='office/system/oneoff/office-cats-v116';if(await storage.get(F))return;
+  await storage.transaction(async db=>{if(await db.get(F))return;const cats=await officeWorkerCategories(db);let n=0;
+   for(const u of await rows(db,'users')){if(u.role!=='manager'||!u.workerId)continue;const w=await db.get(key('workers',u.workerId));if(!w||w.officeCatsApplied)continue;await db.put(key('workers',w.id),{...w,categories:cats,defaultCatsApplied:true,officeCatsApplied:true,revision:(w.revision||0)+1,updatedAt:now()});n++;}
+   await db.put(F,{at:now(),workers:n});});
+ }
  let oneOffDone=false;
  async function oneOffAvailability(){
   if(oneOffDone||globalThis.NOVA_SKIP_ONEOFF)return;oneOffDone=true;const F='office/system/oneoff/avail-total-20261129';if(await storage.get(F))return;
@@ -668,6 +678,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    return session(u);
   }
   try{await oneOffAvailability();}catch(e){oneOffDone=false;}
+  try{await oneOffOfficeCats();}catch(e){officeCatsDone=false;}
   let {actor,sessionKey}=await auth(req);
   /* v114 · «Modo trabajador»: un usuario de oficina con ficha de trabajador usa NOVA Crew con su misma cuenta.
      NOVA Crew envía x-nova-mode: worker y aquí actúa con permisos de trabajador (nunca más permisos). */
@@ -904,7 +915,9 @@ export function createOfficeApi(storage,env={},ctx=null){
      /* v114 · crea (o devuelve) la ficha de trabajador del usuario de oficina para el «Modo trabajador». */
      managerOnly(actor);const u=await record(db,'users',actor.id);
      if(u.workerId){const w=await db.get(key('workers',u.workerId));if(w&&!w.archived)return {workerId:w.id,created:false};}
-     const w=await saveEntity(db,actor,'workers',{name:u.name||u.username,specialty:'HAND B',costRate:0,createAccess:false,phone:u.phone||'',email:u.email||''});
+     const cats=await officeWorkerCategories(db);
+     const w0=await saveEntity(db,actor,'workers',{name:u.name||u.username,specialty:cats[0],costRate:0,createAccess:false,phone:u.phone||'',email:u.email||'',categories:cats});
+     const w={...w0,categories:cats,defaultCatsApplied:true,officeCatsApplied:true};await db.put(key('workers',w.id),w);
      await db.put(key('users',u.id),{...u,workerId:w.id,revision:(u.revision||0)+1,updatedAt:now()});
      await audit(db,actor,'worker-mode-link','users',u.id,'Ficha '+w.id);return {workerId:w.id,created:true};
     }

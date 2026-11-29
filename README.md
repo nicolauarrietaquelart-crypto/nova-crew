@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v116
+
+- La ficha de trabajador de la gente de oficina (Modo trabajador) solo tiene abiertas CREW HEAD y Coordinador de personal (HAND y Steelhand cerradas); se aplica también a las fichas ya creadas.
+- NOVA Crew: en Mensajes ya no aparece una conversación contigo mismo.
+- NOVA Office: los bloques de la barra lateral siempre caben en el ancho (sin barra de desplazamiento lateral) y se quita «Próximos servicios» del Inicio.
+
 ## Novedades v115
 
 - Barra lateral de NOVA Office: bloques y textos más pequeños; los nombres largos caben en dos líneas sin cortarse.
