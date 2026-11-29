@@ -3,7 +3,20 @@
 <head>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://www.grupopennywise.com">
+<link rel="preload" as="image" href="https://www.grupopennywise.com/wp-content/uploads/2026/10/DSC00015-copy.jpg" fetchpriority="high">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+<style id="crew-first-paint">
+/* Primer pintado: fondo oscuro (no gris) mientras llega la foto del acceso. */
+/* El botón de tema con su aspecto final desde el primer pintado */
+.crew-theme-toggle{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:0 0 38px;margin-left:auto;margin-right:8px;
+ border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;padding:0;box-shadow:none}
+.crew-theme-toggle .crew-theme-sun{display:none}
+html.crew-dark .crew-theme-toggle .crew-theme-sun{display:block}
+html.crew-dark .crew-theme-toggle .crew-theme-moon{display:none}
+html.crew-on-start,html.crew-on-start body.crew-on-start{background:#101114!important;background-image:radial-gradient(900px 420px at 50% 0%,rgba(245,130,32,.10),transparent 70%)!important}
+</style>
   <base target="_top">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7218,7 +7231,8 @@ body > .modal:not(.hidden){
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Crew Control">
-<link rel="icon" type="image/png" href="/crew-control/icon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="/crew-control/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/crew-control/icon.svg">
 <link rel="apple-touch-icon" href="/crew-control/icon.svg">
 <style id="crew-mobile-bottom-v11238">
 @media(max-width:900px){
@@ -8085,10 +8099,19 @@ select.status[data-status-worker].status-NO-PRESENTADO{
  position:fixed!important;inset:-24px!important;z-index:0!important;
  pointer-events:none!important;opacity:0;
  background-position:center;background-size:cover;background-repeat:no-repeat;
- filter:blur(12px);transform:scale(1.04);
- transition:opacity 2.6s cubic-bezier(.45,0,.55,1);
+ filter:blur(10px);transform:scale(1.06);
+ transition:opacity 1.6s cubic-bezier(.4,0,.2,1);
+ will-change:opacity,transform;backface-visibility:hidden;
  visibility:hidden;
 }
+/* Zoom lento mientras la foto está visible (solo transform: lo hace la GPU) */
+@media(prefers-reduced-motion:no-preference){
+ body.crew-on-start .crew-access-photo-slide.is-drifting{animation:crewPhotoDrift 9s linear forwards}
+ /* Entrada suave de la tarjeta de acceso */
+ body.crew-on-start #startScreen:not(.hidden){animation:crewAccessCardIn .55s cubic-bezier(.2,.8,.2,1) both}
+ @keyframes crewAccessCardIn{from{opacity:0;transform:translate3d(0,14px,0) scale(.985)}to{opacity:1;transform:none}}
+}
+@keyframes crewPhotoDrift{from{transform:scale(1.06)}to{transform:scale(1.13)}}
 body:not(.crew-on-start) .crew-access-photo-slide{display:none!important}
 body.crew-on-start .crew-access-photo-slide{visibility:visible}
 body.crew-on-start .crew-access-photo-slide.is-active{opacity:1}
@@ -9718,7 +9741,7 @@ html body #personnelGroups details.work-group > .table-wrap > table .crew-flex-s
 </style>
 <style id="crew-linked-work-plan-style">.crew-linked-add{display:flex;gap:8px;margin:12px 0}.crew-linked-add select{flex:1;min-width:0}.crew-linked-chips{display:flex;flex-wrap:wrap;gap:6px}.crew-linked-chips span{border:1px solid #ddd;border-radius:20px;padding:5px 9px;font-size:12px}.crew-linked-chips button{border:0;background:transparent;cursor:pointer}</style>
 <style id="crew-pause-summary-card-click-v114">#crewPausePeopleModal .crew-pause-person{cursor:pointer}#crewPausePeopleModal .crew-pause-person:has(input:checked){border-color:#ff7a14!important;background:#fff7f0!important}#crewPausePeopleModal .crew-pause-person input{accent-color:#ff7a14!important}.crew-pause-existing-time{display:inline-block;margin-left:8px}.crew-pause-team-summary{display:block;font-size:11px!important;color:#777!important;line-height:1.4}</style>
-<link rel="stylesheet" href="/crew-control/pause-return.css">
+
 <style>.crew-assign-personnel{position:relative;display:inline-flex}.crew-assign-personnel-menu{position:absolute;bottom:calc(100% + 8px);left:0;z-index:100;background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px;box-shadow:0 12px 30px #0002;min-width:245px;display:grid;gap:8px}.crew-assign-personnel-menu[hidden]{display:none!important}.crew-assign-personnel-menu select{width:100%;min-width:0}@media(max-width:700px){.crew-assign-personnel-menu{left:auto;right:0;max-width:calc(100vw - 32px)}}</style>
 <style id="crew-linked-work-list-style">
 .crew-linked-work-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff3e8;border:1px solid #e8c5a5;border-bottom:0;border-radius:13px 13px 0 0;padding:12px 17px;margin-top:12px}
@@ -11147,10 +11170,12 @@ body.crew-day-closed #initialPdfUploadPanel .file-button{pointer-events:none;opa
 .crew-pdf-review-footer{display:flex;justify-content:flex-end;gap:8px;padding-top:8px}
 @media(max-width:460px){.crew-pdf-review-person{align-items:flex-start;flex-direction:column}.crew-pdf-review-options{align-self:stretch}.crew-pdf-review-options button{flex:1}}
 </style>
-<link rel="stylesheet" href="/crew-control/nova-bridge.css?v=95">
+<link rel="stylesheet" href="/crew-control/pause-return.css">
+<link rel="stylesheet" href="/crew-control/service-tools.css?v=9">
+<link rel="stylesheet" href="/crew-control/nova-bridge.css?v=118">
 </head>
 <body class="crew-on-start">
-<div class="crew-access-photo-slide is-active" id="crewAccessPhotoA" aria-hidden="true" style="background-image:url('https://www.grupopennywise.com/wp-content/uploads/2026/10/DSC00015-copy.jpg')"></div>
+<div class="crew-access-photo-slide" id="crewAccessPhotoA" aria-hidden="true"></div>
 <div class="crew-access-photo-slide" id="crewAccessPhotoB" aria-hidden="true"></div>
 
   <button type="button" id="sidebarEdgeToggleBtn" class="sidebar-edge-toggle-v11225" onclick="toggleOperationalSidebar()" title="Mostrar panel" aria-label="Mostrar panel">
@@ -11604,6 +11629,7 @@ body.crew-day-closed #initialPdfUploadPanel .file-button{pointer-events:none;opa
             <button class="danger" onclick="deleteCurrentWorker()">Eliminar trabajador</button>
             <button class="secondary" onclick="openIncidentModal(state.modalWorkerId)">Incidencia</button>
             <button class="secondary" onclick="openIncidentModal(state.modalWorkerId,'CAMBIO_CATEGORIA')">Cambiar categoría</button>
+            <button class="secondary" onclick="crewPickWorkType(this,[state.modalWorkerId])">Cambiar servicio</button>
             <button class="secondary" onclick="openWorkerHistory(state.modalWorkerId)">Historial</button>
           </div>
           <div class="service-actions">
@@ -11722,6 +11748,11 @@ body.crew-day-closed #initialPdfUploadPanel .file-button{pointer-events:none;opa
               <option value="PRESENTE">PRESENTE</option>
               <option value="NO PRESENTADO">NO PRESENTADO</option>
             </select>
+          </div>
+
+          <div>
+            <label class="field">Tipo de servicio</label>
+            <button type="button" class="secondary crew-bulk-worktype-btn" id="bulkWorkTypeBtn" onclick="crewPickWorkType(this,[...state.selected])">Cambiar tipo de servicio…</button>
           </div>
 
           <div>
@@ -13579,6 +13610,10 @@ async function crewD1Dispatch(method,args){
       if(w.especialidad && !oldWorker.manualSpecialtyOverride){
         merged.especialidad=w.especialidad;
       }
+      // A worker moved by hand to another type of service stays there.
+      if(oldWorker.manualWorkTypeOverride){
+        merged.trabajo=oldWorker.trabajo;merged.blockId=oldWorker.blockId;merged.blockLabel=oldWorker.blockLabel;
+      }
       if(merged.isCoordinator===undefined)merged.isCoordinator=w.isCoordinator;
       if(merged.isReserve===undefined)merged.isReserve=w.isReserve;
       // Even an intentionally unassigned worker must remain unassigned.
@@ -13660,6 +13695,30 @@ async function crewD1Dispatch(method,args){
     // A structure save changes only the structure, not the worker roster.
     const scenarios=args[1]||[],teams=args[2]||[];
     return crewSaveLatest(code,remote=>({...remote,scenarios,teams}));
+  }
+  if(method==='changeWorkersWorkType'){
+    // Move workers to another type of service in one atomic save on the
+    // latest D1 revision. The worker keeps status, team, times and ratings.
+    const payload=args[1]||{};
+    const ids=new Set((payload.workerIds||[]).map(String));
+    const trabajo=String(payload.trabajo||'').trim().toUpperCase().replace(/\s+/g,' ');
+    if(!ids.size)throw new Error('Selecciona al menos una persona.');
+    if(!trabajo)throw new Error('Indica el tipo de servicio.');
+    return crewSaveLatest(code,remote=>{
+      let found=0;
+      const workers=(remote.workers||[]).map(w=>{
+        if(!ids.has(String(w.id)))return w;
+        found++;
+        if(remote.closedDays&&crewDayClosed(remote,w.serviceDate))throw new Error('Día cerrado: no se puede cambiar el tipo de servicio.');
+        if(normalize(w.trabajo)===normalize(trabajo))return w;
+        const times={...(w._fieldTimes||{})};
+        times.trabajo=Number(times.trabajo||0)+1;
+        return {...w,trabajo,blockId:'CAMBIO_'+w.id,blockLabel:trabajo,
+          manualWorkTypeOverride:true,previousTrabajo:w.previousTrabajo||w.trabajo,_fieldTimes:times};
+      });
+      if(found!==ids.size)throw new Error('Algún trabajador ya no existe en el servicio. Recarga e inténtalo de nuevo.');
+      return {...remote,workers};
+    });
   }
   if(method==='saveWorkerChanges'){
     const changes=(args[1]||[]).filter(x=>x&&x.workerId);
@@ -19538,6 +19597,89 @@ function crewMobileBulkToggleSelection(){
   const sub=document.getElementById('bulkChangesSub');
   if(sub)sub.textContent=state.selected.size+' trabajadores seleccionados';
 }
+// ---- Cambiar tipo de servicio ------------------------------------------
+function crewServiceWorkTypes(day){
+  const set=new Map();
+  for(const w of state.service?.workers||[]){
+    if(day&&w.serviceDate!==day)continue;
+    const t=String(w.trabajo||'').trim();if(t&&!set.has(normalize(t)))set.set(normalize(t),t);
+  }
+  for(const t of state.service?.workOrder||[])if(t&&!set.has(normalize(t)))set.set(normalize(t),String(t));
+  return orderedWorkTypes([...set.values()]);
+}
+let crewWorkTypeMenu=null;
+function crewCloseWorkTypeMenu(){if(crewWorkTypeMenu){crewWorkTypeMenu.remove();crewWorkTypeMenu=null;}}
+function crewPickWorkType(anchor,workerIds){
+  crewCloseWorkTypeMenu();
+  const ids=(workerIds||[]).map(String).filter(Boolean);
+  if(!state.service||!ids.length){alert('Selecciona al menos una persona.');return;}
+  if(!crewCanEditWorkerIds(ids))return;
+  const workers=ids.map(id=>(state.service.workers||[]).find(w=>String(w.id)===id)).filter(Boolean);
+  const current=new Set(workers.map(w=>normalize(w.trabajo)));
+  const day=workers.length&&workers.every(w=>w.serviceDate===workers[0].serviceDate)?workers[0].serviceDate:'';
+  const menu=document.createElement('div');
+  menu.className='crew-status-menu crew-worktype-menu';menu.setAttribute('role','menu');
+  const title=document.createElement('div');title.className='crew-status-menu-title';
+  title.textContent='Mover '+(ids.length===1?'a':ids.length+' personas a');menu.append(title);
+  const addOption=(label,value,isCurrent)=>{
+    const b=document.createElement('button');b.type='button';b.className='crew-status-option';
+    b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(Boolean(isCurrent)));
+    b.innerHTML='<span class="crew-team-swatch none"></span><span class="crew-status-label"></span><svg class="crew-status-tick" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>';
+    b.querySelector('.crew-status-label').textContent=label;
+    if(isCurrent)b.disabled=true;
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();crewCloseWorkTypeMenu();if(value)crewApplyWorkType(ids,value);else{
+      const typed=prompt('Nombre del nuevo tipo de servicio:','');
+      if(typed&&typed.trim())crewApplyWorkType(ids,typed);
+    }});
+    menu.append(b);
+  };
+  for(const t of crewServiceWorkTypes(day))addOption(t,t,current.size===1&&current.has(normalize(t)));
+  const sep=document.createElement('div');sep.className='crew-status-group';sep.textContent='Otro';menu.append(sep);
+  addOption('Nuevo tipo de servicio…','',false);
+  document.body.append(menu);crewWorkTypeMenu=menu;
+  const r=anchor.getBoundingClientRect(),mw=menu.offsetWidth,mh=menu.offsetHeight;
+  let top=r.bottom+5;if(top+mh>innerHeight-8&&r.top-5-mh>8)top=r.top-5-mh;
+  menu.style.left=Math.min(Math.max(8,r.left),innerWidth-mw-8)+'px';menu.style.top=Math.max(8,Math.min(top,innerHeight-mh-8))+'px';
+  (menu.querySelector('.crew-status-option:not(:disabled)'))?.focus({preventScroll:true});
+  menu.addEventListener('keydown',e=>{
+    const items=[...menu.querySelectorAll('.crew-status-option:not(:disabled)')];const i=items.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'){e.preventDefault();items[(i+1)%items.length]?.focus();}
+    else if(e.key==='ArrowUp'){e.preventDefault();items[(i-1+items.length)%items.length]?.focus();}
+    else if(e.key==='Escape'){e.preventDefault();crewCloseWorkTypeMenu();anchor.focus();}
+  });
+  setTimeout(()=>document.addEventListener('pointerdown',function away(e){
+    if(crewWorkTypeMenu&&!crewWorkTypeMenu.contains(e.target)){crewCloseWorkTypeMenu();}
+    if(!crewWorkTypeMenu)document.removeEventListener('pointerdown',away,true);
+  },true),0);
+}
+let crewWorkTypeSaving=false;
+async function crewApplyWorkType(ids,trabajo){
+  const target=String(trabajo||'').trim().toUpperCase().replace(/\s+/g,' ');
+  if(!target||crewWorkTypeSaving||!state.service)return;
+  if(!navigator.onLine){alert('Recupera la conexión para cambiar el tipo de servicio.');return;}
+  const pending=crewCurrentWorkerJournal(state.service.code)||{};
+  if(ids.some(id=>pending[id])){alert('Hay cambios de estas personas pendientes de sincronizar. Espera a que se guarden e inténtalo de nuevo.');return;}
+  const workers=ids.map(id=>(state.service.workers||[]).find(w=>String(w.id)===String(id))).filter(Boolean);
+  const names=workers.length===1?workers[0].personal:workers.length+' personas';
+  const hidden=(state.service.hiddenWorkTypes||[]).some(t=>normalize(t)===normalize(target));
+  if(!confirm(`¿Mover ${names} a ${target}?\n\nSe mantienen el estado, el equipo, las horas y las valoraciones.`+(hidden?`\n\nAviso: ${target} está oculto en la lista.`:'')))return;
+  const code=state.service.code;
+  crewWorkTypeSaving=true;setSaveState('Cambiando tipo de servicio…','saving');
+  try{
+    const saved=await new Promise((resolve,reject)=>backend.run.withSuccessHandler(resolve).withFailureHandler(reject).changeWorkersWorkType(code,{workerIds:ids,trabajo:target}));
+    if(state.service?.code!==code)return;
+    state.service=crewRestoreLocalEdits(saved);
+    ids.forEach(id=>state.selected.delete(String(id)));
+    crewCacheRoster();
+    closeBulkChangesModal();
+    if(state.modalWorkerId&&ids.includes(String(state.modalWorkerId))&&typeof closeWorkerModal==='function')closeWorkerModal();
+    renderPersonnel();renderStats();updateGroupSummaries();renderOperationalAlerts();updateSelectedCounter();
+    setSaveState('Sincronizado','saved');
+  }catch(error){
+    setSaveState('Error','error');alert(errorMessage(error));
+  }finally{crewWorkTypeSaving=false;}
+}
+
 function openBulkChangesModal(allowEmpty=false){
   if(!state.selected.size && !allowEmpty){
     alert('Selecciona al menos una persona.');
@@ -21961,6 +22103,11 @@ async function notifyClosedServiceWhatsApp(person){
 }
 </script>
 <script id="crew-access-photo-carousel">
+/* Fotos del acceso:
+   - La primera aparece con un fundido cuando ya está descargada (sin saltos).
+   - Las demás se descargan de una en una, después de cargar la página, para
+     no competir con la app; cada una se muestra solo cuando está lista.
+   - Fundido de 1,6 s con un zoom lento; en pausa si la pestaña no se ve. */
 (() => {
  const photos = [
   'https://www.grupopennywise.com/wp-content/uploads/2026/10/DSC00015-copy.jpg',
@@ -21968,46 +22115,49 @@ async function notifyClosedServiceWhatsApp(person){
   'https://www.grupopennywise.com/wp-content/uploads/2026/10/image-29.png',
   'https://www.grupopennywise.com/wp-content/uploads/2026/10/DSC00055-copy.jpg'
  ];
+ const HOLD = 7000, FADE = 1600;
  const layers = [document.getElementById('crewAccessPhotoA'), document.getElementById('crewAccessPhotoB')];
  if(layers.some(layer => !layer)) return;
- const imageLoads = photos.map(src => {
-  const img = new Image();
-  img.src = src;
-  return img.decode ? img.decode().then(() => true).catch(() => false)
-    : new Promise(resolve => {
-      if(img.complete) return resolve(img.naturalWidth > 0);
-      img.onload = () => resolve(true);
-      img.onerror = () => resolve(false);
-    });
- });
- let current = 0, visible = 0, changing = false;
- window.setInterval(async () => {
-  const start = document.getElementById('startScreen');
-  if(changing || !start || start.classList.contains('hidden') || document.hidden) return;
-  changing = true;
-  try {
-   // Do not reveal the next slide until its image has fully loaded/decoded.
-   let next = (current + 1) % photos.length;
-   let found = false;
-   for(let attempts = 0; attempts < photos.length - 1; attempts++) {
-    if(await imageLoads[next]) { found = true; break; }
-    next = (next + 1) % photos.length;
+ const ready = new Map();
+ function load(src){
+  if(!ready.has(src)) ready.set(src, new Promise(resolve => {
+   const img = new Image();
+   img.decoding = 'async';
+   img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(true));
+   img.onerror = () => resolve(false);
+   img.src = src;
+  }));
+  return ready.get(src);
+ }
+ const onStart = () => { const start = document.getElementById('startScreen'); return start && !start.classList.contains('hidden') && !document.hidden; };
+ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+ let visible = 0, current = -1;
+ function show(index){
+  const incoming = current < 0 ? 0 : 1 - visible;
+  const layer = layers[incoming];
+  layer.style.backgroundImage = 'url("' + photos[index] + '")';
+  layer.classList.remove('is-active','is-drifting'); void layer.offsetWidth;
+  layer.classList.add('is-active','is-drifting');
+  if(current >= 0) layers[visible].classList.remove('is-active');
+  visible = incoming; current = index;
+ }
+ async function run(){
+  if(await load(photos[0])) show(0);
+  await new Promise(resolve => document.readyState === 'complete' ? resolve() : addEventListener('load', resolve, {once:true}));
+  for(;;){
+   await wait(HOLD);
+   while(!onStart()) await wait(1000);
+   let next = (current + 1) % photos.length, ok = false;
+   for(let tries = 0; tries < photos.length && !ok; tries++){
+    ok = await load(photos[next]);
+    if(!ok) next = (next + 1) % photos.length;
    }
-   if(!found || start.classList.contains('hidden') || document.hidden) return;
-   const incoming = 1 - visible;
-   const nextLayer = layers[incoming];
-   nextLayer.style.backgroundImage = 'url("' + photos[next] + '")';
-   // Crossfade both layers at once; the outgoing slide becomes fully transparent
-   // before its background URL is ever reused on the following cycle.
-   nextLayer.classList.add('is-active');
-   layers[visible].classList.remove('is-active');
-   await new Promise(resolve => window.setTimeout(resolve, 2700));
-   current = next;
-   visible = incoming;
-  } finally {
-   changing = false;
+   if(!ok || next === current) continue;
+   show(next);
+   await wait(FADE);
   }
- }, 4000);
+ }
+ run();
 })();
 </script>
 <script id="crew-mobile-touch-polish">
@@ -22242,7 +22392,165 @@ document.addEventListener('keydown',event=>{
  }
 }
 </style>
-<link rel="stylesheet" href="/crew-control/service-tools.css?v=9">
+
+<style id="crew-status-menu-v1">
+/* Menús propios para estado y equipo (sustituyen la lista nativa) */
+.crew-status-menu{position:fixed;z-index:2147483000;min-width:190px;max-width:280px;max-height:min(60vh,420px);overflow:auto;padding:5px;border-radius:13px;
+ background:#fff;border:1px solid rgba(17,18,20,.08);box-shadow:0 14px 40px rgba(17,18,20,.16),0 2px 6px rgba(17,18,20,.06);
+ font-family:inherit;transform-origin:var(--crew-status-origin,top left);animation:crewStatusMenuIn .12s ease-out;overscroll-behavior:contain}
+@keyframes crewStatusMenuIn{from{opacity:0;transform:scale(.97) translateY(-3px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.crew-status-menu{animation:none}}
+.crew-status-menu-title{padding:6px 9px 4px;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8a8f98}
+.crew-status-group{padding:8px 9px 3px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8a8f98;border-top:1px solid rgba(17,18,20,.06);margin-top:3px}
+.crew-status-option{display:flex;align-items:center;gap:9px;width:100%;margin:0;padding:6px 8px;border:0;border-radius:9px;min-height:0;
+ background:transparent;color:#17181b;font:inherit;font-size:12.5px;font-weight:700;letter-spacing:.01em;text-align:left;cursor:pointer;box-shadow:none;text-transform:none}
+.crew-status-option:hover,.crew-status-option:focus-visible{background:#f4f4f2;outline:none}
+.crew-status-option[aria-checked="true"]{background:var(--crew-status-tint,#f4f4f2)}
+.crew-status-dot{flex:0 0 24px;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+ background:var(--crew-status-tint);color:var(--crew-status-color)}
+.crew-status-dot svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.crew-team-swatch{flex:0 0 14px;width:14px;height:14px;border-radius:50%;margin:0 5px;background:var(--crew-team-color,#bbb);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.crew-team-swatch.none{background:transparent;box-shadow:inset 0 0 0 1.5px #a0a4ac;border:0}
+.crew-status-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crew-status-tick{flex:0 0 14px;width:14px;height:14px;stroke:var(--crew-status-color,#ff7a14);fill:none;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.crew-status-option[aria-checked="true"] .crew-status-tick{opacity:1}
+.crew-status-option[data-value="PENDIENTE"]{--crew-status-color:#6b7079;--crew-status-tint:#f0f0ee}
+.crew-status-option[data-value="CONTACTADO"]{--crew-status-color:#e06a00;--crew-status-tint:#fff1e3}
+.crew-status-option[data-value="PRESENTE"]{--crew-status-color:#17924f;--crew-status-tint:#e6f6ec}
+.crew-status-option[data-value="NO PRESENTADO"]{--crew-status-color:#d23a3a;--crew-status-tint:#fdeaea}
+select.status,select[data-team-worker],#workerModal select,#bulkChangesModal select{cursor:pointer}
+.crew-status-option:disabled{opacity:.45;cursor:default}
+.crew-bulk-worktype-btn{width:100%;justify-content:flex-start;text-align:left}
+.crew-status-menu{z-index:2147483600}
+html.crew-dark .crew-status-menu{background:#1e1f23;border-color:#3a3d44;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+html.crew-dark :is(.crew-status-menu-title,.crew-status-group){color:#7d828b}
+html.crew-dark .crew-status-group{border-top-color:#2d2f35}
+html.crew-dark .crew-status-option{color:#ececee}
+html.crew-dark .crew-status-option:hover,html.crew-dark .crew-status-option:focus-visible{background:#26282d}
+html.crew-dark .crew-status-option[aria-checked="true"]:not([data-value="PENDIENTE"]):not([data-value="CONTACTADO"]):not([data-value="PRESENTE"]):not([data-value="NO PRESENTADO"]){background:rgba(255,138,43,.14)}
+html.crew-dark .crew-status-option[data-value="PENDIENTE"]{--crew-status-color:#c9ccd2;--crew-status-tint:#2b2d33}
+html.crew-dark .crew-status-option[data-value="CONTACTADO"]{--crew-status-color:#ff9a45;--crew-status-tint:rgba(255,140,40,.16)}
+html.crew-dark .crew-status-option[data-value="PRESENTE"]{--crew-status-color:#5fd598;--crew-status-tint:rgba(46,170,100,.18)}
+html.crew-dark .crew-status-option[data-value="NO PRESENTADO"]{--crew-status-color:#ff8f8f;--crew-status-tint:rgba(225,70,70,.18)}
+html.crew-dark .crew-team-swatch.none{box-shadow:inset 0 0 0 1.5px #6b7079}
+</style>
+<script id="crew-status-menu-script">
+/* Al tocar un selector de estado o de equipo se abre este menú en lugar de
+   la lista nativa. Al elegir se cambia el <select> y se lanza su "change",
+   así que el guardado y la sincronización siguen funcionando igual. */
+(()=>{
+ const ICONS={
+  'PENDIENTE':'<path d="M6 12h12"/>',
+  'CONTACTADO':'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/>',
+  'PRESENTE':'<path d="m5 12 5 5L20 7"/>',
+  'NO PRESENTADO':'<path d="M18 6 6 18M6 6l12 12"/>'
+ };
+ const TICK='<svg class="crew-status-tick" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg>';
+ let menu=null,current=null,justOpened=0;
+ // Selects handled: state (select.status), team (data-team-worker) and every
+ // single-choice select inside the worker card and the bulk-edit dialog.
+ const kindOf=el=>{
+  if(!(el instanceof HTMLSelectElement)||el.multiple||el.size>1)return '';
+  if(el.classList.contains('status'))return 'status';
+  if(el.hasAttribute('data-team-worker'))return 'team';
+  if(el.closest('#workerModal,#bulkChangesModal'))return 'generic';
+  return '';
+ };
+ function fieldLabel(select){
+  const own=select.labels?.[0]?.textContent;
+  if(own)return own.trim();
+  for(let n=select.previousElementSibling;n;n=n.previousElementSibling)if(n.matches('label,.field'))return n.textContent.trim();
+  const box=select.parentElement?.querySelector(':scope > label, :scope > .field');
+  return box?box.textContent.trim():'';
+ }
+ function teamColor(id){
+  try{const t=(state.service?.teams||[]).find(x=>String(x.id)===String(id));return t?.colorHex||'';}catch{return '';}
+ }
+ function optionButton(opt,select,kind){
+  const b=document.createElement('button');
+  b.type='button';b.className='crew-status-option';
+  if(opt.disabled)b.disabled=true;
+  b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(opt.value===select.value));
+  let lead='';
+  const swatch=c=>'<span class="crew-team-swatch'+(c?'':' none')+'"'+(c?' style="--crew-team-color:'+c.replace(/[^#\w(),.\s%-]/g,'')+'"':'')+'></span>';
+  if(kind==='status'||(kind==='generic'&&ICONS[opt.value])){
+   b.dataset.value=opt.value;
+   lead='<span class="crew-status-dot"><svg viewBox="0 0 24 24">'+(ICONS[opt.value]||'')+'</svg></span>';
+  }else if(kind==='team')lead=swatch(opt.value?teamColor(opt.value):'');
+  else if(kind==='generic'&&opt.value&&teamColor(opt.value))lead=swatch(teamColor(opt.value));
+  b.innerHTML=lead+'<span class="crew-status-label"></span>'+TICK;
+  b.querySelector('.crew-status-label').textContent=opt.textContent.trim();
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();choose(opt.value);});
+  return b;
+ }
+ function build(select,kind){
+  const m=document.createElement('div');
+  m.className='crew-status-menu';m.setAttribute('role','menu');
+  const titleText=kind==='status'?'Estado':kind==='team'?'Equipo':fieldLabel(select);
+  if(titleText){const title=document.createElement('div');title.className='crew-status-menu-title';title.textContent=titleText;m.append(title);}
+  const groups=select.querySelectorAll('optgroup').length;
+  for(const child of select.children){
+   if(child.tagName==='OPTGROUP'){
+    if(groups>1){const g=document.createElement('div');g.className='crew-status-group';g.textContent=child.label;m.append(g);}
+    for(const opt of child.children)if(!opt.hidden)m.append(optionButton(opt,select,kind));
+   }else if(child.tagName==='OPTION'&&!child.hidden)m.append(optionButton(child,select,kind));
+  }
+  m.addEventListener('keydown',e=>{
+   const items=[...m.querySelectorAll('.crew-status-option')];const i=items.indexOf(document.activeElement);
+   if(e.key==='ArrowDown'){e.preventDefault();items[(i+1)%items.length].focus();}
+   else if(e.key==='ArrowUp'){e.preventDefault();items[(i-1+items.length)%items.length].focus();}
+   else if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();close(true);}
+  });
+  return m;
+ }
+ function place(select){
+  const r=select.getBoundingClientRect(),mw=menu.offsetWidth,mh=menu.offsetHeight,gap=5,vw=innerWidth,vh=innerHeight;
+  let left=Math.min(Math.max(8,r.left),vw-mw-8),top=r.bottom+gap,origin='top left';
+  if(top+mh>vh-8&&r.top-gap-mh>8){top=r.top-gap-mh;origin='bottom left';}
+  top=Math.max(8,Math.min(top,vh-mh-8));
+  menu.style.left=left+'px';menu.style.top=top+'px';menu.style.setProperty('--crew-status-origin',origin);
+  menu.style.minWidth=Math.max(190,Math.min(280,r.width))+'px';
+ }
+ function open(select){
+  close(false);
+  const kind=kindOf(select);
+  if(!kind||select.disabled)return;
+  current=select;menu=build(select,kind);document.body.append(menu);place(select);justOpened=Date.now();
+  const checked=menu.querySelector('[aria-checked="true"]')||menu.querySelector('.crew-status-option');
+  checked?.focus({preventScroll:true});checked?.scrollIntoView({block:'nearest'});
+ }
+ function close(refocus){
+  if(menu){menu.remove();menu=null;}
+  if(refocus&&current)try{current.focus({preventScroll:true});}catch{}
+  current=null;
+ }
+ function choose(value){
+  const select=current;close(false);
+  if(!select||select.value===value)return;
+  select.value=value;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ const usable=el=>kindOf(el)&&!el.disabled;
+ function intercept(e){
+  const select=e.target;
+  if(!usable(select))return;
+  e.preventDefault();e.stopPropagation();
+  if(menu&&current===select){close(false);return;}
+  open(select);
+ }
+ document.addEventListener('mousedown',intercept,true);
+ document.addEventListener('touchstart',e=>{if(usable(e.target))e.preventDefault();},{capture:true,passive:false});
+ document.addEventListener('touchend',e=>{if(usable(e.target))intercept(e);},{capture:true,passive:false});
+ document.addEventListener('click',e=>{if(kindOf(e.target)){e.preventDefault();e.stopPropagation();}},true);
+ document.addEventListener('keydown',e=>{
+  if(usable(e.target)&&['Enter',' ','ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();open(e.target);}
+ },true);
+ document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&e.target!==current)close(false);},true);
+ addEventListener('scroll',e=>{if(menu&&!menu.contains(e.target)&&Date.now()-justOpened>250)close(false);},true);
+ addEventListener('resize',()=>close(false));
+})();
+</script>
+
 <style id="crew-dark-mode-v1">
 span.vest.vest-none{background:#eee;color:#333}
 /* ===== Crew Control · modo oscuro =====
@@ -22464,6 +22772,15 @@ html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body #initialPdfUploadPanel .file-b
 html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body select option,html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body select optgroup{background:#1e1f23!important;color:#ececee!important;-webkit-text-fill-color:#ececee!important}
 html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body select option:checked{background:#ff8a2b!important;color:#111214!important;-webkit-text-fill-color:#111214!important}
 
+
+/* Dispositivos: últimos cambios · Equipos: copiar equipos desde */
+html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body :is(#crewDeviceActivity,#crewAssignPersonnelDropdown){background:var(--cd-surface-2)!important;background-image:none!important;border-color:var(--cd-line-2)!important;color:var(--cd-text)!important;box-shadow:0 18px 50px rgba(0,0,0,.5)!important}
+html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body #crewDeviceActivity strong{color:#ff8a2b!important}
+html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body #crewDeviceActivity :is(p,li,span,small){color:var(--cd-muted)!important}
+html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body #crewDeviceActivity :is(li,.crew-activity-item){border-color:var(--cd-line)!important;background:transparent!important}
+html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body #crewAssignPersonnelDropdown label{color:var(--cd-muted)!important}
+
+html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body .no-teams-chip{background:var(--cd-surface-3)!important;color:var(--cd-muted)!important;border-color:var(--cd-line-2)!important;box-shadow:none!important}
 /* Modales y diálogos */
 html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body :is(.modal-card,dialog){background:var(--cd-surface)!important;color:var(--cd-text)!important;border-color:var(--cd-line)!important;box-shadow:0 24px 70px rgba(0,0,0,.6)!important}
 html.crew-dark:not(#cd1):not(#cd2):not(#cd3) body .modal:not(.hidden){background:rgba(0,0,0,.55)!important}
@@ -23150,6 +23467,6 @@ html body #personnelGroups details.work-group > .table-wrap > table > thead > tr
 }
 </style>
 <script src="/assets/qr-scanner.js?v=1"></script>
-<script src="/crew-control/nova-bridge.js?v=95"></script>
+<script src="/crew-control/nova-bridge.js?v=118"></script>
 </body>
 </html>

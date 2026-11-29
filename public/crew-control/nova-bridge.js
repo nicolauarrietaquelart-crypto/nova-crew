@@ -73,5 +73,8 @@ async function init(){
  const pick=wanted||(days.length===1?days[0]:days.find(d=>d.date===today));
  if(pick){panel.querySelector('.nova-status').hidden=false;openDay(pick);}
 }
+/* v118 · las líneas aún sin cubrir se ven (categoría y horario) pero no se pueden tocar. */
+const markVacant=()=>{for(const row of document.querySelectorAll('#appScreen tr, #appScreen .worker-card, #appScreen .row')){if(row.classList.contains('nova-vacant'))continue;const t=row.textContent||'';if(/SIN CUBRIR/.test(t)){row.classList.add('nova-vacant');row.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=true;el.tabIndex=-1;});}}};
+if(app)new MutationObserver(()=>{clearTimeout(markVacant.t);markVacant.t=setTimeout(markVacant,60);}).observe(app,{childList:true,subtree:true});
 init();
 })();

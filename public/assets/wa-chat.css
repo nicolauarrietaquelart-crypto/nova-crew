@@ -185,3 +185,32 @@
 .wa-row.in .wa-del{right:-34px;top:50%;transform:translateY(-50%)}
 @media (hover:hover){.wa-b:hover .wa-del{display:grid}}
 .wa-b.show-del .wa-del{display:grid}
+/* ===== v118 · arreglos visuales comunes (Office, Crew y Clientes) ===== */
+/* iPhone: textos y botones nunca en azul del sistema */
+button,input,select,textarea{color:inherit;-webkit-text-fill-color:currentColor}
+a{color:inherit}
+a[href^="tel"],a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important}
+input::placeholder,textarea::placeholder{-webkit-text-fill-color:#9aa0a8;color:#9aa0a8}
+/* barras de desplazamiento finas, dentro del panel y sin flechas */
+*{scrollbar-width:thin;scrollbar-color:rgba(23,25,28,.22) transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(23,25,28,.2);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:rgba(23,25,28,.35)}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+#sidebar #nav,.sidebar nav,#employee-nav,.cl-side nav{padding-right:4px}
+/* flecha para ocultar el menú lateral en el móvil */
+.side-close{display:none}
+@media (max-width:900px){
+ .side-close{display:grid;place-items:center;position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(0,0,0,.08);background:#fff;color:#17191c;z-index:5;padding:0;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+ .side-close svg{width:22px;height:22px}
+ #sidebar,.sidebar,.cl-side{position:fixed}
+}
+/* botones con icono vectorial */
+.mode-btn{display:inline-flex;align-items:center;gap:7px}
+.mode-btn .ic{width:17px;height:17px;flex:none}
+.wa-av .ic{width:22px;height:22px}
+.wa-audio-ic .ic{width:18px;height:18px;color:var(--wa-sub)}
+.wa-file-ic .ic{width:26px;height:26px;color:#d9600a}
+/* NOVA Clientes: panel de mensajes redondeado */
+@media (min-width:851px){#cl-wa.wa-screen{border-radius:22px;overflow:hidden;border:1px solid #e9eaee;box-shadow:0 8px 28px rgba(17,19,23,.06)}}

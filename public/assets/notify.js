@@ -7,7 +7,7 @@
  const b64=s=>{const p='='.repeat((4-s.length%4)%4),raw=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(raw,c=>c.charCodeAt(0));};
  const post=(op,body)=>fetch('/api/office/'+op,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
  /* Suscribe este dispositivo a los avisos push y lo registra en NOVA (se repite en cada visita por si cambió). */
- async function subscribePush(){if(!pushOk)return false;try{const r=await registration();if(!r)return false;let sub=await r.pushManager.getSubscription();if(!sub){const res=await fetch('/api/office/push-key',{credentials:'same-origin'});if(!res.ok)return false;const {publicKey}=await res.json();sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(publicKey)});}await post('push-subscribe',{subscription:sub.toJSON()});return true;}catch{return false}}
+ async function subscribePush(){if(!pushOk)return false;try{const r=await registration();if(!r)return false;let sub=await r.pushManager.getSubscription();if(!sub){const res=await fetch('/api/office/push-key',{credentials:'same-origin'});if(!res.ok)return false;const {publicKey}=await res.json();sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(publicKey)});}const ok=(await post('push-subscribe',{subscription:sub.toJSON()})).ok;try{localStorage.setItem('nova-push-active',ok?String(Date.now()):'');}catch{}return ok;}catch{try{localStorage.setItem('nova-push-active','');}catch{}return false}}
  async function unsubscribePush(){try{const r=await registration();const sub=r&&await r.pushManager.getSubscription();if(sub){await post('push-unsubscribe',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();}}catch{}}
  let reg=null;
  async function registration(){if(!('serviceWorker' in navigator))return null;if(reg)return reg;try{reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});try{reg.update();}catch{}await navigator.serviceWorker.ready;}catch{reg=null}return reg;}
@@ -24,6 +24,8 @@
   describe(d){if(!d.results?.length)return 'Este dispositivo no está registrado para avisos.';const okN=d.results.filter(x=>x.status>=200&&x.status<300).length;return okN?'Aviso de prueba enviado a '+okN+' dispositivo(s). Debería llegarte en unos segundos.':'El servicio de avisos ha respondido con error: '+d.results.map(x=>x.host+' '+x.status+(x.detail?' ('+x.detail+')':'')).join(' · ');},
   state(){return !supported?'unsupported':Notification.permission},
   enabled(){return supported&&Notification.permission==='granted'&&get('off')!=='1'},
+  /* v118 · ¿este dispositivo recibe avisos push del servidor? (si no, la app avisa ella misma de los mensajes) */
+  pushActive(){try{return !!localStorage.getItem('nova-push-active')&&this.enabled();}catch{return false}},
   async enable(){if(!supported||(isIOS&&!standalone()))throw new Error('En iPhone (Safari o Chrome): pulsa Compartir → «Añadir a pantalla de inicio», abre NOVA desde ese icono, inicia sesión y activa los avisos allí.');const p=await Notification.requestPermission();if(p!=='granted')throw new Error('Has bloqueado las notificaciones. Actívalas en los ajustes del navegador para esta web.');set('off','0');await registration();await subscribePush();return true;},
   disable(){set('off','1');unsubscribePush();},
   async show(title,body,{tag='',url=location.pathname,renotify=false,urgent=false}={}){
@@ -43,7 +45,7 @@
  const app=location.pathname.startsWith('/cliente')?'NOVA Clientes':location.pathname.startsWith('/empleado')?'NOVA Crew':'NOVA Office';
  let asking=false,lastUser='';
  function promptBox(html,actions){const old=document.getElementById('nova-np');if(old)old.remove();const d=document.createElement('div');d.id='nova-np';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
-  d.innerHTML='<div class="np-card"><div class="np-ic">🔔</div>'+html+'<div class="np-actions"></div></div>';const box=d.querySelector('.np-actions');
+  d.innerHTML='<div class="np-card"><div class="np-ic"><svg class="ic" style="width:26px;height:26px;color:#fff" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5h-17C4.5 15.5 6 13.5 6 9zM10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'+html+'<div class="np-actions"></div></div>';const box=d.querySelector('.np-actions');
   for(const [label,primary,fn] of actions){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=primary?'np-primary':'np-secondary';b.onclick=async()=>{b.disabled=true;try{await fn();}finally{b.disabled=false;}};box.appendChild(b);}
   document.body.appendChild(d);return d;}
  const close=()=>document.getElementById('nova-np')?.remove();

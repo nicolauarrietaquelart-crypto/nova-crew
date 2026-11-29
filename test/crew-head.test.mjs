@@ -145,7 +145,8 @@ test('original Crew Control interface works on NOVA data only for the Crew Head 
  const first=await cc(code,s.people.head.cookie);assert.equal(first.status,200,JSON.stringify(first.body));
  const snap=first.body.service;
  assert.equal(snap.serviceDate,'01/03/2027');
- assert.deepEqual(snap.workers.map(w=>w.id).sort(),[s.a1.id,s.a2.id,s.a4.id].sort());
+ assert.deepEqual(snap.workers.filter(w=>!w.vacant).map(w=>w.id).sort(),[s.a1.id,s.a2.id,s.a4.id].sort());
+ assert.ok(snap.workers.some(w=>w.vacant&&w.personal==='SIN CUBRIR'&&!w.movil),'v118 · los puestos vacíos salen sin nombre ni teléfono');
  assert.equal(snap.workers.find(w=>w.id===s.a1.id).trabajo,'LOAD IN');
  // Arrival, real hours and an attempted category change.
  const edit=structuredClone(snap),w1=edit.workers.find(w=>w.id===s.a1.id);
@@ -313,4 +314,13 @@ test('v114 · modo trabajador: el gestor usa NOVA Crew con su misma cuenta',asyn
  assert.ok(!st.body.clients||st.body.clients.length===0,'en modo trabajador no ve datos de oficina');
  assert.equal((await asWorker('save',{kind:'clients',record:{name:'X',taxId:'B2',address:'Y'}})).status,403,'sin permisos de oficina');
  const off=(await s.m('state')).body;assert.equal(off.user.role,'manager');
+});
+
+test('v118 · gestor con ficha como Crew Head abre Crew Control sin cabecera de modo trabajador',async()=>{
+ const s=await scenario();
+ const p=await s.m('my-worker-profile',{});const wid=p.body.workerId;
+ const a=await s.m('save',{kind:'assignments',record:{serviceId:s.service.id,workerId:wid,categoryId:'CREW HEAD',date:'2027-03-02',endDate:'2027-03-02',start:'08:00',end:'12:00',costRate:14.4,chargeRate:28.8}});assert.equal(a.status,200,JSON.stringify(a.body));
+ const o=await s.m('crew-open',{serviceId:s.service.id,date:'2027-03-02'});assert.equal(o.status,200,JSON.stringify(o.body));
+ const g=await s.m('crew-snapshot',{code:o.body.code});assert.equal(g.status,200,JSON.stringify(g.body));
+ const sv=g.body.service,me=sv.workers.find(w=>w.id===a.body.record.id),t=sv.teams.find(t=>t.id===me.teamId);assert.equal(t?.name,'CREW HEAD','el Crew Head va solo a su equipo');
 });
