@@ -28,7 +28,7 @@ const navIcon=k=>'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" st
 
 let state={},page='dashboard',month=today().slice(0,7),isLoading=false;
 async function api(op,body){
- const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+ const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json','x-nova-mode':'worker'}:{'x-nova-mode':'worker'},body:body?JSON.stringify(body):undefined});
  let d;try{d=await r.json()}catch{throw Error('Respuesta inválida del servidor.')}
  if(!r.ok)throw Object.assign(Error(d.error||'No se ha podido completar la operación.'),{status:r.status});
  return d;
@@ -1178,6 +1178,8 @@ function renderOnCallBtn(){
 }
 function renderBell(){
  const head=document.querySelector('header.top');if(!head)return;
+ /* v114 · en «Modo trabajador», botón para volver a NOVA Office */
+ if(state.officeMode&&!$('#mode-office')){const a=document.createElement('a');a.id='mode-office';a.className='mode-btn';a.href='/';a.title='Volver a NOVA Office';a.textContent='⇄ Modo oficina';head.appendChild(a);}
  let b=$('#emp-bell');if(!b){b=document.createElement('button');b.id='emp-bell';b.type='button';b.className='emp-bell';b.setAttribute('aria-label','Notificaciones');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="emp-bell-n" hidden></span>';const pill=head.querySelector('.session-pill');head.insertBefore(b,pill);b.onclick=e=>{e.stopPropagation();toggleBellPanel();};}
  const n=notifItems().filter(x=>x.new).length,badge=b.querySelector('.emp-bell-n');badge.hidden=!n;badge.textContent=n>9?'9+':n;b.classList.toggle('has',n>0);
  if($('#emp-bell-panel')?.classList.contains('open'))fillBellPanel();
@@ -1210,6 +1212,9 @@ async function load(){
  try{
   state=await api('state');
   if(state.user.role!=='worker'){window.location.replace('/');return}
+  /* v114 · usuario de oficina en «Modo trabajador»: botón para volver a NOVA Office (y Crew Control sabe que va en modo trabajador). */
+  try{sessionStorage.setItem('nova-mode',state.officeMode?'worker':'');}catch{}
+
   $('#employee-login').hidden=true;$('#employee-app').hidden=false;
   const m=location.hash.match(/^#\/servicio\/(.+)$/);if(m&&page!=='service'&&myAssignments().some(a=>a.id===decodeURIComponent(m[1]))){serviceDetailId=decodeURIComponent(m[1]);page='service';}
   {const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null){page='messages';if(dl){empMsgPeer=dl;empMsgOpen=true;}}}
