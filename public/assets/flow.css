@@ -1041,3 +1041,4 @@ button.wd-undo{height:36px!important;padding:0 14px!important;border-radius:999p
 .wd-tag{display:inline-block!important;margin-top:3px;font-size:11px;font-weight:700;color:#9a5300;background:#fff4e0;border:1px solid #ffd59e;border-radius:6px;padding:1px 7px;cursor:pointer}
 button.wd-undo{background:#fff!important;border:1px solid #e5e7eb!important;color:#374151!important;font-weight:700!important;box-shadow:none!important;outline:none!important;font-family:inherit!important;cursor:pointer}button.wd-undo:hover{background:#f3f4f6!important}
 .tm-missing{display:grid;gap:10px}.tm-missing-list{display:flex;flex-wrap:wrap;gap:8px}.tm-missing-list span{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #f1d7b5;border-radius:10px;padding:5px 6px 5px 10px}
+#content.no-anim>*,#content.no-anim>* .panel{animation:none!important}

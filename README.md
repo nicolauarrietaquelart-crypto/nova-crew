@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v84
+
+- **Tipo de trabajo (NOVA Clientes)**: desplegable de cristal con Montaje, Desmontaje, Load in, Carga, Descarga y «Otro (escribir)», que abre un campo para escribirlo.
+- **Arreglos del liquid glass**: las pestañas (En curso/Históricos, Pendientes/Pagadas…) ya no salen dentro de una caja cuadrada; los mensajes del chat ya no tienen un recuadro alrededor de la burbuja; los avisos dejan de mostrarse en azul.
+- **Office sin «refrescos»**: al borrar o cambiar algo dentro de la misma página (servicio, puesto, trabajador, bloque…) ya no se repite la animación de entrada, así que la página no parpadea ni parece recargarse; se conserva la posición.
+
 ## Novedades v83
 
 - **NOVA Clientes con efecto liquid glass**: paneles, tarjetas, menú lateral, cabecera, ventanas, campos y botones son de cristal translúcido (desenfoque, brillo superior y bordes luminosos) sobre luces ambientales naranja y violeta. Botones principales con relieve naranja. Si el navegador no admite desenfoque o el usuario pide menos transparencia, se usan superficies sólidas.
