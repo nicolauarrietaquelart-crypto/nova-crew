@@ -144,23 +144,23 @@ export async function notesFrom(storage, actor, events) {
     if (next.archived) continue;
     if (kind === 'messages' && !prev && next.recipientId) {
       const from = users.find(u => u.id === next.senderId);
-      add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(withAtt(next.content, next.attachment)), url: urlFor(next.recipientId) + '#chat=' + encodeURIComponent(next.senderId), tag: 'msg-' + next.id });
+      add([next.recipientId], { muteKey: next.senderId, muteDefault: from?.role !== 'manager', title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(withAtt(next.content, next.attachment)), url: urlFor(next.recipientId) + '#chat=' + encodeURIComponent(next.senderId), tag: 'msg-' + next.id });
     } else if (kind === 'groupMessages' && !prev) {
       /* v103 · chat de grupo del servicio: avisa a los del grupo (y a la oficina si escribe el Crew Head). */
       const g = (await serviceGroups(storage)).find(x => x.serviceId === next.serviceId);
       if (g) {
         const n = { title: '👥 ' + g.name, body: clip((next.senderName ? next.senderName + ': ' : '') + withAtt(next.content, next.attachment)), tag: 'grp-' + next.serviceId };
         add(g.members.filter(id => !managers.includes(id)), { ...n, url: '/empleado#chat=' + encodeURIComponent('g:' + next.serviceId) });
-        if (next.senderRole !== 'office') add(managers, { ...n, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
+        if (next.senderRole !== 'office') add(managers, { ...n, muteKey: 'g:' + next.serviceId, muteDefault: true, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
       }
     } else if (kind === 'clientMessages' && !prev) {
-      if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(withAtt(next.text, next.attachment)), url: '/#chat=' + encodeURIComponent('c:' + next.clientId), tag: 'cmsg-' + next.id });
+      if (next.from === 'client') add(managers, { muteKey: 'c:' + next.clientId, muteDefault: false, title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(withAtt(next.text, next.attachment)), url: '/#chat=' + encodeURIComponent('c:' + next.clientId), tag: 'cmsg-' + next.id });
       else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(withAtt(next.text, next.attachment)), url: '/cliente#chat', tag: 'cmsg-' + next.id });
     } else if (kind === 'staffAlerts' && !prev) {
       add(managers, { title: 'Baja: ' + await workerName(next.workerId), body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + (next.start || '') + ' · ' + (next.category || '') + ' — ' + (next.reason || '')), url: '/', tag: 'alert-' + next.id, urgent: true });
     } else if (kind === 'clientRequests' && !prev && next.status === 'pending') {
       const T = { quote: 'Nueva petición de servicio', change: 'Cambio en un servicio', names: 'Piden la lista de personal', signup: 'Nueva alta de cliente', rating: 'Valoración de un servicio', 'quote-response': 'Respuesta a un presupuesto' };
-      add(managers, { title: T[next.type] || 'Nueva petición de cliente', body: clip(next.title || ''), url: '/', tag: 'req-' + next.id });
+      add(managers, { muteKey: next.clientId ? 'c:' + next.clientId : '', muteDefault: false, title: T[next.type] || 'Nueva petición de cliente', body: clip(next.title || ''), url: '/', tag: 'req-' + next.id });
     } else if (kind === 'offers' && !prev && next.status === 'open') {
       const ids = (next.targets || []).flatMap(ofWorker), i = next.info || {};
       add(ids, offerNote(next));
@@ -184,7 +184,20 @@ export async function notesFrom(storage, actor, events) {
       add(ofClient(next.clientId), { title: 'Nueva factura', body: clip((next.number || 'Factura') + ' · ya la tienes disponible en NOVA Clientes.'), url: '/cliente', tag: 'inv-' + next.id });
     }
   }
-  return out;
+  /* v107 · la oficina puede silenciar chats: por defecto los trabajadores y los grupos de servicio, no clientes ni oficina. Las bajas siempre avisan. */
+  const mutes = {};
+  for (const n of out) {
+    if (!n.muteKey) continue;
+    const keep = [];
+    for (const id of n.userIds) {
+      if (!managers.includes(id)) { keep.push(id); continue; }
+      if (!(id in mutes)) mutes[id] = (await storage.get('office/chatMutes/' + id)) || {};
+      const m = mutes[id][n.muteKey];
+      if (!(m === undefined ? n.muteDefault : m)) keep.push(id);
+    }
+    n.userIds = keep;
+  }
+  return out.filter(n => n.userIds.length).map(({ muteKey, muteDefault, ...n }) => n);
 }
 
 export async function listSubscriptions(storage, userId) { return [...(await storage.list({ prefix: userId ? subPrefix(userId) : 'office/pushSubs/' })).values()]; }

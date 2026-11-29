@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v107
+
+- Avisos a NOVA Office: mensajes y peticiones de clientes, mensajes de oficina y bajas de trabajadores. Por defecto los chats con trabajadores y los grupos de servicio están silenciados; en cada chat hay 🔔/🔕 para silenciar o activar (clientes y oficina avisan por defecto; las bajas avisan siempre).
+- NOVA Office puede borrar chats (privados, de cliente y grupos de servicio) con 🗑️: se borran para todos, con sus archivos.
+- Adjuntos: se reconoce el tipo de archivo por la extensión cuando el móvil no lo indica.
+
 ## Novedades v106
 
 - Chats (NOVA Office, NOVA Crew y NOVA Clientes, también los grupos): adjuntar fotos, vídeos y archivos (clip) y grabar audios (micrófono, hasta 3 min). Las fotos se reducen antes de subirlas; máximo 5 MB por archivo. Cada archivo solo lo ven quienes están en esa conversación.

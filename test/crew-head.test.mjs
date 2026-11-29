@@ -263,3 +263,12 @@ test('v106 · adjuntos en el chat: foto en grupo y audio en privado, con acceso 
  assert.equal((await s.request('message-send',{recipientId:mgr.id,content:'',attachmentId:au.body.file.id},s.people.hand2.cookie)).status,200);
  const r=await get(au.body.file.id,(await s.request('login',{username:'gestor',password:'password-long-enough'})).cookie);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'audio/webm');
 });
+
+test('v107 · oficina: silenciar y borrar chats',async()=>{
+ const s=await scenario();
+ const mu=await s.m('chat-mute',{key:'g:'+s.service.id,muted:false});assert.equal(mu.status,200);assert.equal(mu.body.chatMutes['g:'+s.service.id],false);
+ assert.equal((await s.request('group-message-send',{serviceId:s.service.id,content:'Hola'},s.people.head.cookie)).status,200);
+ const del=await s.m('chat-delete',{key:'g:'+s.service.id});assert.equal(del.status,200);assert.equal(del.body.deleted,1);
+ assert.ok(!(await s.m('state')).body.serviceChats.some(g=>g.serviceId===s.service.id),'el grupo borrado no vuelve a salir');
+ assert.equal((await s.request('chat-mute',{key:'x',muted:true},s.people.hand1.cookie)).status,403);
+});
