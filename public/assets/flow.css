@@ -1254,3 +1254,6 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
 .ic-actions .ic-btn:hover,.ic-actions .icon-btn:hover{border-color:#ffb27a}
 .ck-stamp{display:block;font-size:11px;color:#8a8f98;margin-bottom:3px;white-space:nowrap}
 .diet-box select{width:42px!important;max-width:42px!important;padding:0 14px 0 6px!important}
+/* v127 · pausa más estrecha */
+.sf-xhead,.sf-xrow{grid-template-columns:minmax(130px,2.2fr) 108px minmax(80px,.8fr) minmax(80px,.8fr) 72px 40px!important}
+@container (max-width:540px){.sf-turno .sf-xrow{grid-template-columns:repeat(3,minmax(0,1fr)) 40px!important}}

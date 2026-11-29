@@ -370,7 +370,10 @@ async function saveEntity(db,actor,kind,b){
  if(kind==='services'){
   const client=await record(db,'clients',required(b.clientId,'el cliente'));if(!client.active||client.archived)fail('El cliente está inactivo.');
   if(b.coordinatorId){const user=await record(db,'users',b.coordinatorId);if(!user.active||user.role!=='worker'||!user.workerId)fail('El coordinador del servicio debe ser un trabajador, no un gestor de oficina.',403);}
-  const startDate=date(b.date),endDate=date(b.endDate||b.date),start=time(b.start||old?.start||'00:00'),end=time(b.end||old?.end||'23:59');
+  /* v127 · los días del servicio salen solos de sus puestos (si no se indican). */
+  let autoDates=false;if(!b.date){autoDates=true;const ls=old?(await rows(db,'orderLines')).filter(l=>l.serviceId===old.id&&!l.archived&&l.status!=='cancelled'):[];const ds=ls.map(l=>l.date).filter(Boolean).sort(),es=ls.map(l=>l.endDate||l.date).filter(Boolean).sort();b.date=ds[0]||old?.date||new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(new Date());b.endDate=es.at(-1)||old?.endDate||b.date;if(b.endDate<b.date)b.endDate=b.date;}
+  let startDate=date(b.date),endDate=date(b.endDate||b.date),start=time(b.start||old?.start||'00:00'),end=time(b.end||old?.end||'23:59');
+  if(autoDates&&endDate+'T'+end<=startDate+'T'+start){start='00:00';end='23:59';}
   if(endDate<startDate)fail('El día de fin no puede ser anterior al de inicio.');
   if(endDate+'T'+end<=startDate+'T'+start)fail('El fin debe ser posterior al inicio. Para un turno nocturno elige el día siguiente.');
   const tariffSchedule=text(b.tariffSchedule)||old?.tariffSchedule||'Tarifa estándar 2026';

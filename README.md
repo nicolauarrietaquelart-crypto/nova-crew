@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v127
+
+- Pausa más compacta en cada línea (0 · 30m · 1h · 1h30 · 2h).
+- Editar servicio en Office ya no pide día de inicio ni de fin: los días del servicio salen solos de sus turnos.
+- Horarios para facturación: el horario del trabajador y el del cliente se editan escribiendo directamente (vienen rellenos con el turno). Si se dejan igual que el turno, no se guarda nada aparte.
+
 ## Novedades v126
 
 - Cierre del servicio más compacto: las dietas van en un solo recuadro (P = pago al trabajador, C = cobro al cliente; el importe sale al pasar el ratón), y las acciones son botones pequeños solo con icono (editar, horarios, regularizar). Quitado el botón de fichaje.
