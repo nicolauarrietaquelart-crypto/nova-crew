@@ -32,7 +32,7 @@ function authScreen(){$('#cl-app').hidden=true;$('#cl-auth').hidden=false;const 
 
 async function load(){let st;try{st=await api('state');}catch(e){if(e.status===401){authScreen();return;}throw e;}
  if(st.user?.role!=='client'){location.replace(st.user?.role==='worker'?'/empleado.html':'/');return;}
- S=st;$('#cl-auth').hidden=true;$('#cl-app').hidden=false;{const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null)page='messages';}render();}
+ S=st;$('#cl-auth').hidden=true;$('#cl-app').hidden=false;{const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null){page='messages';clThread=dl.startsWith('m:')?dl.slice(2):'';clOpen=true;}}render();}
 
 /* ---------- utilidades de negocio ---------- */
 const ICONS={messages:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',orders:'<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',home:'<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',order:'<path d="M12 5v14M5 12h14"/>',requests:'<path d="M4 6h16M4 12h16M4 18h10"/>',quotes:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',services:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',invoices:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',profile:'<path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6M9 10h.01M15 10h.01"/>'};
@@ -228,15 +228,31 @@ function serviceDetail(id){const s=S.services.find(x=>x.id===id);if(!s){detailId
  const rf=$('#rate');if(rf)rf.onsubmit=async e=>{e.preventDefault();const scores={};rf.querySelectorAll('.stars').forEach(st=>scores[st.dataset.k]=st.querySelectorAll('.on').length);if(Object.values(scores).some(v=>!v))return toast('Puntúa todos los aspectos.',true);try{await api('client-rating',{serviceId:s.id,scores,comment:rf.comment.value});await load();toast('¡Gracias por tu valoración!');}catch(x){toast(x.message,true);}};}
 
 /* ---------- Mensajes con la oficina ---------- */
-function clThreadHTML(){const ms=S.messages||[];
- return WaChat.thread(ms.map(m=>({id:m.id,del:m.from==='client',mine:m.from==='client',text:m.text,att:m.attachment,at:m.createdAt,author:m.from==='client'?(m.authorName&&ms.some(x=>x.from==='client'&&x.authorName&&x.authorName!==m.authorName)?m.authorName:''):(m.authorName||''),meta:m.serviceId?(S.services.find(x=>x.id===m.serviceId)?.name||''):'',read:m.from==='client'?!!m.readByOffice:undefined})),'Escríbenos y te responderemos aquí. Para urgencias durante un servicio, llama a guardia.');}
-function messagesPage(){const ms=S.messages||[];
- /* v94 · Chat estilo WhatsApp (en el móvil, a pantalla completa). */
- $('#cl-content').innerHTML=`<section class="panel chat wa-screen wa-full" id="cl-wa">${WaChat.head({title:S.company?.name||'NOVA',sub:'Equipo NOVA · te respondemos aquí',avatar:'N'})}<div class="wa-body" id="chat-list">${clThreadHTML()}</div>${WaChat.compose({id:'chat-form',name:'text',max:3000,placeholder:'Mensaje'})}</section>`;
- const f=$('#chat-form');WaChat.wire($('#cl-wa'),{key:'cl',onBack:()=>{page='home';render();},onDelete:async id=>{await api('message-delete',{kind:'clientMessages',id});S=await api('state');const l=$('#chat-list');if(l)l.innerHTML=clThreadHTML();},attach:async f=>{await api('client-message',{text:'',attachmentId:f.id});S=await api('state');const l=$('#chat-list');if(l){l.innerHTML=clThreadHTML();l.scrollTop=l.scrollHeight;}}});
+function clNav(){$('#cl-nav').innerHTML=NAV.map(([k,l])=>{const n=navCount(k);return `<button data-page="${k}" class="${(NAV_OF[page]||page)===k?'on':''}">${ic(k)}${l}${n?`<b>${n}</b>`:''}</button>`;}).join('');}
+/* v120 · lista de chats: uno con todo el equipo y uno privado con cada gestor. clThread: '' = equipo · id del gestor = privado. */
+let clThread='',clOpen=false;
+const clIni=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+const clMsgs=th=>(S.messages||[]).filter(m=>(m.managerId||'')===th);
+function clRows(){const team={id:'',name:S.company?.name||'Equipo NOVA',sub:'Todo el equipo',team:true};const rows=[team,...(S.managers||[]).map(u=>({id:u.id,name:u.name,sub:'Gestor · chat privado'}))].map(r=>{const t=clMsgs(r.id),last=t.at(-1);return {...r,last,unread:t.filter(m=>m.from==='office'&&!m.readByClient).length};});
+ return [rows[0],...rows.slice(1).sort((a,b)=>String(b.last?.createdAt||'').localeCompare(String(a.last?.createdAt||''))||String(a.name).localeCompare(String(b.name)))];}
+function clListHTML(){return clRows().map(r=>`<button type="button" class="wa-li${r.id===clThread?' on':''}${r.unread?' unread':''}" data-thread="${esc(r.id)}"><span class="wa-av${r.team?' cl-team':''}">${r.team?'N':esc(clIni(r.name))}</span><span class="wa-li-main"><b>${esc(r.name)}</b><small>${r.last?(r.last.from==='client'?'Tú: ':'')+esc(WaChat.preview(r.last.text,r.last.attachment)):esc(r.sub)}</small></span><span class="wa-li-meta">${r.last?`<small>${esc(WaChat.when(r.last.createdAt))}</small>`:''}${r.unread?`<b>${r.unread}</b>`:''}</span></button>`).join('');}
+function clThreadHTML(){const ms=clMsgs(clThread);
+ return WaChat.thread(ms.map(m=>({id:m.id,del:m.from==='client',mine:m.from==='client',text:m.text,att:m.attachment,at:m.createdAt,author:m.from==='client'?(m.authorName&&ms.some(x=>x.from==='client'&&x.authorName&&x.authorName!==m.authorName)?m.authorName:''):(clThread?'':(m.authorName||'')),meta:m.serviceId?(S.services.find(x=>x.id===m.serviceId)?.name||''):'',read:m.from==='client'?!!m.readByOffice:undefined})),clThread?'Escribe aquí y solo te responderá esta persona.':'Escríbenos y te responderemos aquí. Para urgencias durante un servicio, llama a guardia.');}
+function clRefresh(){const l=$('#chat-list');if(l){const atB=l.scrollHeight-l.scrollTop-l.clientHeight<120;l.innerHTML=clThreadHTML();if(atB)l.scrollTop=l.scrollHeight;}const c=$('#cl-chatlist');if(c){c.innerHTML=clListHTML();wireClList();}}
+function wireClList(){document.querySelectorAll('#cl-chatlist [data-thread]').forEach(b=>b.onclick=()=>{clThread=b.dataset.thread;clOpen=true;messagesPage();});}
+function clMarkRead(){if(clMsgs(clThread).some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{managerId:clThread}).then(()=>{clMsgs(clThread).forEach(m=>m.readByClient=true);const c=$('#cl-chatlist');if(c){c.innerHTML=clListHTML();wireClList();}clNav();}).catch(()=>{});}
+function messagesPage(){
+ {const dl=WaChat.takeDeepLink();if(dl!=null){clThread=dl.startsWith('m:')?dl.slice(2):'';clOpen=true;}}
+ if(clThread&&!(S.managers||[]).some(u=>u.id===clThread))clThread='';
+ const mgr=(S.managers||[]).find(u=>u.id===clThread);
+ const head=mgr?WaChat.head({title:mgr.name,sub:'Gestor · chat privado',avatar:esc(clIni(mgr.name))}):WaChat.head({title:S.company?.name||'NOVA',sub:'Todo el equipo · te respondemos aquí',avatar:'N'});
+ $('#cl-content').innerHTML=`<section class="panel wa-split cl-split${clOpen?' wa-view':''}" id="cl-split"><aside class="wa-chatlist" id="cl-chatlist">${clListHTML()}</aside><section class="wa-screen" id="cl-wa">${head}<div class="wa-body" id="chat-list">${clThreadHTML()}</div>${WaChat.compose({id:'chat-form',name:'text',max:3000,placeholder:mgr?'Mensaje a '+mgr.name.split(' ')[0]:'Mensaje al equipo'})}</section></section>`;
+ wireClList();
+ const send=body=>api('client-message',{...body,...(clThread?{managerId:clThread}:{})});
+ const f=$('#chat-form');WaChat.wire($('#cl-wa'),{key:'cl:'+clThread,onBack:()=>{clOpen=false;WaChat.closed();messagesPage();},onDelete:async id=>{await api('message-delete',{kind:'clientMessages',id});S=await api('state');clRefresh();},attach:async f=>{await send({text:'',attachmentId:f.id});S=await api('state');clRefresh();const l=$('#chat-list');if(l)l.scrollTop=l.scrollHeight;}});
  f.addEventListener('input',()=>dirty=!!f.text.value.trim());
- f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.wa-send');b.disabled=true;try{await api('client-message',{text:f.text.value});dirty=false;f.text.value='';f.text.dispatchEvent(new Event('input'));dirty=false;f.text.focus();S=await api('state');const l=$('#chat-list');if(l){l.innerHTML=clThreadHTML();l.scrollTop=l.scrollHeight;}}catch(x){toast(x.message,true);}finally{b.disabled=false;}};
- if(ms.some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{}).then(()=>{S.messages.forEach(m=>m.readByClient=true);}).catch(()=>{});}
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.wa-send');b.disabled=true;try{await send({text:f.text.value});dirty=false;f.text.value='';f.text.dispatchEvent(new Event('input'));dirty=false;f.text.focus();S=await api('state');clRefresh();const l=$('#chat-list');if(l)l.scrollTop=l.scrollHeight;}catch(x){toast(x.message,true);}finally{b.disabled=false;}};
+ clMarkRead();}
 
 /* ---------- Facturas ---------- */
 function invoicesPage(){if(detailId)return invoiceDetail(detailId);const t=tab||'pending';const pend=unpaid(),paid=S.invoices.filter(i=>i.status==='paid');const rows=t==='pending'?pend:paid;
@@ -321,7 +337,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 });
 
 /* Tiempo real: si la gestoría cambia algo, se actualiza solo (salvo si estás escribiendo). */
-setInterval(async()=>{if(!S||document.hidden)return;try{const r=await api('rev');if(r.role&&r.role!=='client'){S=null;authScreen();toast('En este navegador se ha entrado con otra cuenta. Vuelve a entrar como cliente.',true);return;}if(page==='messages'&&$('#chat-list')&&!$('#cl-modal').open){if(rev&&r.rev!==rev){S=await api('state');const l=$('#chat-list');if(l){const atB=l.scrollHeight-l.scrollTop-l.clientHeight<120;l.innerHTML=clThreadHTML();if(atB)l.scrollTop=l.scrollHeight;}if(S.messages.some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{}).catch(()=>{});}rev=r.rev;return;}if(dirty||$('#cl-modal').open){rev=r.rev;return;}if(rev&&r.rev!==rev){const y=window.scrollY;await load();window.scrollTo({top:y});}rev=r.rev;}catch{}},5000);
+setInterval(async()=>{if(!S||document.hidden)return;try{const r=await api('rev');if(r.role&&r.role!=='client'){S=null;authScreen();toast('En este navegador se ha entrado con otra cuenta. Vuelve a entrar como cliente.',true);return;}if(page==='messages'&&$('#chat-list')&&!$('#cl-modal').open){if(rev&&r.rev!==rev){S=await api('state');clRefresh();if(!WaChat.mobile()||clOpen)clMarkRead();clNav();}rev=r.rev;return;}if(dirty||$('#cl-modal').open){rev=r.rev;return;}if(rev&&r.rev!==rev){const y=window.scrollY;await load();window.scrollTo({top:y});}rev=r.rev;}catch{}},5000);
 load().catch(e=>{authScreen();toast(e.message,true);});
 function addStage(){const i=$('#stage-new');const v=(i?.value||'').trim();if(!v)return;draft.stages=draft.stages||[];if(!draft.stages.some(x=>x.toLowerCase()===v.toLowerCase()))draft.stages.push(v);dirty=true;orderPage();setTimeout(()=>$('#stage-new')?.focus(),0);}
 /* v97 · aviso de mensaje pulsado con NOVA Clientes ya abierta → ir al chat. */

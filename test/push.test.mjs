@@ -86,3 +86,10 @@ test('v119 · a push that fails for a temporary reason is retried from the alarm
  const left=await retryPending(db,{},f);assert.equal(calls.length,2);assert.equal(left.left,0);
  assert.equal((await db.list({prefix:'office/pushRetry/'})).size,0);
 });
+test('v120 · every delivered note also lands in the person\'s inbox for catch-up',async()=>{
+ const {deliver}=await import('../src/push.mjs');const db=database();
+ const b=await browserSub();await db.put('office/pushSubs/u1/s1',{id:'s1',userId:'u1',endpoint:'https://push.test/abc',keys:b.sub.keys});
+ await deliver(db,{},[{userIds:['u1'],title:'A',body:'1'},{userIds:['u1','u2'],title:'B',body:'2'}],async()=>new Response(null,{status:201}));
+ const box=await db.get('office/pushInbox/u1');assert.deepEqual(box.map(x=>x.title),['A','B']);assert.ok(box.every(x=>x.id&&x.at));
+ assert.equal((await db.get('office/pushInbox/u2')).length,1);
+});

@@ -257,62 +257,102 @@ function captureWizardPositions(){
  wizardPositions=nodes.map(el=>Object.fromEntries([...el.querySelectorAll('[data-position]')].map(input=>[input.dataset.position,input.value])));
 }
 
+/* v120 · Crear servicio igual que la petición de NOVA Clientes: datos del servicio, calendario de días y turnos de cada día
+   (cada turno puede llevar varios perfiles en líneas una debajo de otra). Los cambios no recargan el formulario entero. */
+const SF_TYPES=['MONTAJE','DESMONTAJE','LOAD IN','LOAD OUT','CARGA','DESCARGA'];
+let sf=null;
+const sfDay=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}):'';
+const sfLong=d=>{if(!d)return '';const s=new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});return s.charAt(0).toUpperCase()+s.slice(1);};
+const sfPeople=l=>Number(l.quantity||0)+(l.extra||[]).reduce((n,x)=>n+Number(x.quantity||0),0);
+const sfHours=l=>{if(!l.start||!l.end)return 0;const [a,b]=[l.start,l.end].map(t=>Number(t.slice(0,2))*60+Number(t.slice(3,5)));return ((b<=a?b+1440:b)-a)/60-Number(l.pause||0);};
+const sfBlank=d=>({date:d,categoryId:'',quantity:1,extra:[],start:'08:00',end:'16:00',pause:0,serviceType:'MONTAJE',team:'',diets:false});
+function sfCats(){const chosen=$('#service-wizard-form [name=tariffSchedule]')?.value||'Tarifa estándar 2026';const ts=list('tariffs').filter(t=>t.active&&(t.schedule||'Tarifa estándar 2026')===chosen);const groups=[...new Set(ts.map(t=>t.group||'Personalizado'))];return {ts,groups};}
+function sfCatOptions(value,ph){const {ts,groups}=sfCats();return `<option value="">${esc(ph)}</option>`+groups.map(g=>`<optgroup label="${esc(g)}">${ts.filter(t=>(t.group||'Personalizado')===g).map(t=>`<option value="${esc(t.id)}" ${t.id===value?'selected':''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');}
+function sfStepper(attr,value){return `<div class="sf-stepper"><button type="button" data-sf="step" data-d="-1" aria-label="Menos">−</button><input ${attr} type="number" min="1" max="100" value="${esc(value||1)}"><button type="button" data-sf="step" data-d="1" aria-label="Más">+</button></div>`;}
+function sfXRow(x){return `<div class="sf-xrow"><label class="sf-grow"><span class="sr-only">Otro perfil</span><select data-xf="categoryId" aria-label="Otro perfil en este turno">${sfCatOptions(x.categoryId,'Elige otro perfil…')}</select></label><div class="sf-xq">${sfStepper('data-xf="quantity"',x.quantity)}<button type="button" class="sf-xdel" data-sf="xdel" aria-label="Quitar perfil" title="Quitar perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div>`;}
+function sfTurno(l,i){const custom=l.serviceType&&!SF_TYPES.includes(String(l.serviceType).toUpperCase());const night=l.end<=l.start;
+ return `<article class="sf-turno" data-i="${i}"><header><span class="sf-n"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div class="sf-grow"><b>Turno</b><small class="sf-sum">${esc(l.start)}–${esc(l.end)}${night?' (termina al día siguiente)':''} · ${sfPeople(l)} persona${sfPeople(l)==1?'':'s'}</small></div><button type="button" class="btn small" data-sf="dup">Duplicar</button><button type="button" class="btn small danger" data-sf="del">Quitar</button></header>
+ <div class="sf-grid"><label class="sf-span2">Perfil<select data-f="categoryId">${sfCatOptions(l.categoryId,'Elige un perfil…')}</select></label><label>Personas${sfStepper('data-f="quantity"',l.quantity)}</label>
+ <div class="sf-xlist">${(l.extra||[]).map(sfXRow).join('')}</div>
+ <div class="sf-span3"><button type="button" class="sf-xadd" data-sf="xadd">+ Añadir otro perfil a este turno</button></div>
+ <label>Desde<input data-f="start" type="time" step="900" value="${esc(l.start)}"></label><label>Hasta<input data-f="end" type="time" step="900" value="${esc(l.end)}"></label>
+ <label>Pausa<select data-f="pause">${[[0,'Sin pausa'],[0.5,'30 min'],[1,'1 h'],[1.5,'1 h 30'],[2,'2 h']].map(([v,t])=>`<option value="${v}" ${Number(l.pause||0)===v?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label>Tipo de servicio<select data-f="serviceTypeSel">${SF_TYPES.map(w=>`<option ${!custom&&String(l.serviceType||'').toUpperCase()===w?'selected':''}>${w}</option>`).join('')}<option value="__other" ${custom?'selected':''}>OTRO (ESCRIBIR)</option></select>${custom?`<input data-f="serviceType" placeholder="Escribe el tipo" value="${esc(l.serviceType)}" maxlength="80">`:''}</label>
+ <label>Equipo / escenario<input data-f="team" value="${esc(l.team||'')}" placeholder="Opcional"></label>
+ <label class="sf-check"><input type="checkbox" data-f="diets" ${l.diets?'checked':''}> Con dietas</label></div></article>`;}
+function sfCalendar(){if(!sf.month)sf.month=(sf.days[0]||day()).slice(0,7);const d=new Date(sf.month+'-01T12:00:00'),count=new Date(d.getFullYear(),d.getMonth()+1,0).getDate(),first=(d.getDay()+6)%7,t=day(),sel=new Set(sf.days);
+ return `<div class="sf-cal"><div class="sf-cal-h"><button type="button" class="btn small" data-sf="month" data-d="-1" aria-label="Mes anterior">‹</button><b>${esc(d.toLocaleDateString('es-ES',{month:'long',year:'numeric'}))}</b><button type="button" class="btn small" data-sf="month" data-d="1" aria-label="Mes siguiente">›</button></div>
+ <div class="sf-cal-g">${['L','M','X','J','V','S','D'].map(x=>`<span class="dn">${x}</span>`).join('')}${'<span></span>'.repeat(first)}${Array.from({length:count},(_,i)=>{const ds=sf.month+'-'+String(i+1).padStart(2,'0');return `<button type="button" class="dd ${sel.has(ds)?'on':''} ${ds===t?'today':''}" data-sf="day" data-d="${ds}">${i+1}</button>`;}).join('')}</div>
+ <p class="muted small">${sf.days.length?`<b>${sf.days.length} día${sf.days.length>1?'s':''}:</b> ${sf.days.map(sfDay).map(esc).join(' · ')}`:'Pulsa los días para marcarlos. Puedes marcar días sueltos o seguidos.'}</p></div>`;}
+function sfDayBlock(d,di){const idx=sf.lines.map((l,i)=>[l,i]).filter(([l])=>l.date===d);
+ return `<div class="sf-day" data-date="${d}"><div class="sf-day-h"><b>${esc(sfLong(d))}</b><span class="muted small">${idx.length} turno${idx.length===1?'':'s'}</span>${di>0?`<button type="button" class="btn small" data-sf="copy-prev">Copiar turnos del día anterior</button>`:''}${idx.length&&sf.days.length>1?`<button type="button" class="btn small" data-sf="copy-all">Usar estos turnos en todos los días</button>`:''}</div><div class="sf-turnos">${idx.map(([l,i])=>sfTurno(l,i)).join('')}</div><button type="button" class="sf-add" data-sf="add">＋ Añadir turno el ${esc(sfDay(d))}</button></div>`;}
+function sfDraw(part){const y=window.scrollY;
+ if(part!=='days'&&$('#sf-cal'))$('#sf-cal').innerHTML=sfCalendar();
+ if($('#sf-days'))$('#sf-days').innerHTML=sf.days.length?sf.days.map(sfDayBlock).join(''):'<div class="empty"><b>Primero marca los días</b> en el calendario de arriba.</div>';
+ sfSummary();window.scrollTo({top:y});}
+function sfRead(){for(const card of $$('#sf-days .sf-turno')){const l=sf.lines[Number(card.dataset.i)];if(!l)continue;
+  for(const el of card.querySelectorAll('[data-f]')){const k=el.dataset.f;if(k==='serviceTypeSel'){if(el.value!=='__other')l.serviceType=el.value;}else if(k==='diets')l.diets=el.checked;else if(k==='quantity')l.quantity=Math.max(1,Math.min(100,Number(el.value)||1));else if(k==='pause')l.pause=Number(el.value)||0;else l[k]=k==='serviceType'?el.value.trim().toUpperCase():el.value;}
+  l.extra=[...card.querySelectorAll('.sf-xrow')].map(r=>({categoryId:r.querySelector('[data-xf=categoryId]').value,quantity:Math.max(1,Math.min(100,Number(r.querySelector('[data-xf=quantity]').value)||1))}));
+  const s=card.querySelector('.sf-sum');if(s)s.textContent=`${l.start}–${l.end}${l.end<=l.start?' (termina al día siguiente)':''} · ${sfPeople(l)} persona${sfPeople(l)==1?'':'s'}`;}}
+function sfSummary(){const ls=sf.lines;if(!$('#sf-sum-t'))return;$('#sf-sum-t').textContent=ls.length;$('#sf-sum-p').textContent=ls.reduce((n,l)=>n+sfPeople(l),0);$('#sf-sum-h').textContent=Math.round(ls.reduce((n,l)=>n+Math.max(0,sfHours(l))*sfPeople(l),0)*10)/10+' h';$('#sf-sum-d').textContent=sf.days.length?(sf.days.length===1?fmt(sf.days[0]):fmt(sf.days[0])+' – '+fmt(sf.days.at(-1))):'—';}
+function sfPositions(){const next=d=>new Date(Date.parse(d+'T12:00:00Z')+864e5).toISOString().slice(0,10);const out=[];
+ for(const l of sf.lines){const base={serviceType:l.serviceType||'MONTAJE',date:l.date,start:l.start,end:l.end,endDate:l.end<=l.start?next(l.date):l.date,pause:l.pause||0,team:l.team||'',diets:String(!!l.diets)};
+  for(const p of [{categoryId:l.categoryId,quantity:l.quantity},...(l.extra||[])]){if(!p.categoryId)throw Error('Elige el perfil de cada turno el '+sfDay(l.date)+' '+l.start+', o quita la línea vacía.');for(let i=0;i<Number(p.quantity||1);i++)out.push({...base,categoryId:p.categoryId,quantity:1});}}
+ return out;}
 function serviceWizard(quoteId='',refresh=false){
  if(!refresh)serviceCreateQuoteId=quoteId;
  page='service-create';renderNav();
  $('#page-title').textContent='Crear servicio';$('#breadcrumb').textContent='Servicios / Nuevo servicio';$('#section-label').textContent='PLANIFICACIÓN OPERATIVA';
- $('#page-description').textContent='Organiza jornadas, tipos de servicio, horarios, personal y ubicaciones en una página.';
+ $('#page-description').textContent='Igual que una petición de cliente: datos del servicio, días y turnos de cada día.';
  $('#page-actions').innerHTML=button('service-create-cancel','Volver a servicios','left','','');
- const quote=quoteId?find('quotes',quoteId):null,clients=list('clients').filter(c=>c.active),coordinators=list('users').filter(u=>u.active&&u.role==='worker'&&u.workerId);
- wizardPositions=quote?.staffPlan?.length?[]:[{}];
+ const quote=quoteId?find('quotes',quoteId):null,clients=list('clients').filter(c=>c.active);
  const eligible=list('quotes').filter(q=>['draft','issued','accepted'].includes(q.status)&&(!q.serviceId||q.id===quoteId));
- const start=quote?.planStartDate||day(),end=quote?.planEndDate||start;
- const body='<div class="service-create-intro"><h2>Datos generales y planificación</h2><p>Configura el servicio y añade tantos puestos individuales como necesites.</p></div><form id="service-wizard-form"><div class="notice">Selecciona un presupuesto existente o crea un servicio nuevo. Los bloques de un presupuesto de personal se trasladarán automáticamente a sus jornadas y puestos.</div>'+
- '<div class="form-grid"><label class="wide">Presupuesto existente (opcional)<select name="quoteId" id="wizard-quote">'+selectOptions(eligible.map(q=>({id:q.id,name:(q.number||'Presupuesto')+' · '+name('clients',q.clientId)})),quoteId,'Crear sin presupuesto')+'</select></label>'+
- field('name','Nombre del servicio',quote?.serviceName||'','text','required',true)+
- select('clientId','Cliente',clients,quote?.clientId)+select('tariffSchedule','Tarifa aplicable',quoteScheduleNames().map(name=>({id:name,name})),quote?.schedule||quoteScheduleNames()[0]||'Tarifa estándar 2026')+field('venue','Recinto principal',quote?.serviceVenue||'','text','required')+
- field('date','Primer día',start,'date','required')+field('start','Hora de inicio','08:00','time','required')+
- field('endDate','Último día',end,'date','required')+field('end','Hora de fin','23:59','time','required')+
- '</div>'+
- '<div id="wizard-quote-preview"></div>'+
- '<div class="subhead"><div><h3>Jornadas, horarios y puestos</h3><p>Una línea genera puestos individuales según la cantidad. Cada trabajador se podrá asignar por separado.</p></div><div class="row-actions">'+button('wizard-add-day','Añadir otro día','calendar','type="button"','')+button('wizard-add-position','Añadir línea','plus','type="button"','')+'</div></div>'+
- '<div id="wizard-positions"></div><div class="form-error" role="alert" hidden></div><div class="form-footer"><button type="button" class="btn" data-action="close">Cancelar</button><button class="btn primary" type="submit">Crear servicio y jornadas</button></div></form>';
- $('#content').innerHTML=body;
+ sf={days:[],lines:[],month:''};
+ const fromPlan=()=>!!find('quotes',$('#wizard-quote')?.value)?.staffPlan?.length;
+ $('#content').innerHTML=`<form id="service-wizard-form" class="sf-order"><div class="sf-main">
+ <section class="panel sf-step"><div class="sf-step-h"><span>1</span><div><h3>¿Qué servicio es?</h3><small>Puedes partir de un presupuesto: sus bloques se pasan a jornadas y puestos.</small></div></div><div class="form-grid">
+  <label class="wide">Presupuesto existente (opcional)<select name="quoteId" id="wizard-quote">${selectOptions(eligible.map(q=>({id:q.id,name:(q.number||'Presupuesto')+' · '+name('clients',q.clientId)})),quoteId,'Crear sin presupuesto')}</select></label>
+  ${field('name','Nombre del servicio *',quote?.serviceName||'','text','required maxlength="200" placeholder="p. ej. Concierto en el Palau Sant Jordi"',true)}
+  ${select('clientId','Cliente',clients,quote?.clientId)}${select('tariffSchedule','Tarifa aplicable',quoteScheduleNames().map(n=>({id:n,name:n})),quote?.schedule||quoteScheduleNames()[0]||'Tarifa estándar 2026')}
+  ${field('venue','Recinto o ubicación *',quote?.serviceVenue||'','text','required placeholder="Escribe y elige el recinto" autocomplete="off"',true)}
+  <label class="wide">Observaciones<textarea name="notes" placeholder="Accesos, vestuario, EPI, carga y descarga, catering…"></textarea></label></div><div id="wizard-quote-preview"></div></section>
+ <section class="panel sf-step sf-plan"><div class="sf-step-h"><span>2</span><div><h3>¿Qué días?</h3></div></div><div id="sf-cal"></div></section>
+ <section class="panel sf-step sf-plan"><div class="sf-step-h"><span>3</span><div><h3>Turnos de cada día</h3><small>Si acaba después de medianoche, pon la hora igual (22:00 → 06:00). Cada persona es un puesto que se asigna por separado.</small></div></div><div id="sf-days"></div></section>
+ <div class="form-error" role="alert" hidden></div></div>
+ <aside class="sf-side"><div class="panel sf-sumbox"><h3>Resumen</h3><div class="sf-sum-row"><span>Turnos</span><b id="sf-sum-t">0</b></div><div class="sf-sum-row"><span>Personas</span><b id="sf-sum-p">0</b></div><div class="sf-sum-row"><span>Horas de trabajo</span><b id="sf-sum-h">0 h</b></div><div class="sf-sum-row"><span>Días</span><b id="sf-sum-d">—</b></div>
+ <button class="btn primary" type="submit">Crear servicio y jornadas</button><button type="button" class="btn" data-action="service-create-cancel">Cancelar</button></div></aside></form>`;
  window.scrollTo({top:0,behavior:'auto'});
- function quotePreview(){
-  const q=find('quotes',$('#wizard-quote').value),area=$('#wizard-quote-preview');
-  area.innerHTML=q?.staffPlan?.length?'<div class="notice"><strong>'+q.staffPlan.length+' bloques presupuestados · '+q.staffPlan.reduce((a,r)=>a+r.quantity,0)+' puestos</strong><p>Se crearán las jornadas, horarios, categorías y ubicaciones exactamente desde el presupuesto. Puedes añadir más puestos después en la página del servicio.</p></div>':'';
- }
- wizardRows();quotePreview();
- {const wf=$('#service-wizard-form');enhanceClientSelects(wf);ensureCoordInputs(wf,'venueLat','venueLng',quote?.serviceVenueLat,quote?.serviceVenueLng);attachPlaceSearch(wf.elements.venue,{lat:'venueLat',lng:'venueLng'});}
- $('#wizard-quote').onchange=()=>{
-  const q=find('quotes',$('#wizard-quote').value);
-  if(q){
-   const form=$('#service-wizard-form');form.elements.clientId.value=q.clientId;form.elements.tariffSchedule.value=q.schedule||'Tarifa estándar 2026';
-   if(q.serviceName)form.elements.name.value=q.serviceName;
-   if(q.serviceVenue)form.elements.venue.value=q.serviceVenue;
-   if(q.serviceVenueLat!=null){form.elements.venueLat.value=q.serviceVenueLat;form.elements.venueLng.value=q.serviceVenueLng;}
-   if(q.planStartDate)form.elements.date.value=q.planStartDate;
-   if(q.planEndDate)form.elements.endDate.value=q.planEndDate;
-  }
-  captureWizardPositions();wizardPositions=q?.staffPlan?.length?[]:(wizardPositions.length?wizardPositions:[{}]);
-  wizardRows();quotePreview();
- };
- $('#service-wizard-form [name=tariffSchedule]').onchange=()=>{captureWizardPositions();const valid=new Set(list('tariffs').filter(t=>t.active&&(t.schedule||'Tarifa estándar 2026')===$('#service-wizard-form [name=tariffSchedule]').value).map(t=>t.id));wizardPositions=wizardPositions.map(x=>({...x,categoryId:valid.has(x.categoryId)?x.categoryId:''}));wizardRows()};
  const form=$('#service-wizard-form');
+ const quotePreview=()=>{const q=find('quotes',$('#wizard-quote').value),on=!!q?.staffPlan?.length;$('#wizard-quote-preview').innerHTML=on?'<div class="notice"><strong>'+q.staffPlan.length+' bloques presupuestados · '+q.staffPlan.reduce((a,r)=>a+r.quantity,0)+' puestos</strong><p>Se crearán las jornadas, horarios, categorías y ubicaciones exactamente desde el presupuesto. Puedes añadir más puestos después en la página del servicio.</p></div>':'';$$('.sf-plan',form).forEach(s=>s.hidden=on);};
+ sfDraw();quotePreview();
+ enhanceClientSelects(form);ensureCoordInputs(form,'venueLat','venueLng',quote?.serviceVenueLat,quote?.serviceVenueLng);attachPlaceSearch(form.elements.venue,{lat:'venueLat',lng:'venueLng'});
+ $('#wizard-quote').onchange=()=>{const q=find('quotes',$('#wizard-quote').value);if(q){form.elements.clientId.value=q.clientId;form.elements.tariffSchedule.value=q.schedule||'Tarifa estándar 2026';if(q.serviceName)form.elements.name.value=q.serviceName;if(q.serviceVenue)form.elements.venue.value=q.serviceVenue;if(q.serviceVenueLat!=null){form.elements.venueLat.value=q.serviceVenueLat;form.elements.venueLng.value=q.serviceVenueLng;}}quotePreview();};
+ form.elements.tariffSchedule.onchange=()=>{sfRead();const valid=new Set(sfCats().ts.map(t=>t.id));for(const l of sf.lines){if(!valid.has(l.categoryId))l.categoryId='';l.extra=(l.extra||[]).map(x=>({...x,categoryId:valid.has(x.categoryId)?x.categoryId:''}));}sfDraw('days');};
+ form.addEventListener('input',e=>{if(!e.target.closest('.sf-turno'))return;const t=e.target;if(t.dataset.f==='serviceTypeSel'){sfRead();if(t.value==='__other'){sf.lines[Number(t.closest('.sf-turno').dataset.i)].serviceType='';const card=t.closest('.sf-turno'),l=sf.lines[Number(card.dataset.i)];card.outerHTML=sfTurno({...l,serviceType:'OTRO'},Number(card.dataset.i));$(`#sf-days .sf-turno[data-i="${card.dataset.i}"] [data-f=serviceType]`).value='';$(`#sf-days .sf-turno[data-i="${card.dataset.i}"] [data-f=serviceType]`).focus();}return;}sfRead();sfSummary();});
+ form.addEventListener('change',e=>{if(e.target.closest('.sf-turno')){sfRead();sfSummary();}});
+ form.addEventListener('click',e=>{const b=e.target.closest('[data-sf]');if(!b)return;e.preventDefault();const a=b.dataset.sf,card=b.closest('.sf-turno'),dayEl=b.closest('.sf-day');sfRead();
+  if(a==='month'){const d=new Date(sf.month+'-01T12:00:00');d.setMonth(d.getMonth()+Number(b.dataset.d));sf.month=d.toISOString().slice(0,7);$('#sf-cal').innerHTML=sfCalendar();return;}
+  if(a==='day'){const d=b.dataset.d;if(sf.days.includes(d)){if(sf.lines.some(l=>l.date===d)&&!confirm('¿Quitar el '+sfLong(d)+' y sus turnos?'))return;sf.days=sf.days.filter(x=>x!==d);sf.lines=sf.lines.filter(l=>l.date!==d);}else{sf.days=[...sf.days,d].sort();const prev=sf.days.filter(x=>x<d).at(-1),src=sf.lines.filter(l=>l.date===prev);sf.lines.push(...(src.length?src.map(l=>({...structuredClone(l),date:d})):[sfBlank(d)]));}return sfDraw();}
+  if(a==='step'){const inp=b.parentElement.querySelector('input');inp.value=Math.max(1,Math.min(100,(Number(inp.value)||1)+Number(b.dataset.d)));sfRead();sfSummary();return;}
+  if(a==='xadd'){card.querySelector('.sf-xlist').insertAdjacentHTML('beforeend',sfXRow({categoryId:'',quantity:1}));card.querySelector('.sf-xlist .sf-xrow:last-child select').focus();sfRead();sfSummary();return;}
+  if(a==='xdel'){b.closest('.sf-xrow').remove();sfRead();sfSummary();return;}
+  if(a==='add'){const d=dayEl.dataset.date,last=sf.lines.filter(l=>l.date===d).at(-1);sf.lines.push(last?{...structuredClone(last),categoryId:'',quantity:1,extra:[]}:sfBlank(d));const i=sf.lines.length-1;dayEl.querySelector('.sf-turnos').insertAdjacentHTML('beforeend',sfTurno(sf.lines[i],i));dayEl.querySelector('.sf-day-h .small').textContent=sf.lines.filter(l=>l.date===d).length+' turnos';sfSummary();return;}
+  if(a==='dup'){const i=Number(card.dataset.i);sf.lines.push(structuredClone(sf.lines[i]));const j=sf.lines.length-1;card.insertAdjacentHTML('afterend',sfTurno(sf.lines[j],j));sfSummary();return;}
+  if(a==='del'){sf.lines.splice(Number(card.dataset.i),1);return sfDraw('days');}
+  if(a==='copy-prev'){const d=dayEl.dataset.date,prev=sf.days[sf.days.indexOf(d)-1];sf.lines=sf.lines.filter(l=>l.date!==d).concat(sf.lines.filter(l=>l.date===prev).map(l=>({...structuredClone(l),date:d})));return sfDraw('days');}
+  if(a==='copy-all'){const d=dayEl.dataset.date,src=sf.lines.filter(l=>l.date===d);sf.lines=src.concat(sf.days.filter(x=>x!==d).flatMap(x=>src.map(l=>({...structuredClone(l),date:x}))));return sfDraw('days');}
+ });
  form.onsubmit=async e=>{
-  e.preventDefault();const submit=form.querySelector('[type=submit]'),err=form.querySelector('.form-error');
-  err.hidden=true;captureWizardPositions();
+  e.preventDefault();const submit=form.querySelector('[type=submit]'),err=form.querySelector('.form-error');err.hidden=true;sfRead();
   try{
-   const b=Object.fromEntries(new FormData(form));
-   if(wizardPositions.some(p=>!p.categoryId))throw Error('Elige una categoría para cada línea, o elimina las líneas vacías.');
-   const positions=[];for(const row of wizardPositions){const qty=Number(row.quantity||1);if(!Number.isInteger(qty)||qty<1||qty>100)throw Error('Cada línea debe tener entre 1 y 100 puestos.');if(qty>1&&row.workerId)throw Error('Para asignar un trabajador concreto, utiliza una línea de un solo puesto.');for(let i=0;i<qty;i++)positions.push({...row,quantity:1});}
-   if(positions.length>300)throw Error('El máximo es de 300 puestos por servicio. Divide el evento en varios servicios.');
+   const b=Object.fromEntries(new FormData(form));let positions=[];
+   if(!fromPlan()){if(!sf.days.length)throw Error('Marca al menos un día en el calendario.');if(!sf.lines.length)throw Error('Añade al menos un turno.');positions=sfPositions();if(positions.length>300)throw Error('El máximo es de 300 puestos por servicio. Divide el evento en varios servicios.');
+    b.date=sf.days[0];b.endDate=positions.map(p=>p.endDate).sort().at(-1);b.start=positions.filter(p=>p.date===b.date).map(p=>p.start).sort()[0];b.end=positions.filter(p=>p.endDate===b.endDate).map(p=>p.end).sort().at(-1);}
    submit.disabled=true;
    const result=await api('service-create',{quoteId:b.quoteId,service:b,positions});
    await load();openServicePage(result.record.id);
    toast('Servicio creado con '+result.positions.length+' puestos y '+result.days.length+' jornadas');
-  }catch(ex){err.className='form-error error';err.textContent=ex.message;err.hidden=false}finally{submit.disabled=false}
+  }catch(ex){err.className='form-error error';err.textContent=ex.message;err.hidden=false;err.scrollIntoView({block:'center',behavior:'smooth'});}finally{submit.disabled=false}
  };
 }
 let serviceFocus='',serviceTab='planning',blockCategoryRows=[{categoryId:'',quantity:1}],blockEditorId='',blockEditorService='';
@@ -627,7 +667,9 @@ function managerIncidentsPage(){
 }
 /* v70 · Mensajes unificados con bandejas: Todas · Trabajadores (NOVA Crew) · Clientes (NOVA Clientes) · Oficina */
 let msgBox='all',msgMobileChat=false;
-function chatMuted(k){const m=data.chatMutes||{};if(k in m)return !!m[k];if(!k||k==='__groups')return false;if(k.startsWith('g:'))return true;if(k.startsWith('c:'))return false;return find('users',k)?.role!=='manager';}
+/* v120 · chats con clientes: «c:» con todo el equipo, «cp:» privado entre el cliente y este gestor. */
+const isCli=k=>!!k&&(k.startsWith('c:')||k.startsWith('cp:')),cidOf=k=>k.slice(k.indexOf(':')+1),privOf=k=>!!k&&k.startsWith('cp:');
+function chatMuted(k){const m=data.chatMutes||{};if(k in m)return !!m[k];if(!k||k==='__groups')return false;if(k.startsWith('g:'))return true;if(isCli(k))return false;return find('users',k)?.role!=='manager';}
 function managerMessagesPage(onlyChat){
  const me=data.user.id,msgs=list('messages').sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
  const isMgr=id=>find('users',id)?.role==='manager';
@@ -637,26 +679,26 @@ function managerMessagesPage(onlyChat){
  const threads=new Map();for(const m of msgs){if(isMgr(m.senderId)&&isMgr(m.recipientId)&&m.senderId!==me&&m.recipientId!==me)continue;const p=peerOf(m);if(!threads.has(p))threads.set(p,[]);threads.get(p).push(m);}
  for(const [p,t] of [...threads])if(t.every(m=>m.broadcastId))threads.delete(p);
  const broadcasts=[...msgs.filter(m=>m.broadcastId).reduce((map,m)=>{const g=map.get(m.broadcastId)||{...m,count:0};g.count++;map.set(m.broadcastId,g);return map;},new Map()).values()].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
- const cms=(data.clientMessages||[]).slice().sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));const cth=new Map();for(const m of cms){const k='c:'+m.clientId;if(!cth.has(k))cth.set(k,[]);cth.get(k).push(m);}
+ const cms=(data.clientMessages||[]).slice().sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));const cth=new Map();for(const m of cms){const k=(m.managerId?'cp:':'c:')+m.clientId;if(!cth.has(k))cth.set(k,[]);cth.get(k).push(m);}
  /* v103 · chats de grupo por servicio (con Crew Head); los archivados se ven aparte y solo para leer. */
  const gchats=data.serviceChats||[],gmsgs=(data.groupMessages||[]).slice().sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
  const gth=new Map(gchats.map(g=>['g:'+g.serviceId,[]]));for(const m of gmsgs)gth.get('g:'+m.serviceId)?.push(m);
  const gOf=k=>gchats.find(g=>'g:'+g.serviceId===k);
  const headNames=g=>(g.heads||[]).map(id=>name('users',id)).filter(Boolean).join(', ');
  const item=k=>{if(k.startsWith('g:')){const g=gOf(k),t=gth.get(k)||[],last=t.at(-1);return {k,box:'groups',name:g.name,archived:g.archived,last:last?(last.senderName?last.senderName+': ':'')+window.WaChat.preview(last.content,last.attachment):'Grupo creado · Crew Head: '+headNames(g),at:last?.createdAt||(g.firstDay?g.firstDay+'T00:00:00':''),unread:g.archived?0:t.filter(m=>m.senderId!==me&&m.senderRole!=='office'&&m.createdAt>seen).length};}
-  if(k.startsWith('c:')){const t=cth.get(k),last=t.at(-1);return {k,box:'clients',name:name('clients',k.slice(2)),last:window.WaChat.preview(last.text,last.attachment),at:last.createdAt,unread:t.filter(m=>m.from==='client'&&!m.readByOffice).length};}
+  if(isCli(k)){const t=cth.get(k),last=t.at(-1);return {k,box:'clients',name:name('clients',cidOf(k))+(privOf(k)?' · privado':''),last:window.WaChat.preview(last.text,last.attachment),at:last.createdAt,unread:t.filter(m=>m.from==='client'&&!m.readByOffice).length};}
   const t=threads.get(k),last=t.at(-1);return {k,box:isMgr(k)?'office':'crew',name:name('users',k),last:window.WaChat.preview(last.content,last.attachment),at:last.createdAt,unread:t.filter(m=>m.senderId===k&&m.createdAt>seen).length};};
  const allItems=[...threads.keys(),...cth.keys(),...gth.keys()].map(item).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
  const all=allItems.filter(x=>!x.archived),archivedItems=allItems.filter(x=>x.archived);
  const cnt=bx=>all.filter(x=>bx==='all'||x.box===bx).reduce((n,x)=>n+x.unread,0);
  const shown=all.filter(x=>msgBox==='all'||x.box===msgBox);
- const valid=k=>k==='__groups'||(k&&k.startsWith('g:')&&!!gOf(k))||shown.some(x=>x.k===k)||(k&&k.startsWith('c:')&&msgBox!=='crew'&&msgBox!=='office')||workers.some(u=>u.id===k)||managers.some(u=>u.id===k);
+ const valid=k=>k==='__groups'||(k&&k.startsWith('g:')&&!!gOf(k))||shown.some(x=>x.k===k)||(isCli(k)&&msgBox!=='crew'&&msgBox!=='office')||workers.some(u=>u.id===k)||managers.some(u=>u.id===k);
  if(!msgPeer||!valid(msgPeer))msgPeer=shown[0]?.k||((msgBox==='all'||msgBox==='crew')&&broadcasts.length?'__groups':'');
  const TAG={crew:'Crew',clients:'Cliente',office:'Oficina',groups:'Servicio'};
  const showArchived=(msgBox==='all'||msgBox==='groups')&&archivedItems.length;
  const threadBtn=x=>`<button class="thread ${x.k===msgPeer?'selected':''}${x.archived?' archived':''}" data-action="msg-peer" data-id="${esc(x.k)}"><span class="avatar-sm box-${x.box}">${x.box==='groups'?icon('users'):esc(initials(x.name))}</span><span class="grow"><strong>${esc(x.name)}</strong><small>${x.archived?`<em class="box-tag box-archived">Archivado</em> `:msgBox==='all'?`<em class="box-tag box-${x.box}">${TAG[x.box]}</em> `:''}${esc(String(x.last).slice(0,60))}</small></span><span class="thread-meta"><small>${stamp(x.at)}</small>${x.unread?`<b>${x.unread}</b>`:''}${chatMuted(x.k)?'<i class="muted-ic" title="Silenciado"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5H3.5C4.5 15.5 6 13.5 6 9z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linejoin=\"round\"/><path d=\"M10 19.5a2.2 2.2 0 0 0 4 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"/><path d=\"M3.5 3.5l17 17\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\"/></svg></i>':''}</span></button>`;
  const peerList=shown.map(threadBtn).join('')+(showArchived?`<div class="thread-sep">Archivados · solo lectura</div>`+archivedItems.map(threadBtn).join(''):'');
- const opts=msgBox==='clients'?list('clients').filter(c=>!cth.has('c:'+c.id)).map(c=>[`c:${c.id}`,c.name]):msgBox==='office'?managers.filter(u=>!threads.has(u.id)).map(u=>[u.id,u.name]):msgBox==='crew'?workers.filter(u=>!threads.has(u.id)).map(u=>[u.id,u.name]):[...workers.filter(u=>!threads.has(u.id)).map(u=>[u.id,'Crew · '+u.name]),...list('clients').filter(c=>!cth.has('c:'+c.id)).map(c=>[`c:${c.id}`,'Cliente · '+c.name]),...managers.filter(u=>!threads.has(u.id)).map(u=>[u.id,'Oficina · '+u.name])];
+ const opts=msgBox==='clients'?list('clients').flatMap(c=>[...(!cth.has('c:'+c.id)?[[`c:${c.id}`,c.name+' · equipo']]:[]),...(!cth.has('cp:'+c.id)?[[`cp:${c.id}`,c.name+' · privado']]:[])]):msgBox==='office'?managers.filter(u=>!threads.has(u.id)).map(u=>[u.id,u.name]):msgBox==='crew'?workers.filter(u=>!threads.has(u.id)).map(u=>[u.id,u.name]):[...workers.filter(u=>!threads.has(u.id)).map(u=>[u.id,'Crew · '+u.name]),...list('clients').flatMap(c=>[...(!cth.has('c:'+c.id)?[[`c:${c.id}`,'Cliente · '+c.name+' · equipo']]:[]),...(!cth.has('cp:'+c.id)?[[`cp:${c.id}`,'Cliente · '+c.name+' · privado']]:[])]),...managers.filter(u=>!threads.has(u.id)).map(u=>[u.id,'Oficina · '+u.name])];
  const start=msgBox==='groups'?`<small class="muted" style="display:block;padding:6px 4px;font-size:12.5px">Se crean solos en cada servicio con Crew Head.</small>`:`<select id="msg-new-peer" aria-label="Nueva conversación"><option value="">Nueva conversación…</option>${opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`;
  const groupsItem=broadcasts.length&&(msgBox==='all'||msgBox==='crew')?`<button class="thread ${msgPeer==='__groups'?'selected':''}" data-action="msg-peer" data-id="__groups"><span class="avatar-sm group">${icon('users')}</span><span class="grow"><strong>Envíos a grupos</strong><small>${esc(broadcasts[0].audience||'')} · ${esc(broadcasts[0].content.slice(0,40))}</small></span><span class="thread-meta"><small>${broadcasts.length}</small></span></button>`:'';
  let main;
@@ -669,22 +711,22 @@ function managerMessagesPage(onlyChat){
   main=W.head({title:g.name,sub:g.archived?'Archivado · solo lectura':'',avatar:icon('users'),avatarClass:'box-groups',extra:tools(msgPeer)})+
   `<div class="wa-body" id="chat-scroll" data-peer="${esc(msgPeer)}">${W.thread(t.map(m=>({id:m.id,del:true,mine:m.senderId===me,text:m.content,att:m.attachment,at:m.createdAt,author:m.senderId===me?'':(m.senderName||name('users',m.senderId))+(m.senderRole==='crewhead'?' · Crew Head':'')})),g.archived?'Este grupo está archivado.':'Grupo del servicio creado. Crew Head: '+headNames(g)+'. Aquí escriben el Crew Head y la oficina; el resto del equipo lo lee.')}</div>`+
   (g.canWrite?W.compose({id:'group-message-form',placeholder:'Mensaje al grupo',hidden:`<input type="hidden" name="serviceId" value="${esc(g.serviceId)}">`}):`<div class="wa-readonly">${g.archived?'El servicio ha terminado: chat archivado, solo lectura.':'Solo el Crew Head y la oficina pueden escribir.'}</div>`);}
- else if(msgPeer&&msgPeer.startsWith('c:')){const cid=msgPeer.slice(2),t=cth.get(msgPeer)||[];main=W.head({title:name('clients',cid),sub:'Cliente · NOVA Clientes',avatar:esc(initials(name('clients',cid))),avatarClass:'box-clients',extra:tools(msgPeer)})+`<div class="wa-body" id="chat-scroll" data-peer="${esc(msgPeer)}">${W.thread(t.map(m=>({id:m.id,del:true,mine:m.from==='office',text:m.text,att:m.attachment,at:m.createdAt,author:m.from==='office'?(m.authorName||''):(m.authorName||''),meta:m.serviceId?name('services',m.serviceId):'',read:m.from==='office'?!!m.readByClient:undefined})),'Escribe el primer mensaje.')}</div>`+W.compose({id:'client-message-form',name:'text',max:3000,placeholder:'Mensaje al cliente'});}
+ else if(isCli(msgPeer)){const cid=cidOf(msgPeer),t=cth.get(msgPeer)||[];main=W.head({title:name('clients',cid),sub:privOf(msgPeer)?'Cliente · chat privado contigo':'Cliente · chat con todo el equipo',avatar:esc(initials(name('clients',cid))),avatarClass:'box-clients',extra:tools(msgPeer)})+`<div class="wa-body" id="chat-scroll" data-peer="${esc(msgPeer)}">${W.thread(t.map(m=>({id:m.id,del:true,mine:m.from==='office',text:m.text,att:m.attachment,at:m.createdAt,author:m.from==='office'?(m.authorName||''):(m.authorName||''),meta:m.serviceId?name('services',m.serviceId):'',read:m.from==='office'?!!m.readByClient:undefined})),'Escribe el primer mensaje.')}</div>`+W.compose({id:'client-message-form',name:'text',max:3000,placeholder:'Mensaje al cliente'});}
  else if(msgPeer){const t=threads.get(msgPeer)||[],office=isMgr(msgPeer);main=W.head({title:name('users',msgPeer),sub:office?'Oficina · conversación interna':'Trabajador · NOVA Crew',avatar:esc(initials(name('users',msgPeer))),avatarClass:office?'box-office':'box-crew',extra:tools(msgPeer)})+`<div class="wa-body" id="chat-scroll" data-peer="${esc(msgPeer)}">${W.thread(t.map(m=>{const mine=office?m.senderId===me:isMgr(m.senderId);return {id:m.id,del:true,mine,text:m.content,att:m.attachment,at:m.createdAt,tag:m.broadcastId?'Envío a '+(m.audience||'grupo'):'',author:mine&&!office&&m.senderId!==me?name('users',m.senderId):''}}),'Escribe el primer mensaje.')}</div>`+W.compose({id:'manager-message-form',placeholder:'Mensaje',hidden:`<input type="hidden" name="recipientId" value="${esc(msgPeer)}">`});}
  else main=`<div class="panel-empty">Selecciona o inicia una conversación.</div>`;
- const cs=$('#chat-scroll');if(onlyChat&&cs&&cs.dataset.peer===msgPeer){const tmp=document.createElement('div');tmp.innerHTML=main;const atB=cs.scrollHeight-cs.scrollTop-cs.clientHeight<120;cs.innerHTML=tmp.querySelector('.wa-body')?.innerHTML||'';if(atB)cs.scrollTop=cs.scrollHeight;const th=$('.chat-threads');if(th){const keep=th.querySelector('.chat-threads-head');th.innerHTML=groupsItem+(peerList||'');th.prepend(keep);}markMessagesSeen();renderNav();if(msgPeer.startsWith('c:')&&(cth.get(msgPeer)||[]).some(m=>m.from==='client'&&!m.readByOffice))api('client-messages-seen',{clientId:msgPeer.slice(2)}).catch(()=>{});return;}
+ const cs=$('#chat-scroll');if(onlyChat&&cs&&cs.dataset.peer===msgPeer){const tmp=document.createElement('div');tmp.innerHTML=main;const atB=cs.scrollHeight-cs.scrollTop-cs.clientHeight<120;cs.innerHTML=tmp.querySelector('.wa-body')?.innerHTML||'';if(atB)cs.scrollTop=cs.scrollHeight;const th=$('.chat-threads');if(th){const keep=th.querySelector('.chat-threads-head');th.innerHTML=groupsItem+(peerList||'');th.prepend(keep);}markMessagesSeen();renderNav();if(isCli(msgPeer)&&(cth.get(msgPeer)||[]).some(m=>m.from==='client'&&!m.readByOffice))api('client-messages-seen',{clientId:cidOf(msgPeer),private:privOf(msgPeer)}).catch(()=>{});return;}
  $('#page-actions').innerHTML=button('broadcast','Mensaje a un grupo','users');
  $('#content').innerHTML=`<div class="msg-boxes">${[['all','Todas'],['groups','Servicios'],['crew','Trabajadores'],['clients','Clientes'],['office','Oficina']].map(([k,l])=>`<button class="${msgBox===k?'on':''}" data-action="msg-box" data-id="${k}">${l}${cnt(k)?`<b>${cnt(k)}</b>`:''}</button>`).join('')}</div><div class="chat-layout panel${msgMobileChat&&msgPeer?' wa-view':''}"><aside class="chat-threads wa-list"><div class="chat-threads-head">${start}</div>${groupsItem}${peerList||(groupsItem?'':'<p class="panel-empty">No hay conversaciones en esta bandeja.</p>')}</aside><section class="chat-main wa-screen" id="chat-main">${main}</section></div>`;
  markMessagesSeen();renderNav();
  if(msgPeer)window.WaChat.wire($('#chat-main'),{key:'m:'+msgPeer,onBack:()=>{msgMobileChat=false;window.WaChat.closed();managerMessagesPage();},
-  onDelete:msgPeer==='__groups'?null:async id=>{const peer=msgPeer;await api('message-delete',{kind:peer.startsWith('g:')?'groupMessages':peer.startsWith('c:')?'clientMessages':'messages',id});data=await api('state');managerMessagesPage(true);},
-  attach:msgPeer==='__groups'?null:async f=>{const peer=msgPeer;if(peer.startsWith('g:'))await api('group-message-send',{serviceId:peer.slice(2),content:'',attachmentId:f.id});else if(peer.startsWith('c:'))await api('client-message-reply',{clientId:peer.slice(2),text:'',attachmentId:f.id});else await api('message-send',{recipientId:peer,content:'',attachmentId:f.id});data=await api('state');managerMessagesPage(true);}});
- if(msgPeer&&msgPeer.startsWith('c:')&&(cth.get(msgPeer)||[]).some(m=>m.from==='client'&&!m.readByOffice))api('client-messages-seen',{clientId:msgPeer.slice(2)}).then(load).catch(()=>{});
+  onDelete:msgPeer==='__groups'?null:async id=>{const peer=msgPeer;await api('message-delete',{kind:peer.startsWith('g:')?'groupMessages':isCli(peer)?'clientMessages':'messages',id});data=await api('state');managerMessagesPage(true);},
+  attach:msgPeer==='__groups'?null:async f=>{const peer=msgPeer;if(peer.startsWith('g:'))await api('group-message-send',{serviceId:peer.slice(2),content:'',attachmentId:f.id});else if(isCli(peer))await api('client-message-reply',{clientId:cidOf(peer),private:privOf(peer),text:'',attachmentId:f.id});else await api('message-send',{recipientId:peer,content:'',attachmentId:f.id});data=await api('state');managerMessagesPage(true);}});
+ if(isCli(msgPeer)&&(cth.get(msgPeer)||[]).some(m=>m.from==='client'&&!m.readByOffice))api('client-messages-seen',{clientId:cidOf(msgPeer),private:privOf(msgPeer)}).then(load).catch(()=>{});
  const sel=$('#msg-new-peer');if(sel)sel.onchange=()=>{if(sel.value){msgPeer=sel.value;msgMobileChat=true;managerMessagesPage();$('#chat-main textarea, .chat-compose textarea')?.focus();}};
  const after=async ta=>{ta.value='';ta.dispatchEvent(new Event('input'));ta.focus();data=await api('state');managerMessagesPage(true);};
  const f=$('#manager-message-form');if(f){const ta=f.querySelector('textarea');f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;try{await api('message-send',Object.fromEntries(new FormData(f)));await after(ta);}catch(e){toast(e.message,true)}finally{b.disabled=false}};}
  const gf=$('#group-message-form');if(gf){const ta=gf.querySelector('textarea');gf.onsubmit=async ev=>{ev.preventDefault();const b=gf.querySelector('[type=submit]');b.disabled=true;try{await api('group-message-send',Object.fromEntries(new FormData(gf)));await after(ta);}catch(e){toast(e.message,true)}finally{b.disabled=false}};}
- const cf=$('#client-message-form');if(cf){const ta=cf.querySelector('textarea');cf.onsubmit=async ev=>{ev.preventDefault();const b=cf.querySelector('[type=submit]');b.disabled=true;try{await api('client-message-reply',{clientId:msgPeer.slice(2),text:ta.value});await after(ta);}catch(e){toast(e.message,true)}finally{b.disabled=false}};}
+ const cf=$('#client-message-form');if(cf){const ta=cf.querySelector('textarea');cf.onsubmit=async ev=>{ev.preventDefault();const b=cf.querySelector('[type=submit]');b.disabled=true;try{await api('client-message-reply',{clientId:cidOf(msgPeer),private:privOf(msgPeer),text:ta.value});await after(ta);}catch(e){toast(e.message,true)}finally{b.disabled=false}};}
 }
 function broadcastModal(){
  const workerUsers=list('users').filter(u=>u.active&&u.role==='worker'&&u.workerId).map(u=>({u,w:find('workers',u.workerId)})).filter(x=>x.w&&x.w.active!==false);

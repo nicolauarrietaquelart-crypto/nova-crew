@@ -76,6 +76,17 @@ export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch,
   if (!notes?.length) return { sent: 0 };
   let keys; try { keys = await vapidKeys(storage, env); } catch { return { sent: 0 }; }
   let sent = 0, retries = 0; const jobs = [], log = [];
+  /* v120 · bandeja de avisos por persona (4 días): si el móvil estaba apagado o sin cobertura, Apple/Google solo
+     entregan el último aviso; al recibirlo, el service worker recoge de aquí los que se perdió y los muestra. */
+  if (!only) for (const n of notes) n.id = n.id || Math.random().toString(36).slice(2, 12);
+  if (!only) for (const userId of new Set(notes.flatMap(n => n.userIds || []))) {
+    try {
+      const k = 'office/pushInbox/' + userId, cut = Date.now() - 4 * 86400000;
+      const box = ((await storage.get(k)) || []).filter(x => x.at > cut);
+      for (const n of notes) if ((n.userIds || []).includes(userId)) box.push({ id: n.id, at: Date.now(), title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '' });
+      await storage.put(k, box.slice(-40));
+    } catch {}
+  }
   for (const n of notes) for (const userId of new Set(n.userIds || [])) {
     let subs = [...(await storage.list({ prefix: subPrefix(userId) })).values()];
     if (only) subs = subs.filter(s => s.id === only);
@@ -84,10 +95,10 @@ export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch,
         const attempt = Number(n.attempt || 0);
         if (attempt >= RETRY_DELAYS.length) return;
         const id = (n.id || Math.random().toString(36).slice(2)) + '-' + s.id;
-        try { await storage.put(retryKey(id), { id, at: Date.now() + RETRY_DELAYS[attempt], subId: s.id, userId, status, note: { title: n.title, body: n.body, url: n.url, tag: n.tag, urgent: !!n.urgent, attempt: attempt + 1 } }); retries++; } catch {}
+        try { await storage.put(retryKey(id), { id, at: Date.now() + RETRY_DELAYS[attempt], subId: s.id, userId, status, note: { id: n.id, title: n.title, body: n.body, url: n.url, tag: n.tag, urgent: !!n.urgent, attempt: attempt + 1 } }); retries++; } catch {}
       };
       try {
-        const body = await encryptPayload(s, JSON.stringify({ title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent }));
+        const body = await encryptPayload(s, JSON.stringify({ id: n.id || '', at: Date.now(), title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent }));
         const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '345600', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
         let detail = ''; if (!res.ok) { try { detail = (await res.text()).slice(0, 160); } catch {} }
         log.push({ at: new Date().toISOString(), userId, title: n.title, host: new URL(s.endpoint).host, status: res.status, detail });
@@ -110,7 +121,7 @@ export async function retryPending(storage, env, fetchImpl = globalThis.fetch) {
     if (!r || !r.note) { await storage.delete(k); continue; }
     if (r.at > now) { left++; continue; }
     await storage.delete(k);
-    await deliver(storage, env, [{ ...r.note, id: r.id.split('-')[0], userIds: [r.userId] }], fetchImpl, r.subId);
+    await deliver(storage, env, [{ ...r.note, userIds: [r.userId] }], fetchImpl, r.subId);
   }
   for (const r of (await storage.list({ prefix: 'office/pushRetry/' })).values()) if (r?.at > now) left++;
   return { left };
@@ -179,8 +190,9 @@ export async function notesFrom(storage, actor, events) {
         if (next.senderRole !== 'office') add(managers, { ...n, muteKey: 'g:' + next.serviceId, muteDefault: true, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
       }
     } else if (kind === 'clientMessages' && !prev) {
-      if (next.from === 'client') add(managers, { muteKey: 'c:' + next.clientId, muteDefault: false, title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(withAtt(next.text, next.attachment)), url: '/#chat=' + encodeURIComponent('c:' + next.clientId), tag: 'cmsg-' + next.id });
-      else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(withAtt(next.text, next.attachment)), url: '/cliente#chat', tag: 'cmsg-' + next.id });
+      const th = next.managerId ? 'cp:' + next.clientId : 'c:' + next.clientId;
+      if (next.from === 'client') add(next.managerId ? [next.managerId] : managers, { muteKey: next.managerId ? th : 'c:' + next.clientId, muteDefault: false, title: (next.managerId ? 'Mensaje privado de cliente · ' : 'Mensaje de cliente · ') + (next.authorName || ''), body: clip(withAtt(next.text, next.attachment)), url: '/#chat=' + encodeURIComponent(th), tag: 'cmsg-' + next.id });
+      else add(ofClient(next.clientId), { title: '💬 ' + (next.managerId ? (next.authorName || 'Nuevo mensaje') : 'Nuevo mensaje'), body: clip(withAtt(next.text, next.attachment)), url: '/cliente#chat' + (next.managerId ? '=' + encodeURIComponent('m:' + next.managerId) : ''), tag: 'cmsg-' + next.id });
     } else if (kind === 'staffAlerts' && !prev) {
       add(managers, { title: 'Baja: ' + await workerName(next.workerId), body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + (next.start || '') + ' · ' + (next.category || '') + ' — ' + (next.reason || '')), url: '/', tag: 'alert-' + next.id, urgent: true });
     } else if (kind === 'clientRequests' && !prev && next.status === 'pending') {

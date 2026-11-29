@@ -64,7 +64,7 @@ export function createClientArea(h){
   const {passwordHash,salt,iterations,...user}=actor;
   /* El cliente nunca ve la tarifa aplicada: solo nombres de perfil, sin precios. Los importes llegan en el presupuesto emitido. */
   const categories=clientCards(card).map(({price,minHours,...c})=>c);
-  return {ok:true,user,client:{...client},company:{name:cfg.name,phone:cfg.phone,email:cfg.email,address:cfg.address,iban:cfg.iban||''},onCall:cfg.emergencyPhone||onCallPhone,vat,categories,requests,quotes,services,invoices,messages};
+  return {ok:true,user,client:{...client},company:{name:cfg.name,phone:cfg.phone,email:cfg.email,address:cfg.address,iban:cfg.iban||''},onCall:cfg.emergencyPhone||onCallPhone,vat,categories,requests,quotes,services,invoices,messages,managers:(await rows(db,'users')).filter(u=>u.role==='manager'&&u.active!==false&&!u.archived).map(u=>({id:u.id,name:u.name||u.username})).sort((a,b)=>String(a.name).localeCompare(String(b.name)))};
  }
 
  const geo=(a,b)=>{const x=Number(a),y=Number(b);return a!==''&&a!=null&&b!==''&&b!=null&&Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=90&&Math.abs(y)<=180?{placeLat:x,placeLng:y}:{placeLat:null,placeLng:null};};
@@ -138,9 +138,11 @@ export function createClientArea(h){
   if(name==='client-message'){
    const t=text(b.text,3000).trim();if(!t&&!b.attachmentId)fail('Escribe el mensaje.');let serviceId='';if(b.serviceId){const s=await record(db,'services',b.serviceId);if(s.clientId!==client.id)fail('Servicio no encontrado.',404);serviceId=s.id;}
    const attachment=await h.chatAttachment(db,actor,b.attachmentId);
-   const m={id:uid(),clientId:client.id,from:'client',authorName:actor.name,text:t,...(attachment?{attachment}:{}),serviceId,createdAt:now(),readByOffice:false};await db.put(key('clientMessages',m.id),m);await audit(db,actor,'client-message','clients',client.id,t.slice(0,120));return {record:m};
+   /* v120 · además del chat con todo el equipo, el cliente puede hablar con cada gestor por separado. */
+   let managerId='';if(b.managerId){const u=await db.get(key('users',text(b.managerId,80)));if(!u||u.role!=='manager'||u.active===false||u.archived)fail('Esa persona del equipo ya no está disponible.',404);managerId=u.id;}
+   const m={id:uid(),clientId:client.id,from:'client',authorName:actor.name,text:t,...(attachment?{attachment}:{}),...(managerId?{managerId}:{}),serviceId,createdAt:now(),readByOffice:false};await db.put(key('clientMessages',m.id),m);await audit(db,actor,'client-message','clients',client.id,t.slice(0,120));return {record:m};
   }
-  if(name==='client-messages-read'){for(const m of (await rows(db,'clientMessages')).filter(m=>m.clientId===client.id&&m.from==='office'&&!m.readByClient))await db.put(key('clientMessages',m.id),{...m,readByClient:true});return {};}
+  if(name==='client-messages-read'){const th=b.managerId===undefined?null:text(b.managerId,80);for(const m of (await rows(db,'clientMessages')).filter(m=>m.clientId===client.id&&m.from==='office'&&!m.readByClient&&(th===null||(m.managerId||'')===th)))await db.put(key('clientMessages',m.id),{...m,readByClient:true});return {};}
   if(name==='client-rating'){
    const s=await record(db,'services',required(b.serviceId,'el servicio'));if(s.clientId!==client.id||s.archived)fail('Servicio no encontrado.',404);
    const invoicedS=(await rows(db,'invoices')).some(i=>i.serviceId===s.id&&!i.archived&&i.status!=='draft');
