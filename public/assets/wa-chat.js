@@ -72,5 +72,14 @@
  }
  function closed(){document.body.classList.remove('wa-open');}
  new MutationObserver(()=>{if(document.body.classList.contains('wa-open')&&!document.querySelector('.wa-full .wa-screen,.wa-view .wa-screen,.wa-full.wa-screen'))closed();}).observe(document.documentElement,{childList:true,subtree:true});
- window.WaChat={thread,head,compose,wire,closed,esc,mobile:()=>mq.matches};
+ /* Hora para la lista de chats: hoy → 14:25 · ayer → Ayer · antes → 21/11 */
+ function when(d){const x=new Date(d),t=new Date();if(dkey(x)===dkey(t))return time(x);const y=new Date(t);y.setDate(t.getDate()-1);if(dkey(x)===dkey(y))return 'Ayer';return x.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'});}
+ /* v97 · Al tocar el aviso de un mensaje se abre ese chat: #chat=<id> en la dirección, o mensaje del service worker si NOVA ya está abierta. */
+ function readHash(h){const m=/^#chat(?:=(.*))?$/.exec(h||'');return m?decodeURIComponent(m[1]||''):null;}
+ let pendingChat=readHash(location.hash);
+ if(pendingChat!==null)history.replaceState(null,'',location.pathname+location.search);
+ function takeDeepLink(){const v=pendingChat;pendingChat=null;return v;}
+ window.addEventListener('hashchange',()=>{const peer=readHash(location.hash);if(peer===null)return;history.replaceState(null,'',location.pathname+location.search);pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
+ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='nova-open')return;const peer=readHash(d.hash);if(peer===null)return;pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
+ window.WaChat={thread,head,compose,wire,closed,esc,when,takeDeepLink,mobile:()=>mq.matches};
 })();

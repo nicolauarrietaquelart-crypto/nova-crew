@@ -5,7 +5,9 @@ self.addEventListener('notificationclick',e=>{
   e.notification.close();
   const url=(e.notification.data&&e.notification.data.url)||'/';
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
-    for(const c of list){if(new URL(c.url).pathname===new URL(url,self.location.origin).pathname&&'focus' in c)return c.focus();}
+    /* v97 · si NOVA ya está abierta, se lleva a esa ventana directamente al chat (u otra sección) del aviso. */
+    const target=new URL(url,self.location.origin),same=p=>p.replace(/\.html$/,'').replace(/\/$/,'')||'/';
+    for(const c of list){if(same(new URL(c.url).pathname)===same(target.pathname)&&'focus' in c){c.postMessage({type:'nova-open',hash:target.hash});return c.focus();}}
     return self.clients.openWindow?self.clients.openWindow(url):null;
   }));
 });
