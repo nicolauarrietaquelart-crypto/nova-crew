@@ -4,12 +4,20 @@ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
   const url=(e.notification.data&&e.notification.data.url)||'/';
-  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
-    /* v97 · si NOVA ya está abierta, se lleva a esa ventana directamente al chat (u otra sección) del aviso. */
-    const target=new URL(url,self.location.origin),same=p=>p.replace(/\.html$/,'').replace(/\/$/,'')||'/';
-    for(const c of list){if(same(new URL(c.url).pathname)===same(target.pathname)&&'focus' in c){c.postMessage({type:'nova-open',hash:target.hash});return c.focus();}}
-    return self.clients.openWindow?self.clients.openWindow(url):null;
-  }));
+  /* v98 · siempre se abre NOVA: si ya hay una ventana se trae al frente (y va al chat del aviso);
+     si traerla falla (pasa en algunos móviles) o no hay ninguna, se abre una nueva. */
+  e.waitUntil((async()=>{
+    const target=new URL(url,self.location.origin),same=p=>p.replace(/\.html$/,'').replace(/\/+$/,'')||'/';
+    let list=[];try{list=await self.clients.matchAll({type:'window',includeUncontrolled:true});}catch{}
+    const win=list.find(c=>{try{return same(new URL(c.url).pathname)===same(target.pathname);}catch{return false;}});
+    if(win){
+      try{win.postMessage({type:'nova-open',hash:target.hash});}catch{}
+      try{if('focus' in win){await win.focus();return;}}catch{}
+      try{if('navigate' in win){const n=await win.navigate(target.href);if(n){try{await n.focus();}catch{}return;}}}catch{}
+    }
+    try{if(self.clients.openWindow){await self.clients.openWindow(target.href);return;}}catch{}
+    try{if(self.clients.openWindow)await self.clients.openWindow(target.origin+'/');}catch{}
+  })());
 });
 /* v87 · avisos push: llegan aunque NOVA esté cerrada (Android y iPhone con NOVA en la pantalla de inicio). */
 self.addEventListener('push',e=>{

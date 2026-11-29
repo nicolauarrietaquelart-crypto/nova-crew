@@ -70,8 +70,8 @@
   }
   document.body.classList.toggle('wa-open',mq.matches&&!!screen.closest('.wa-full,.wa-view'));
  }
- function closed(){document.body.classList.remove('wa-open');}
- new MutationObserver(()=>{if(document.body.classList.contains('wa-open')&&!document.querySelector('.wa-full .wa-screen,.wa-view .wa-screen,.wa-full.wa-screen'))closed();}).observe(document.documentElement,{childList:true,subtree:true});
+ function closed(){if(document.body)document.body.classList.remove('wa-open');}
+ new MutationObserver(()=>{if(document.body&&document.body.classList.contains('wa-open')&&!document.querySelector('.wa-full .wa-screen,.wa-view .wa-screen,.wa-full.wa-screen'))closed();}).observe(document.documentElement,{childList:true,subtree:true});
  /* Hora para la lista de chats: hoy → 14:25 · ayer → Ayer · antes → 21/11 */
  function when(d){const x=new Date(d),t=new Date();if(dkey(x)===dkey(t))return time(x);const y=new Date(t);y.setDate(t.getDate()-1);if(dkey(x)===dkey(y))return 'Ayer';return x.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'});}
  /* v97 · Al tocar el aviso de un mensaje se abre ese chat: #chat=<id> en la dirección, o mensaje del service worker si NOVA ya está abierta. */

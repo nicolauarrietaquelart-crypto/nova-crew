@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v98
+
+- Al tocar un aviso siempre se abre NOVA: si la ventana no se puede traer al frente se abre una nueva.
+- El service worker se actualiza al abrir la app (sin caché), y se corrige un error de arranque en la carga de la página.
+
 ## Novedades v97
 
 - Al tocar el aviso de un mensaje se abre directamente ese chat (NOVA Office, NOVA Crew y NOVA Clientes), tanto si la app estaba cerrada como abierta.
