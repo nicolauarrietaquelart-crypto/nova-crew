@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v82
+
+- **NOVA Clientes solo en modo oscuro**: toda el área de clientes (acceso, inicio, servicios, nuevo servicio, mensajes, facturas, datos fiscales y ventanas) usa un tema oscuro con los acentos naranjas de NOVA. Los presupuestos y facturas se siguen mostrando como documento en papel blanco, igual que el PDF.
+
 ## Novedades v81
 
 - **Varias modificaciones seguidas**: en el servicio, el cliente ve el historial «Modificaciones enviadas» (fecha y estado) y el botón «＋ Enviar otra modificación»; puede mandar tantas como necesite.
