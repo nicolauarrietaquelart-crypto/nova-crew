@@ -238,8 +238,8 @@ function empChatListHTML(rows){
 }
 function empThreadHTML(peer){
  const seen=empSeenFor(peer),g=empGroupOf(peer);
- if(g)return WaChat.thread(empGroupMsgs(peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,author:mine?'':(m.senderName||'NOVA')+(m.senderRole==='crewhead'?' · Crew Head':'')}}),'Grupo del servicio '+g.name+'. Aquí escriben el Crew Head y el equipo NOVA.');
- const items=(state.messages||[]).filter(m=>empPeerOf(m)===peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):''}});
+ if(g)return WaChat.thread(empGroupMsgs(peer).map(m=>{const mine=m.senderId===state.user.id;return {id:m.id,del:mine,mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,author:mine?'':(m.senderName||'NOVA')+(m.senderRole==='crewhead'?' · Crew Head':'')}}),'Grupo del servicio '+g.name+'. Aquí escriben el Crew Head y el equipo NOVA.');
+ const items=(state.messages||[]).filter(m=>empPeerOf(m)===peer).map(m=>{const mine=m.senderId===state.user.id;return {id:m.id,del:mine&&!m.broadcastId,mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):''}});
  return WaChat.thread(items,'Todavía no hay mensajes. Escribe si necesitas algo.');
 }
 function empChatVisible(){return !!empMsgPeer&&(!WaChat.mobile()||empMsgOpen)}
@@ -267,6 +267,7 @@ function messagesPage(){
  renderNav();wireEmpList();
  if(!empMsgPeer)return;
  WaChat.wire($('#emp-wa'),{key:'emp:'+empMsgPeer,onBack:()=>{empMsgOpen=false;WaChat.closed();messagesPage();},
+  onDelete:async id=>{await api('message-delete',{kind:empGroupOf(empMsgPeer)?'groupMessages':'messages',id});state=await api('state');empChatRefresh();},
   attach:async f=>{const peer=empMsgPeer,gg=empGroupOf(peer);if(gg)await api('group-message-send',{serviceId:gg.serviceId,content:'',attachmentId:f.id});else await api('message-send',{recipientId:peer,content:'',attachmentId:f.id});state=await api('state');empChatRefresh();}});
  const f=$('#employee-message-form');if(!f)return;
  f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;const ta=f.querySelector('textarea'),body=Object.fromEntries(new FormData(f));try{await api(g?'group-message-send':'message-send',body);ta.value='';ta.dispatchEvent(new Event('input'));ta.focus();state=await api('state');empChatRefresh();}catch(e){error(e)}finally{b.disabled=false}};

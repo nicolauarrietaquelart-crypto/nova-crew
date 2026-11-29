@@ -283,3 +283,13 @@ test('v110 · dietas en el cierre: pago al trabajador y cobro al cliente por sep
  assert.ok(mine.dietPayAmount>0,'el trabajador ve la dieta en su liquidación');
  assert.equal((await s.m('assignment-diets',{id:s.a1.id,dietCount:2})).status,200,'tras certificar se puede corregir el pago');
 });
+
+test('v111 · borrar mensajes: el autor o la oficina',async()=>{
+ const s=await scenario();
+ const g=await s.request('group-message-send',{serviceId:s.service.id,content:'Borrable'},s.people.head.cookie);assert.equal(g.status,200);
+ assert.equal((await s.request('message-delete',{kind:'groupMessages',id:g.body.record.id},s.people.hand1.cookie)).status,403);
+ assert.equal((await s.request('message-delete',{kind:'groupMessages',id:g.body.record.id},s.people.head.cookie)).status,200);
+ const g2=await s.request('group-message-send',{serviceId:s.service.id,content:'Otro'},s.people.head.cookie);
+ assert.equal((await s.m('message-delete',{kind:'groupMessages',id:g2.body.record.id})).status,200,'la oficina borra cualquiera');
+ assert.equal((await s.m('state')).body.groupMessages.length,0);
+});

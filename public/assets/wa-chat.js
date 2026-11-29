@@ -33,6 +33,7 @@
  const TICK2='<svg viewBox="0 0 18 11" aria-hidden="true"><path d="M12.4.6 6.2 7.4 3.3 4.6 2.2 5.7l4 3.9 7.3-7.9zM16.2.6 10 7.4l-.9-.9-1.1 1.2 2 1.9 7.3-7.9z"/></svg>';
  const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5 8.6 14.4a2 2 0 0 0 2.8 2.8l8-8a4 4 0 0 0-5.6-5.6l-8.3 8.3a6 6 0 0 0 8.5 8.5l7.3-7.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>';
+ const TRASH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8c0-.4.4-.8.8-.8h3.4c.4 0 .8.4.8.8V7M6.5 7l.9 12.2c.1 1 .9 1.8 1.9 1.8h5.4c1 0 1.8-.8 1.9-1.8L17.5 7M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  const SEND='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z"/></svg>';
  const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  /* items: [{mine,text,at,author,tag,meta,isNew,read}] · read: true (✓✓ azul), false (✓✓ gris), undefined (✓) */
@@ -44,7 +45,7 @@
    if(k&&k!==lastDay){html+='<div class="wa-day"><span>'+esc(dayLabel(m.at))+'</span></div>';lastDay=k;lastSide='';}
    const side=m.mine?'out':'in',cont=side===lastSide&&(m.author||'')===lastAuthor;
    const tick=m.mine?'<i class="wa-tick'+(m.read===true?' read':'')+'">'+(m.read===undefined?TICK1:TICK2)+'</i>':'';
-   html+='<div class="wa-row '+side+(cont?' cont':'')+'"><div class="wa-b'+(m.isNew?' new':'')+'">'+
+   html+='<div class="wa-row '+side+(cont?' cont':'')+'"><div class="wa-b'+(m.isNew?' new':'')+'"'+(m.id?' data-mid="'+esc(m.id)+'"':'')+'>'+(m.del&&m.id?'<button type="button" class="wa-del" data-wa-del="'+esc(m.id)+'" aria-label="Borrar mensaje" title="Borrar mensaje">'+TRASH+'</button>':'')+
     (m.tag?'<span class="wa-tag">'+esc(m.tag)+'</span>':'')+
     (m.author&&!cont?'<span class="wa-author">'+esc(m.author)+'</span>':'')+
     attHTML(m.att)+(m.text?'<span class="wa-text">'+esc(m.text)+'</span>':'<span class="wa-text wa-notext"></span>')+
@@ -67,12 +68,18 @@
  const drafts={};
  let vvFn=null;
  /* screen: contenedor .wa-screen · onBack: qué hacer al pulsar «atrás» · key: para conservar el borrador entre recargas */
- function wire(screen,{onBack,key,attach}={}){
+ function wire(screen,{onBack,key,attach,onDelete}={}){
   if(!screen)return;
   const body=screen.querySelector('.wa-body'),form=screen.querySelector('.wa-compose'),ta=form&&form.querySelector('textarea');
   const toBottom=()=>{if(body)body.scrollTop=body.scrollHeight;};
   toBottom();requestAnimationFrame(toBottom);
   const back=screen.querySelector('.wa-back');if(back&&onBack)back.onclick=onBack;
+  /* v111 · borrar mensajes: en el ordenador aparece la papelera al pasar por encima; en el móvil, al tocar el mensaje. */
+  if(body&&onDelete&&!body.dataset.delWired){body.dataset.delWired='1';body.addEventListener('click',async e=>{
+   const d=e.target.closest('[data-wa-del]');
+   if(d){e.preventDefault();e.stopPropagation();if(!confirm('¿Borrar este mensaje para todos?'))return;d.disabled=true;try{await onDelete(d.dataset.waDel);}catch(x){flash(body,x.message||'No se pudo borrar.',true);d.disabled=false;}return;}
+   const bub=e.target.closest('.wa-b');if(bub&&bub.querySelector('.wa-del')&&!e.target.closest('a,audio,video,button')){body.querySelectorAll('.wa-b.show-del').forEach(x=>x!==bub&&x.classList.remove('show-del'));bub.classList.toggle('show-del');}
+  });}
   if(ta){
    const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,132)+'px';};
    if(key&&drafts[key]){ta.value=drafts[key];grow();}

@@ -12,12 +12,13 @@
   "durable_objects": {
     "bindings": [
       {"name": "NOVA_STATE", "class_name": "DemoState"},
-      {"name": "OFFICE_STATE", "class_name": "OfficeStateV2"}
+      {"name": "OFFICE_STATE", "class_name": "OfficeStateV3"}
     ]
   },
   "migrations": [
     {"tag": "v1", "new_sqlite_classes": ["DemoState"]},
     {"tag": "v2-office", "new_sqlite_classes": ["OfficeState"]},
-    {"tag": "v3-office-restart", "renamed_classes": [{"from": "OfficeState", "to": "OfficeStateV2"}]}
+    {"tag": "v3-office-restart", "renamed_classes": [{"from": "OfficeState", "to": "OfficeStateV2"}]},
+    {"tag": "v4-office-autorestart", "renamed_classes": [{"from": "OfficeStateV2", "to": "OfficeStateV3"}]}
   ]
 }

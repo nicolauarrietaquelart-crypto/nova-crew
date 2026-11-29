@@ -1,3 +1,4 @@
+import {NOVA_VERSION} from './version.mjs';
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {createClientArea} from './client-area.mjs';
@@ -627,7 +628,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(!(req.headers.get('content-type')||'').startsWith('application/json'))fail('Se requiere JSON.',415);
    if(Number(req.headers.get('content-length'))>7500000)fail('El archivo supera el tamaño permitido.',413);
   }
-  if(op==='status'&&req.method==='GET')return reply({ok:true,version:'v110',configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
+  if(op==='status'&&req.method==='GET')return reply({ok:true,version:NOVA_VERSION,configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
   const raw=req.method==='POST'?await req.text():'';if(raw.length>7500000)fail('Petición demasiado grande.',413);let b={};if(raw){try{b=JSON.parse(raw);}catch{fail('JSON incorrecto.');}}
   const ip=req.headers.get('cf-connecting-ip')||'local';
   if(op==='client-register'){
@@ -684,6 +685,19 @@ export function createOfficeApi(storage,env={},ctx=null){
    const id=uid(),chunks=Math.ceil(content.length/60000),duration=kind==='audio'?Math.max(0,Math.min(3600,Math.round(Number(b.duration)||0))):0;
    await storage.transaction(async db=>{for(let i=0;i<chunks;i++)await db.put('office/chatfile/'+id+'/'+i,content.slice(i*60000,(i+1)*60000));await db.put('office/chatFiles/'+id,{id,name,mime,kind,size,chunks,duration,createdBy:actor.id,createdAt:now()});});
    return reply({ok:true,file:{id,name,mime,kind,size,...(duration?{duration}:{})}});
+  }
+  if(req.method==='POST'&&op==='message-delete'){
+   /* v111 · borrar un mensaje (para todos): quien lo envió o la oficina. */
+   const kind=['messages','groupMessages','clientMessages'].includes(b.kind)?b.kind:fail('Tipo de mensaje incorrecto.');const id=text(b.id,80);
+   await storage.transaction(async db=>{
+    const m=await db.get(key(kind,id));if(!m)fail('Mensaje no encontrado.',404);
+    const own=kind==='clientMessages'?(actor.role==='client'&&m.from==='client'&&m.clientId===actor.clientId):m.senderId===actor.id;
+    if(actor.role!=='manager'&&!own)fail('Solo puedes borrar tus propios mensajes.',403);
+    if(m.attachment?.id){const f=await db.get('office/chatFiles/'+m.attachment.id);if(f){for(let i=0;i<f.chunks;i++)await db.delete('office/chatfile/'+f.id+'/'+i);await db.delete('office/chatFiles/'+f.id);}}
+    await db.delete(key(kind,id));await audit(db,actor,'message-delete',kind,id);
+    try{await db.put('office/meta/rev',Number(await db.get('office/meta/rev')||0)+1);}catch{}
+   });
+   return reply({ok:true});
   }
   if(req.method==='GET'&&op==='chat-file'){
    const f=await storage.get('office/chatFiles/'+String(url.searchParams.get('id')||'').slice(0,80));if(!f)fail('Archivo no encontrado.',404);
@@ -1983,9 +1997,17 @@ export function createOfficeApi(storage,env={},ctx=null){
  }catch(e){if(!e.status)console.error('NOVA Office request failed',e.name);return reply({ok:false,error:e.status?e.message:'No se ha podido guardar. Inténtalo de nuevo.'},e.status||500);}}
 }
 export class OfficeState {
- constructor(ctx,env){this.api=createOfficeApi(ctx.storage,env,ctx);}
- fetch(req){return this.api(req);}
+ constructor(ctx,env){this.ctx=ctx;this.api=createOfficeApi(ctx.storage,env,ctx);}
+ async fetch(req){
+  /* v111 · autoreinicio: si el Worker ya está en otra versión, se atiende esta petición y el objeto se reinicia
+     para que la siguiente use el código nuevo (Cloudflare no siempre reinicia un objeto que está siempre ocupado). */
+  const want=req.headers.get('x-nova-version');
+  const res=await this.api(req);
+  if(want&&want!==NOVA_VERSION&&!this.restarting){this.restarting=true;setTimeout(()=>{try{this.ctx.abort('nueva versión '+want);}catch{}},50);}
+  return res;
+ }
  async alarm(){return this.api.alarm();}
 }
 /* v109 · misma clase con otro nombre: el cambio de nombre (migración v3) obliga a Cloudflare a arrancar el código nuevo conservando todos los datos. */
 export class OfficeStateV2 extends OfficeState {}
+export class OfficeStateV3 extends OfficeState {}
