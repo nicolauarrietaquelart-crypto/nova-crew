@@ -34,3 +34,10 @@ header{position:relative}
 .nova-hdr .nova-back,.nova-hdr .nova-scan,.nova-hdr .nova-day{position:static!important;transform:none!important;right:auto!important;top:auto!important}
 .nova-hdr .nova-day{max-width:260px}
 @media(max-width:700px){.nova-hdr{right:56px;gap:6px}#crewThemeToggle{display:none!important}.nova-hdr .nova-scan,.nova-hdr .nova-back{width:38px;height:38px;padding:0!important;justify-content:center;border-radius:12px}.nova-hdr .nova-scan svg{width:22px;height:22px}.nova-hdr .nova-day{max-width:96px}}
+
+/* v85 · sin cambio de servicio y nuevo botón QR */
+#appScreen .service-actions button[title="Cambiar servicio"],.nova-day{display:none!important}
+.nova-hdr .nova-scan,.nova-scan{width:auto!important;height:42px!important;padding:0 16px 0 12px!important;gap:8px!important;border-radius:999px!important;background:linear-gradient(180deg,#ff9a3d,#f58220)!important;color:#111!important;font:800 13px/1 'Plus Jakarta Sans',system-ui,sans-serif!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 16px rgba(245,130,32,.35)!important}
+.nova-scan .nova-qr-ico{width:22px!important;height:22px!important}
+.nova-scan span{display:inline!important}
+@media(max-width:700px){.nova-hdr .nova-scan,.nova-scan{width:40px!important;height:40px!important;padding:0!important;justify-content:center}.nova-scan span{display:none!important}}

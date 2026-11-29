@@ -1,14 +1,14 @@
 /* NOVA Crew · puente de Crew Control. Abre el día asignado al Crew Head, añade «Volver al área de empleado»
    y deja la gestión de personal, PDF y cierre del servicio completo a Gestoría. */
 (()=>{'use strict';
-const params=new URLSearchParams(location.search),today=new Date().toLocaleDateString('en-CA');
+const params=new URLSearchParams(location.search),madrid=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms)),today=madrid(Date.now()),yesterday=madrid(Date.now()-864e5);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const human=d=>new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
 try{localStorage.removeItem('crew-control-remembered-service')}catch{}
 const header=document.querySelector('header .wrap');
 const back=document.createElement('a');back.href='/empleado.html';back.className='nova-back';back.title='Volver al área de empleado';back.innerHTML='‹ <span>Volver al área de empleado</span>';
 const daySelect=document.createElement('select');daySelect.className='nova-day';daySelect.hidden=true;daySelect.setAttribute('aria-label','Día como Crew Head');
-const scanBtn=document.createElement('button');scanBtn.type='button';scanBtn.className='nova-scan';scanBtn.hidden=true;scanBtn.title='Escanear QR';scanBtn.setAttribute('aria-label','Escanear QR');scanBtn.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 0 1 4.5 3H7M17 3h2.5A1.5 1.5 0 0 1 21 4.5V7M21 17v2.5a1.5 1.5 0 0 1-1.5 1.5H17M7 21H4.5A1.5 1.5 0 0 1 3 19.5V17"/><rect x="7" y="7" width="4" height="4" rx=".6"/><rect x="13" y="7" width="4" height="4" rx=".6"/><rect x="7" y="13" width="4" height="4" rx=".6"/><path d="M13 13h1.5v1.5H13zM16 16h1v1h-1zM13 17h1M17 13v1"/></svg>';
+const scanBtn=document.createElement('button');scanBtn.type='button';scanBtn.className='nova-scan';scanBtn.hidden=true;scanBtn.title='Escanear QR';scanBtn.setAttribute('aria-label','Escanear QR');scanBtn.innerHTML='<svg class="nova-qr-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M7 12h10" stroke-width="2.6"/><path d="M8 8.5v-1h2M14 7.5h2v1M8 15.5v1h2M16 15.5v1h-2"/></svg><span>Escanear QR</span>';
 if(header){const brand=header.querySelector('.brand');const bar=document.createElement('div');bar.className='nova-hdr';bar.append(daySelect,scanBtn,back);(brand||header.firstChild).after(bar);}
 let names={},current=null,geo=null;
 async function redeem(token){
@@ -54,12 +54,18 @@ async function init(){
  if(state.user?.role!=='worker'){location.replace('/');return;}
  services=Object.fromEntries((state.services||[]).map(s=>[s.id,s]));
  names=Object.fromEntries((state.coordinatorWorkers||[]).map(w=>[w.id,w.name]));
- days=(state.crewHeadDays||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const all=(state.crewHeadDays||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+ /* v85 · solo servicios activos: hoy, o la noche de ayer si su turno sigue en marcha. */
+ const nowMin=(()=>{const [h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);return h*60+m;})();
+ const overnightLive=d=>(state.coordinatorBlocks||[]).some(b=>b.serviceId===d.serviceId&&b.date===d.date&&b.end&&b.start&&b.end<=b.start&&nowMin<=Math.min(1439,Number(b.end.slice(0,2))*60+Number(b.end.slice(3,5))+240));
+ days=all.filter(d=>d.date===today||(d.date===yesterday&&overnightLive(d)));
+ const next=all.find(d=>d.date>today);
+ if(all.length&&!days.length){panel.innerHTML='<h2>Crew Control</h2><p>Crew Control solo abre servicios <b>activos</b>: el mismo día del servicio.</p>'+(next?'<p>Tu próximo día como Crew Head: <b>'+esc(services[next.serviceId]?.name||'Servicio')+'</b> · '+esc(human(next.date))+'.</p>':'')+'<a class="nova-back" style="margin:0" href="/empleado.html">‹ Volver al área de empleado</a>';return;}
  if(!days.length){panel.innerHTML='<h2>Crew Control</h2><p>Crew Control está disponible solo para el trabajador asignado como Crew Head de un servicio, en los días de su asignación.</p><a class="nova-back" style="margin:0" href="/empleado.html">‹ Volver al área de empleado</a>';return;}
  daySelect.innerHTML=days.map(d=>'<option value="'+esc(d.serviceId+'|'+d.date)+'">'+esc(new Date(d.date+'T12:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'short'})+' · '+(services[d.serviceId]?.name||'Servicio'))+'</option>').join('');
- daySelect.hidden=days.length<2;
- daySelect.onchange=()=>{const [serviceId,date]=daySelect.value.split('|');location.href='/crew-control/?service='+encodeURIComponent(serviceId)+'&date='+encodeURIComponent(date);};
- panel.innerHTML='<h2>Crew Control</h2><p>Eres Crew Head en estos días. Elige el servicio que quieres abrir.</p><div class="nova-days">'+days.map((d,i)=>'<button type="button" data-i="'+i+'" class="'+(d.date===today?'today':'')+'"><span>'+esc(services[d.serviceId]?.name||'Servicio')+'<br><small>'+esc(services[d.serviceId]?.venue||'')+'</small></span><small>'+esc(d.date===today?'Hoy':human(d.date))+'</small></button>').join('')+'</div><div class="nova-status" hidden></div>';
+ daySelect.hidden=true;daySelect.remove();
+ 
+ panel.innerHTML='<h2>Crew Control</h2><p>Servicios activos hoy como Crew Head. Elige cuál abrir.</p><div class="nova-days">'+days.map((d,i)=>'<button type="button" data-i="'+i+'" class="'+(d.date===today?'today':'')+'"><span>'+esc(services[d.serviceId]?.name||'Servicio')+'<br><small>'+esc(services[d.serviceId]?.venue||'')+'</small></span><small>'+esc(d.date===today?'Hoy':human(d.date))+'</small></button>').join('')+'</div><div class="nova-status" hidden></div>';
  panel.querySelector('.nova-status').hidden=true;
  panel.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{panel.querySelector('.nova-status').hidden=false;openDay(days[Number(b.dataset.i)]);});
  const wanted=days.find(d=>d.serviceId===params.get('service')&&d.date===params.get('date'));

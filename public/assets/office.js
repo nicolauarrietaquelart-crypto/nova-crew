@@ -1159,7 +1159,10 @@ function clockChips(p,a){
  else if(a&&slotPassed(a.date,start)){sCls='bad';sTxt='Sin fichar';}
  if(a&&a.checkOut){eCls='ok';eTxt='Salida '+madridHMd(a.checkOut).hm;}
  else if(a&&!a.noShow&&slotPassed(end<=start?new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):a.date,end)){eCls='bad';eTxt='Sin salida';}
- return '<div class="clock-chips"><span class="cchip '+sCls+'" title="'+esc(sTxt||'Inicio previsto')+'">'+esc(start)+'</span><span class="cchip '+eCls+'" title="'+esc(eTxt||'Fin previsto')+'">'+esc(end)+'</span></div>'+(sTxt||eTxt?'<small class="cchip-txt">'+esc([sTxt,eTxt].filter(Boolean).join(' · '))+'</small>':'')+'<small>'+esc(fmt(p.date))+(p.team?' · '+esc(p.team):'')+'</small>';
+ /* v85 · si hay fichaje, las horas grandes son las reales; lo previsto queda debajo. */
+ const ds=a&&a.checkIn&&!a.noShow?madridHMd(a.checkIn).hm:start,de=a&&a.checkOut?madridHMd(a.checkOut).hm:end,changed=ds!==start||de!==end;
+ const note=[changed?'Previsto '+start+'–'+end:'',sTxt&&!/^Entrada /.test(sTxt)?sTxt:(sTxt.includes('tarde')?sTxt.split(' · ').slice(1).join(' · '):''),eTxt&&!/^Salida /.test(eTxt)?eTxt:''].filter(Boolean).join(' · ');
+ return '<div class="clock-chips"><span class="cchip '+sCls+'" title="'+esc(sTxt||'Inicio previsto')+'">'+esc(ds)+'</span><span class="cchip '+eCls+'" title="'+esc(eTxt||'Fin previsto')+'">'+esc(de)+'</span></div>'+(note?'<small class="cchip-txt">'+esc(note)+'</small>':'')+'<small>'+esc(fmt(p.date))+(p.team?' · '+esc(p.team):'')+'</small>';
 }
 function lineModal(lineId){
  const p=find('orderLines',lineId);if(!p)return;const a=list('assignments').find(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected'),w=a?find('workers',a.workerId):null;
@@ -1433,6 +1436,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
  if(a==='oncall-day')return onCallModal(el.dataset.date);
  if(a==='tariff-tab'){tariffSchedule=id;return tariffMatrixPage();}
  if(a==='quote-make-service'){const q=find('quotes',id);if(!q)return;try{const r=await api('quote-status',{id,status:'accepted',revision:q.revision});await load();toast('Servicio creado desde el presupuesto');if(r.service)location.hash='#/servicio/'+r.service.id;}catch(e){toast(e.message,true);}return}
+ if(a==='staff-alerts-done'){staffAlertsShowDone=!staffAlertsShowDone;return staffAlertsModal();}
  if(a==='tariff-align'){try{const r=await api('tariff-schedules-align',{name:el.dataset.name||''});await load();toast((r.records||[]).length+' categoría(s) añadida(s) a las tarifas que les faltaban. Revisa sus precios.');}catch(e){toast(e.message,true);}return}
  if(a==='tariff-cat-delete-name'){const n=el.dataset.name;if(!confirm('¿Eliminar la categoría '+n+' de TODAS las tarifas?'))return;try{await api('tariff-category-delete',{name:n});await load();toast('Categoría eliminada de todas las tarifas');}catch(e){toast(e.message,true);}return}
  if(a==='tariff-cat-new')return tariffCategoryModal('');
@@ -1726,14 +1730,15 @@ function renderStaffAlerts(){if(!manager())return;const open=(data.staffAlerts||
  if(!bar){bar=document.createElement('div');bar.id='staff-alert-bar';const c=document.getElementById('content');c.parentElement.insertBefore(bar,c);}
  const n=open.length,f=open.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))[0];
  bar.innerHTML=`<span class="sab-ic">!</span><div><b>${n===1?(f.status==='open'?'Solicitud de baja pendiente':'Baja por valorar'):n+' bajas por revisar'}</b><small>${esc(name('workers',f.workerId))} ${f.status==='open'?'pide no ir a':'no irá a'} ${esc(name('services',f.serviceId))} · ${fmt(f.date)} ${esc(f.start)}–${esc(f.end)} · ${esc(f.role||'')} · Motivo: ${esc(f.category)}</small></div><button class="btn" data-action="staff-alerts">Revisar</button>`;}
-function staffAlertsModal(){const al=(data.staffAlerts||[]).filter(a=>a.status!=='cancelled').slice().sort((a,b)=>(a.status==='open'?0:a.status==='removed'?1:2)-(b.status==='open'?0:b.status==='removed'?1:2)||String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,30);
+let staffAlertsShowDone=false;
+function staffAlertsModal(){const allA=(data.staffAlerts||[]).filter(a=>a.status!=='cancelled'),doneN=allA.filter(a=>!['open','removed'].includes(a.status)).length;const al=allA.filter(a=>staffAlertsShowDone||['open','removed'].includes(a.status)).slice().sort((a,b)=>(a.status==='open'?0:a.status==='removed'?1:2)-(b.status==='open'?0:b.status==='removed'?1:2)||String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,30);
  const ST={open:['Solicitud pendiente','pending'],removed:['Quitado · falta valorar','pending'],replaced:['Sustituido','completed'],justified:['Justificada','confirmed'],unjustified:['No justificada · no presentado','cancelled'],declined:['Baja rechazada · sigue asignado','completed']};
  const b=(st,label,id,cls='')=>`<button class="btn ${cls}" data-action="staff-alert" data-status="${st}" data-id="${esc(id)}">${label}</button>`;
  modal('Bajas de trabajadores',`<div class="sa-list">${al.map(a=>{const s=ST[a.status]||[a.status,'pending'];let acts='';
   if(a.status==='open')acts=`<p class="sa-step">1 · ¿Le quitas el servicio?</p><div class="sa-actions">${b('removed',icon('check')+'Aceptar baja y quitarle del servicio',a.id,'primary')}${b('declined','Rechazar: sigue asignado',a.id)}</div>`;
   else if(a.status==='removed')acts=`<p class="sa-step">2 · ¿El motivo es justificado?</p><div class="sa-actions">${b('justified','Justificada',a.id,'primary')}${b('unjustified','No justificada: marcar no presentado',a.id,'danger-soft')}<button class="btn" data-action="open-service" data-id="${esc(a.serviceId)}">${icon('users')}Buscar sustituto</button></div>`;
   else if(a.status!=='declined')acts=`<div class="sa-actions"><button class="btn" data-action="open-service" data-id="${esc(a.serviceId)}">${icon('users')}Ver servicio</button>${a.status==='unjustified'?b('justified','Pasar a justificado',a.id):b('unjustified','Pasar a no justificado',a.id,'danger-soft')}</div>`;
-  return `<article class="sa-item ${a.status==='open'?'open':''} ${a.status==='removed'?'removed':''}"><div class="sa-h"><b>${esc(name('workers',a.workerId))}</b><span class="badge ${s[1]}">${s[0]}</span></div><p>${esc(name('services',a.serviceId))} · <b>${fmt(a.date)} ${esc(a.start)}–${esc(a.end)}</b> · ${esc(a.role||'')}</p><p class="sa-reason"><b>${esc(a.category)}</b> — ${esc(a.reason)}</p><small>Avisó ${esc(stamp(a.createdAt))}${a.resolvedBy?' · '+esc(a.resolvedBy):''}</small>${acts}</article>`;}).join('')||'<p class="footnote">No hay bajas.</p>'}</div>`);}
+  return `<article class="sa-item ${a.status==='open'?'open':''} ${a.status==='removed'?'removed':''}"><div class="sa-h"><b>${esc(name('workers',a.workerId))}</b><span class="badge ${s[1]}">${s[0]}</span></div><p>${esc(name('services',a.serviceId))} · <b>${fmt(a.date)} ${esc(a.start)}–${esc(a.end)}</b> · ${esc(a.role||'')}</p><p class="sa-reason"><b>${esc(a.category)}</b> — ${esc(a.reason)}</p><small>Avisó ${esc(stamp(a.createdAt))}${a.resolvedBy?' · '+esc(a.resolvedBy):''}</small>${acts}</article>`;}).join('')||'<p class="footnote">No hay bajas pendientes de revisar.</p>'}</div>${doneN?`<div class="sa-done-toggle"><button class="btn small" data-action="staff-alerts-done">${staffAlertsShowDone?'Ocultar resueltas':'Ver resueltas ('+doneN+')'}</button></div>`:''}`);}
 
 /* ---------- v72: Personal externo, agrupado por empresas ---------- */
 function externalWorkers(){return (data.workers||[]).filter(w=>w.external&&!w.archived);}

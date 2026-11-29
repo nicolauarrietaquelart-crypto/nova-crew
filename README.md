@@ -1,5 +1,13 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v85
+
+- **Crew Control solo con servicios activos**: se abre únicamente el mismo día del servicio (o la noche anterior si el turno sigue en marcha). Se quitan el botón «Cambiar servicio» y el selector de día; fuera de fecha se indica cuándo se abrirá. En NOVA Crew, «Abrir Crew Control» y las tarjetas de Coordinación solo enlazan los días activos. El servidor también lo impide.
+- **Nuevo botón de QR en Crew Control**: botón naranja con icono de escáner y el texto «Escanear QR».
+- **Horas reales en los puestos**: si el trabajador ya ha fichado, las horas grandes del puesto muestran la entrada y salida reales; debajo queda «Previsto 08:00–18:00» y el retraso, si lo hay.
+- **Bajas**: las ya resueltas (justificadas, no justificadas o rechazadas) desaparecen de la lista; se pueden consultar con «Ver resueltas».
+- **Menos parpadeos**: las ventanas de Office solo se animan al abrirse (no al actualizar su contenido) y los turnos del formulario de clientes ya no se animan al cambiar un campo.
+
 ## Novedades v84
 
 - **Tipo de trabajo (NOVA Clientes)**: desplegable de cristal con Montaje, Desmontaje, Load in, Carga, Descarga y «Otro (escribir)», que abre un campo para escribirlo.
