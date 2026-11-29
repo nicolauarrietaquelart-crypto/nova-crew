@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v96
+
+- Mensajes de NOVA Office en el móvil: cabecera compacta (título y «Mensaje a un grupo» en una línea, bandejas en una fila deslizable, buscador de conversación más pequeño) para ver los chats sin desplazar.
+
 ## Novedades v95
 
 - Crew Control vuelve a abrir los servicios de hoy y los futuros. Solo se bloquean los servicios que ya han terminado (salvo la noche anterior si el turno sigue en marcha).

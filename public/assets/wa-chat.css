@@ -78,3 +78,19 @@
  .chat-layout{min-height:0!important}
 }
 @media (min-width:851px){.chat-layout .chat-main.wa-screen{height:auto;min-height:560px;max-height:78vh;border-radius:0}}
+/* v96 · Mensajes en móvil (NOVA Office): cabecera compacta para ver los chats sin desplazar */
+@media (max-width:850px){
+ .page:has(.chat-layout){padding-top:12px!important}
+ .page:has(.chat-layout) .page-heading{flex-direction:row!important;align-items:center!important;justify-content:space-between;gap:10px!important;margin-bottom:10px!important}
+ .page:has(.chat-layout) #section-label,.page:has(.chat-layout) #page-description{display:none!important}
+ .page:has(.chat-layout) #page-title{font-size:24px!important;letter-spacing:-.8px}
+ .page:has(.chat-layout) #page-actions{width:auto!important;flex:0 0 auto}
+ .page:has(.chat-layout) #page-actions .btn{flex:0 0 auto!important;min-height:36px;height:36px;padding:0 12px;font-size:12px;border-radius:99px}
+ .page:has(.chat-layout) .msg-boxes{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0 -14px 8px!important;padding:0 14px;gap:6px}
+ .page:has(.chat-layout) .msg-boxes::-webkit-scrollbar{display:none}
+ .page:has(.chat-layout) .msg-boxes button{flex:0 0 auto;padding:6px 10px!important;font-size:12.5px;min-height:0}
+ .page:has(.chat-layout) .chat-threads-head{padding:8px 10px!important}
+ .page:has(.chat-layout) .chat-threads-head select{min-height:38px!important;height:38px;padding:6px 12px;font-size:14px;border-radius:99px}
+ .page:has(.chat-layout) .wa-list .thread{padding:10px 12px}
+ .page:has(.chat-layout) .wa-list .thread .avatar-sm{width:46px;height:46px}
+}
