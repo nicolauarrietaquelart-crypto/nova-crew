@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v93
+
+- Al entrar con una cuenta en un dispositivo (navegador o app instalada) NOVA Office, NOVA Crew y NOVA Clientes preguntan automáticamente si activar los avisos.
+- Si el permiso ya estaba concedido, el dispositivo se suscribe sin preguntar; en iPhone sin instalar se explican los pasos para añadirla a la pantalla de inicio; si están bloqueados, se indica cómo permitirlos.
+- Se vuelve a preguntar en cada nuevo inicio de sesión mientras el dispositivo no tenga los avisos activados.
+
 ## Novedades v92
 
 - **Liquidar sin esperar al coordinador**: «Cierre y liquidación» lista también los servicios ya pasados que nadie ha marcado como finalizados, para certificarlos directamente.
