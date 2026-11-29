@@ -16,8 +16,23 @@
   if(diff>0&&diff<6){const w=x.toLocaleDateString('es-ES',{weekday:'long'});return w[0].toUpperCase()+w.slice(1);}
   return x.toLocaleDateString('es-ES',diff>300?{day:'numeric',month:'long',year:'numeric'}:{day:'numeric',month:'long'});
  }
+ /* v106 · adjuntos: foto, vídeo, audio o archivo */
+ const fileURL=id=>'/api/office/chat-file?id='+encodeURIComponent(id);
+ const kb=n=>n>1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';
+ const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+ function attHTML(a){
+  if(!a||!a.id)return '';const u=esc(fileURL(a.id));
+  if(a.kind==='image')return '<a class="wa-img" href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" loading="lazy" alt="Foto"></a>';
+  if(a.kind==='video')return '<video class="wa-video" controls playsinline preload="metadata" src="'+u+'"></video>';
+  if(a.kind==='audio')return '<div class="wa-audio"><span class="wa-audio-ic">🎤</span><audio controls preload="none" src="'+u+'"></audio>'+(a.duration?'<small>'+mmss(a.duration)+'</small>':'')+'</div>';
+  const ext=(String(a.name||'').split('.').pop()||'').toUpperCase().slice(0,5);
+  return '<a class="wa-filebox" href="'+u+'" target="_blank" rel="noopener"><span class="wa-file-ic">'+(ext==='PDF'?'📕':'📄')+'</span><span class="wa-file-meta"><b>'+esc(a.name||'Archivo')+'</b><small>'+(ext?ext+' · ':'')+kb(a.size||0)+'</small></span></a>';
+ }
+ const preview=(t,a)=>t||(a?(a.kind==='image'?'📷 Foto':a.kind==='audio'?'🎤 Audio':a.kind==='video'?'🎬 Vídeo':'📎 '+(a.name||'Archivo')):'');
  const TICK1='<svg viewBox="0 0 16 11" aria-hidden="true"><path d="M11.1.6 4.9 7.4 2 4.6.9 5.7l4 3.9 7.3-7.9z"/></svg>';
  const TICK2='<svg viewBox="0 0 18 11" aria-hidden="true"><path d="M12.4.6 6.2 7.4 3.3 4.6 2.2 5.7l4 3.9 7.3-7.9zM16.2.6 10 7.4l-.9-.9-1.1 1.2 2 1.9 7.3-7.9z"/></svg>';
+ const CLIP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5 8.6 14.4a2 2 0 0 0 2.8 2.8l8-8a4 4 0 0 0-5.6-5.6l-8.3 8.3a6 6 0 0 0 8.5 8.5l7.3-7.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>';
  const SEND='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z"/></svg>';
  const BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  /* items: [{mine,text,at,author,tag,meta,isNew,read}] · read: true (✓✓ azul), false (✓✓ gris), undefined (✓) */
@@ -32,7 +47,7 @@
    html+='<div class="wa-row '+side+(cont?' cont':'')+'"><div class="wa-b'+(m.isNew?' new':'')+'">'+
     (m.tag?'<span class="wa-tag">'+esc(m.tag)+'</span>':'')+
     (m.author&&!cont?'<span class="wa-author">'+esc(m.author)+'</span>':'')+
-    '<span class="wa-text">'+esc(m.text)+'</span>'+
+    attHTML(m.att)+(m.text?'<span class="wa-text">'+esc(m.text)+'</span>':'<span class="wa-text wa-notext"></span>')+
     (m.meta?'<span class="wa-meta">'+esc(m.meta)+'</span>':'')+
     '<span class="wa-time">'+(m.at?time(m.at):'')+tick+'</span></div></div>';
    lastSide=side;lastAuthor=m.author||'';
@@ -44,12 +59,15 @@
    '<span class="wa-av '+esc(avatarClass)+'">'+avatar+'</span><div class="wa-title"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>'+extra+'</header>';
  }
  function compose({id,name='content',placeholder='Mensaje',max=2000,hidden='',before=''}){
-  return '<form id="'+esc(id)+'" class="wa-compose">'+hidden+before+'<div class="wa-input"><textarea name="'+esc(name)+'" rows="1" maxlength="'+max+'" required placeholder="'+esc(placeholder)+'" enterkeyhint="'+(touch?'enter':'send')+'"></textarea></div><button class="wa-send" type="submit" aria-label="Enviar">'+SEND+'</button></form>';
+  return '<form id="'+esc(id)+'" class="wa-compose">'+hidden+before+'<div class="wa-input"><button type="button" class="wa-attach" aria-label="Adjuntar foto o archivo">'+CLIP+'</button><textarea name="'+esc(name)+'" rows="1" maxlength="'+max+'" placeholder="'+esc(placeholder)+'" enterkeyhint="'+(touch?'enter':'send')+'"></textarea></div>'+
+   '<div class="wa-rec"><span class="wa-rec-dot"></span><span class="wa-rec-t">0:00</span><span class="wa-rec-hint">Grabando…</span><button type="button" class="wa-rec-cancel">Cancelar</button></div>'+
+   '<button class="wa-send" type="submit" aria-label="Enviar"><span class="ic-send">'+SEND+'</span><span class="ic-mic">'+MIC+'</span></button>'+
+   '<input type="file" class="wa-file-in" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"></form>';
  }
  const drafts={};
  let vvFn=null;
  /* screen: contenedor .wa-screen · onBack: qué hacer al pulsar «atrás» · key: para conservar el borrador entre recargas */
- function wire(screen,{onBack,key}={}){
+ function wire(screen,{onBack,key,attach}={}){
   if(!screen)return;
   const body=screen.querySelector('.wa-body'),form=screen.querySelector('.wa-compose'),ta=form&&form.querySelector('textarea');
   const toBottom=()=>{if(body)body.scrollTop=body.scrollHeight;};
@@ -63,6 +81,7 @@
    ta.addEventListener('focus',()=>setTimeout(toBottom,250));
    const send=form.querySelector('.wa-send');if(send)send.addEventListener('mousedown',e=>{if(document.activeElement===ta)e.preventDefault();});
    form.addEventListener('submit',()=>{if(key)delete drafts[key];});
+   setupMedia(form,ta,body,attach,toBottom);
   }
   /* En el móvil, con el teclado abierto, la conversación se ajusta al hueco visible (como WhatsApp). */
   if(vvFn&&window.visualViewport){visualViewport.removeEventListener('resize',vvFn);visualViewport.removeEventListener('scroll',vvFn);}
@@ -73,6 +92,47 @@
   document.querySelectorAll('.wa-unclip').forEach(x=>x.classList.remove('wa-unclip'));
   for(let a=screen.parentElement;a&&a!==document.body;a=a.parentElement)a.classList.add('wa-unclip');
   document.body.classList.toggle('wa-open',mq.matches&&!!screen.closest('.wa-full,.wa-view'));
+ }
+ /* v106 · subir un adjunto (foto comprimida, archivo o audio) y enviarlo con el callback de cada app. */
+ const toB64=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>ko(new Error('No se pudo leer el archivo.'));r.readAsDataURL(blob);});
+ async function shrink(file){
+  if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)||file.size<350000)return file;
+  try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+   const out=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));if(out&&out.size<file.size)return new File([out],(file.name||'foto').replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'});}catch{}
+  return file;
+ }
+ async function upload(blob,name,extra={}){
+  const mime=(blob.type||'application/octet-stream').split(';')[0];
+  if(blob.size>5*1024*1024)throw new Error('El archivo ocupa más de 5 MB.');
+  const r=await fetch('/api/office/chat-file-upload',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({name,mime,content:await toB64(blob),...extra})});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'No se pudo subir el archivo.');return d.file;
+ }
+ function flash(body,msg,err){if(!body)return;const n=document.createElement('div');n.className='wa-flash'+(err?' err':'');n.textContent=msg;body.appendChild(n);body.scrollTop=body.scrollHeight;if(err)setTimeout(()=>n.remove(),5000);return n;}
+ function setupMedia(form,ta,body,attach,toBottom){
+  const clip=form.querySelector('.wa-attach'),input=form.querySelector('.wa-file-in'),send=form.querySelector('.wa-send');
+  const recOk=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+  if(!attach){clip?.remove();form.classList.add('no-mic');return;}
+  if(!recOk)form.classList.add('no-mic');
+  const sync=()=>form.classList.toggle('has-text',!!ta.value.trim());ta.addEventListener('input',sync);sync();
+  const go=async(blob,name,extra)=>{const n=flash(body,(extra&&extra.duration?'🎤 Enviando audio…':'📎 Enviando '+name+'…'));
+   try{const f=await upload(blob,name,extra);await attach(f);n?.remove();}catch(e){n?.remove();flash(body,e.message||'No se pudo enviar.',true);}};
+  clip.onclick=()=>input.click();
+  input.onchange=async()=>{const files=[...input.files].slice(0,10);input.value='';for(const f of files){const s=await shrink(f);await go(s,s.name||f.name||'archivo');}};
+  let rec=null,chunks=[],t0=0,timer=null,stream=null,cancelled=false;
+  const stop=()=>{clearInterval(timer);form.classList.remove('recording');try{stream?.getTracks().forEach(t=>t.stop());}catch{}};
+  form.querySelector('.wa-rec-cancel').onclick=()=>{cancelled=true;try{rec?.stop();}catch{}stop();};
+  send.addEventListener('click',async e=>{
+   if(rec&&rec.state==='recording'){e.preventDefault();cancelled=false;rec.stop();return;}
+   if(ta.value.trim()||!recOk){if(!ta.value.trim())e.preventDefault();return;}
+   e.preventDefault();
+   try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch{flash(body,'Permite el micrófono para grabar audios.',true);return;}
+   const type=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
+   chunks=[];cancelled=false;rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);
+   rec.ondataavailable=ev=>{if(ev.data&&ev.data.size)chunks.push(ev.data);};
+   rec.onstop=()=>{const secs=Math.round((Date.now()-t0)/1000);stop();if(cancelled||!chunks.length||secs<1)return;const mime=(rec.mimeType||type||'audio/webm').split(';')[0],blob=new Blob(chunks,{type:mime});go(blob,'Audio '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'.'+(mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm'),{duration:secs});};
+   rec.start(500);t0=Date.now();form.classList.add('recording');
+   const tl=form.querySelector('.wa-rec-t');timer=setInterval(()=>{const s=(Date.now()-t0)/1000;tl.textContent=mmss(s);if(s>=180)rec.stop();},250);
+  });
  }
  function closed(){if(document.body)document.body.classList.remove('wa-open');}
  new MutationObserver(()=>{if(document.body&&document.body.classList.contains('wa-open')&&!document.querySelector('.wa-full .wa-screen,.wa-view .wa-screen,.wa-full.wa-screen'))closed();}).observe(document.documentElement,{childList:true,subtree:true});
@@ -85,5 +145,5 @@
  function takeDeepLink(){const v=pendingChat;pendingChat=null;return v;}
  window.addEventListener('hashchange',()=>{const peer=readHash(location.hash);if(peer===null)return;history.replaceState(null,'',location.pathname+location.search);pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='nova-open')return;const peer=readHash(d.hash);if(peer===null)return;pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
- window.WaChat={thread,head,compose,wire,closed,esc,when,takeDeepLink,mobile:()=>mq.matches};
+ window.WaChat={thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
 })();

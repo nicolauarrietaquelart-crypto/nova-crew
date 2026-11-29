@@ -136,8 +136,9 @@ export function createClientArea(h){
    await audit(db,actor,'quote-status','quotes',q.id,(b.status==='accepted'?'Aceptado':'Rechazado')+' por el cliente desde su área');return {record:value};
   }
   if(name==='client-message'){
-   const t=text(b.text,3000).trim();if(!t)fail('Escribe el mensaje.');let serviceId='';if(b.serviceId){const s=await record(db,'services',b.serviceId);if(s.clientId!==client.id)fail('Servicio no encontrado.',404);serviceId=s.id;}
-   const m={id:uid(),clientId:client.id,from:'client',authorName:actor.name,text:t,serviceId,createdAt:now(),readByOffice:false};await db.put(key('clientMessages',m.id),m);await audit(db,actor,'client-message','clients',client.id,t.slice(0,120));return {record:m};
+   const t=text(b.text,3000).trim();if(!t&&!b.attachmentId)fail('Escribe el mensaje.');let serviceId='';if(b.serviceId){const s=await record(db,'services',b.serviceId);if(s.clientId!==client.id)fail('Servicio no encontrado.',404);serviceId=s.id;}
+   const attachment=await h.chatAttachment(db,actor,b.attachmentId);
+   const m={id:uid(),clientId:client.id,from:'client',authorName:actor.name,text:t,...(attachment?{attachment}:{}),serviceId,createdAt:now(),readByOffice:false};await db.put(key('clientMessages',m.id),m);await audit(db,actor,'client-message','clients',client.id,t.slice(0,120));return {record:m};
   }
   if(name==='client-messages-read'){for(const m of (await rows(db,'clientMessages')).filter(m=>m.clientId===client.id&&m.from==='office'&&!m.readByClient))await db.put(key('clientMessages',m.id),{...m,readByClient:true});return {};}
   if(name==='client-rating'){

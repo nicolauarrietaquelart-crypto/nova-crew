@@ -247,3 +247,19 @@ test('v105 · puesto de reserva: si sigue de reserva al liquidar pasa a HAND A y
  assert.equal(a.workerHours,3);assert.equal(a.clientUnits,3);assert.equal(a.reserveApplied,true);
  assert.notEqual(b.reserveApplied,true);assert.equal(b.workerHours??b.hours,4);
 });
+
+test('v106 · adjuntos en el chat: foto en grupo y audio en privado, con acceso controlado',async()=>{
+ const s=await scenario();
+ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+ const up=await s.request('chat-file-upload',{name:'foto.png',mime:'image/png',content:png},s.people.head.cookie);assert.equal(up.status,200,JSON.stringify(up.body));
+ assert.equal((await s.request('group-message-send',{serviceId:s.service.id,content:'',attachmentId:up.body.file.id},s.people.head.cookie)).status,200);
+ assert.equal((await s.request('group-message-send',{serviceId:s.service.id,content:'',attachmentId:up.body.file.id},s.people.head.cookie)).status,409,'un adjunto solo se envía una vez');
+ const get=async(id,cookie)=>(await s.api(new Request('https://nova.test/api/office/chat-file?id='+id,{headers:{cookie}})));
+ assert.equal((await get(up.body.file.id,s.people.hand1.cookie)).status,200,'miembro del grupo ve la foto');
+ assert.equal((await get(up.body.file.id,s.people.coord.cookie)).status,403,'quien no está no la ve');
+ const bad=await s.request('chat-file-upload',{name:'x.html',mime:'text/html',content:png},s.people.head.cookie);assert.equal(bad.status,400);
+ const st=(await s.m('state')).body;const mgr=st.users.find(u=>u.role==='manager');
+ const au=await s.request('chat-file-upload',{name:'Audio.webm',mime:'audio/webm;codecs=opus',content:png,duration:4},s.people.hand2.cookie);assert.equal(au.status,200);
+ assert.equal((await s.request('message-send',{recipientId:mgr.id,content:'',attachmentId:au.body.file.id},s.people.hand2.cookie)).status,200);
+ const r=await get(au.body.file.id,(await s.request('login',{username:'gestor',password:'password-long-enough'})).cookie);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'audio/webm');
+});

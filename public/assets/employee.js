@@ -228,18 +228,18 @@ function empNameOf(id){const g=empGroupOf(id);if(g)return g.name;return (state.u
 function empChatRows(){
  const msgs=state.messages||[],mgrs=(state.users||[]).filter(u=>u.role==='manager');
  const ids=[...new Set([...mgrs.map(u=>u.id),...msgs.map(empPeerOf)])].filter(Boolean);
- const groups=(state.serviceChats||[]).map(g=>{const id='g:'+g.serviceId,t=empGroupMsgs(id),l=t.at(-1),seen=empSeenFor(id);return {id,group:true,name:g.name,last:l?{senderId:l.senderId,content:(l.senderId===state.user.id?'':(l.senderName||'')+': ')+l.content,createdAt:l.createdAt}:{senderId:'',content:'Grupo del servicio',createdAt:g.firstDay?g.firstDay+'T00:00:00':''},unread:t.filter(m=>m.senderId!==state.user.id&&m.createdAt>seen).length};});
+ const groups=(state.serviceChats||[]).map(g=>{const id='g:'+g.serviceId,t=empGroupMsgs(id),l=t.at(-1),seen=empSeenFor(id);return {id,group:true,name:g.name,last:l?{senderId:l.senderId,content:(l.senderId===state.user.id?'':(l.senderName||'')+': ')+WaChat.preview(l.content,l.attachment),createdAt:l.createdAt}:{senderId:'',content:'Grupo del servicio',createdAt:g.firstDay?g.firstDay+'T00:00:00':''},unread:t.filter(m=>m.senderId!==state.user.id&&m.createdAt>seen).length};});
  return [...groups,...ids.map(id=>{const t=msgs.filter(m=>empPeerOf(m)===id),last=t.at(-1),seen=empSeenFor(id);return {id,name:empNameOf(id),last,unread:t.filter(m=>m.senderId===id&&m.createdAt>seen).length};})]
   .sort((x,y)=>String(y.last?.createdAt||'').localeCompare(String(x.last?.createdAt||''))||x.name.localeCompare(y.name));
 }
 function empChatListHTML(rows){
  const ini=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
- return rows.length?rows.map(r=>'<button type="button" class="wa-li'+(r.id===empMsgPeer?' on':'')+(r.unread?' unread':'')+'" data-peer="'+esc(r.id)+'">'+(r.group?'<span class="wa-av box-groups">👥</span>':'<span class="wa-av">'+esc(ini(r.name))+'</span>')+'<span class="wa-li-main"><b>'+esc(r.name)+'</b><small>'+(r.last?(r.last.senderId===state.user.id?'Tú: ':'')+esc(String(r.last.content||'').slice(0,80)):'Escribe para empezar')+'</small></span><span class="wa-li-meta">'+(r.last?'<small>'+esc(WaChat.when(r.last.createdAt))+'</small>':'')+(r.unread?'<b>'+r.unread+'</b>':'')+'</span></button>').join(''):'<p class="wa-li-empty">No hay nadie del equipo NOVA disponible.</p>';
+ return rows.length?rows.map(r=>'<button type="button" class="wa-li'+(r.id===empMsgPeer?' on':'')+(r.unread?' unread':'')+'" data-peer="'+esc(r.id)+'">'+(r.group?'<span class="wa-av box-groups">👥</span>':'<span class="wa-av">'+esc(ini(r.name))+'</span>')+'<span class="wa-li-main"><b>'+esc(r.name)+'</b><small>'+(r.last?(r.last.senderId===state.user.id?'Tú: ':'')+esc(WaChat.preview(String(r.last.content||''),r.last.attachment).slice(0,80)):'Escribe para empezar')+'</small></span><span class="wa-li-meta">'+(r.last?'<small>'+esc(WaChat.when(r.last.createdAt))+'</small>':'')+(r.unread?'<b>'+r.unread+'</b>':'')+'</span></button>').join(''):'<p class="wa-li-empty">No hay nadie del equipo NOVA disponible.</p>';
 }
 function empThreadHTML(peer){
  const seen=empSeenFor(peer),g=empGroupOf(peer);
- if(g)return WaChat.thread(empGroupMsgs(peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,at:m.createdAt,isNew:!mine&&m.createdAt>seen,author:mine?'':(m.senderName||'NOVA')+(m.senderRole==='crewhead'?' · Crew Head':'')}}),'Grupo del servicio '+g.name+'. Aquí escriben el Crew Head y el equipo NOVA.');
- const items=(state.messages||[]).filter(m=>empPeerOf(m)===peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):''}});
+ if(g)return WaChat.thread(empGroupMsgs(peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,author:mine?'':(m.senderName||'NOVA')+(m.senderRole==='crewhead'?' · Crew Head':'')}}),'Grupo del servicio '+g.name+'. Aquí escriben el Crew Head y el equipo NOVA.');
+ const items=(state.messages||[]).filter(m=>empPeerOf(m)===peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):''}});
  return WaChat.thread(items,'Todavía no hay mensajes. Escribe si necesitas algo.');
 }
 function empChatVisible(){return !!empMsgPeer&&(!WaChat.mobile()||empMsgOpen)}
@@ -266,7 +266,8 @@ function messagesPage(){
  $('#employee-content').innerHTML='<div class="section-title"><h2>Mensajes</h2></div><section class="panel wa-split'+(empMsgOpen&&empMsgPeer?' wa-view':'')+'"><aside class="wa-chatlist" id="emp-chatlist">'+empChatListHTML(fresh)+'</aside><section class="wa-screen" id="emp-wa">'+chat+'</section></section>';
  renderNav();wireEmpList();
  if(!empMsgPeer)return;
- WaChat.wire($('#emp-wa'),{key:'emp:'+empMsgPeer,onBack:()=>{empMsgOpen=false;WaChat.closed();messagesPage();}});
+ WaChat.wire($('#emp-wa'),{key:'emp:'+empMsgPeer,onBack:()=>{empMsgOpen=false;WaChat.closed();messagesPage();},
+  attach:async f=>{const peer=empMsgPeer,gg=empGroupOf(peer);if(gg)await api('group-message-send',{serviceId:gg.serviceId,content:'',attachmentId:f.id});else await api('message-send',{recipientId:peer,content:'',attachmentId:f.id});state=await api('state');empChatRefresh();}});
  const f=$('#employee-message-form');if(!f)return;
  f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;const ta=f.querySelector('textarea'),body=Object.fromEntries(new FormData(f));try{await api(g?'group-message-send':'message-send',body);ta.value='';ta.dispatchEvent(new Event('input'));ta.focus();state=await api('state');empChatRefresh();}catch(e){error(e)}finally{b.disabled=false}};
 }
