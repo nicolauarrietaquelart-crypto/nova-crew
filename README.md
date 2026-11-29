@@ -1,5 +1,15 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v92
+
+- **Liquidar sin esperar al coordinador**: «Cierre y liquidación» lista también los servicios ya pasados que nadie ha marcado como finalizados, para certificarlos directamente.
+- **Corregir una liquidación certificada**: botón «Reabrir liquidación» (pide el motivo y queda registrado). Además, con la liquidación certificada se puede corregir el horario del trabajador (su pago) desde «Horarios»; el coste se recalcula. El botón de regularizaciones pasa a llamarse «R · Regularizar».
+- **Rechazar un turno**: el trabajador tiene que indicar motivo y explicación, y puede adjuntar un justificante (foto o PDF), también al pedir la baja de un turno confirmado. Si había marcado disponibilidad ese día y era una asignación directa (no urgente ni oferta a un grupo), cuenta como **servicio rechazado** en su ficha, donde se ve el motivo y si tiene justificante.
+- **Avisos más simples y visibles**: «❌ Servicio cancelado», «🕒 Cambio de horario», «Cambio en tu servicio», «📌 Nueva asignación», «⏳ Confirma tu servicio». Todos con prioridad alta, vibración y se quedan en pantalla hasta tocarlos.
+- **Recordatorios automáticos**: ofertas a un grupo cada 10 minutos (urgentes cada 2) a quien no ha respondido mientras el hueco siga sin cubrir; turnos asignados sin aceptar ni rechazar, cada 1 h 30 min.
+- **Sin menciones a oficina o gestoría** en NOVA Crew, NOVA Clientes y los avisos.
+- **iPhone**: la parte de arriba ya no queda tapada por la hora y la isla dinámica.
+
 ## Novedades v91
 
 - **Horario del trabajador y horario del cliente por separado**: en Servicio › Cierre y facturación, botón «Horarios» en cada trabajador. Se definen tramos (inicio, fin y pausa) para el trabajador y para el cliente, por ejemplo 2 bloques de 5 h para el trabajador y 1 bloque de 10 h para el cliente. Atajos: copiar de uno a otro, «Un solo bloque» y volver «Como el turno».

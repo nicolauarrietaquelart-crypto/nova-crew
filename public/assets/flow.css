@@ -1059,3 +1059,9 @@ button.wd-undo{background:#fff!important;border:1px solid #e5e7eb!important;colo
 .seg-tools{display:flex;gap:6px;flex-wrap:wrap}.seg-total{font-size:14px}
 .seg-tag{display:block;color:#4f46e5;font-weight:600}
 .sched-btn.on{border-color:#a5b4fc!important;color:#4338ca!important}
+/* v92 · iPhone (app instalada / Safari): nada queda debajo de la hora y la isla */
+@supports(padding:env(safe-area-inset-top)){
+ body{padding-top:env(safe-area-inset-top,0px)}
+ .topbar,.emp-topbar,.e-top,.portal-topbar,header.top{top:env(safe-area-inset-top,0px)!important}
+}
+.reg-btn{width:auto!important;padding:0 10px!important;white-space:nowrap}.rej-panel{margin-top:16px}

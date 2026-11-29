@@ -99,7 +99,7 @@ async function crewDayClosed(db,a){for(const d of assignmentDates(a))if(await db
 async function requireCrewHead(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Crew Control es exclusivo del Crew Head asignado.',403);
  if(!isCrewDay(await crewHeadDays(db,actor),a))fail('Solo el Crew Head asignado a este servicio y día puede modificarlo.',403);
- if(await crewDayClosed(db,a))fail('Este día ya está cerrado por el Crew Head. Gestoría puede reabrirlo.',409);
+ if(await crewDayClosed(db,a))fail('Este día ya está cerrado por el Crew Head. Pide que se reabra.',409);
 }
 /* v52 · fichaje por geolocalización: solo si eres el coordinador de tu bloque (o Crew Head de ese día)
    o si tu bloque no tiene coordinador, aunque haya Crew Head. */
@@ -124,8 +124,8 @@ async function coordinatesService(db,actor,serviceId){
 async function requireCoordinatorEdit(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Solo coordinadores trabajadores.',403);
  await canCoordinateAssignment(db,actor,a);
- if(await crewDayClosed(db,a))fail('Este día ya está cerrado. Gestoría puede reabrirlo.',409);
- if((await rows(db,'coordClosures')).some(c=>!c.archived&&c.closedBy===actor.id&&c.assignmentIds.includes(a.id)))fail('Ya cerraste la coordinación de este día. Gestoría puede reabrirla.',409);
+ if(await crewDayClosed(db,a))fail('Este día ya está cerrado. Pide que se reabra.',409);
+ if((await rows(db,'coordClosures')).some(c=>!c.archived&&c.closedBy===actor.id&&c.assignmentIds.includes(a.id)))fail('Ya cerraste la coordinación de este día. Pide que se reabra.',409);
 }
 /* Cambios de coordinación sobre un turno (presente, contactado, no presentado, horarios, pausa, dietas, valoraciones y notas). */
 const MADRID_HM=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -273,6 +273,12 @@ async function view(db,actor){
 function invoiceLines(input){if(!Array.isArray(input)||input.length<1||input.length>800)fail('Añade entre 1 y 800 líneas.');return input.map(l=>{const quantity=number(l.quantity,0.01,1e5),price=number(l.price,0,1e6),vat=number(l.vat,0,100);const net=money(quantity*price);return {description:required(l.description,'el concepto'),quantity,price,vat,net,tax:money(net*vat/100),...(l.sub===true||l.sub==='true'||l.sub==='1'?{sub:true}:{}),...(['day','diet'].includes(l.unit)?{unit:l.unit}:{})};});}
 function totals(lines){const net=money(lines.reduce((n,l)=>n+l.net,0)),tax=money(lines.reduce((n,l)=>n+l.tax,0));return {net,tax,total:money(net+tax)};}
 // v73 · Hay que avisar por teléfono si faltan < 48 h, o si hoy (Madrid) es sábado/domingo y el turno es como tarde el lunes siguiente.
+/* v92 · ¿Había marcado disponibilidad ese día? (registro del día o disponibilidad semanal) */
+async function workerWasAvailable(db,workerId,day){
+ const rec=await db.get(key('availability',workerId+'_'+day));if(rec)return rec.status==='available'||rec.status==='partial';
+ const wk=await db.get(key('weeklyAvailability',workerId));const k=['sun','mon','tue','wed','thu','fri','sat'][new Date(day+'T12:00:00Z').getUTCDay()];
+ return !!wk?.days?.[k]?.available;
+}
 export function withdrawNeedsCall(a,nowMs){
  const startMs=Date.parse(madridISO(a.date,a.start));if(startMs-nowMs<48*3600000)return true;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(nowMs));
@@ -548,7 +554,7 @@ async function serviceCreateCore(db,actor,b){
 }
 export function createOfficeApi(storage,env={},ctx=null){
  /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
- const sendPush=async(actor,events)=>{try{if(events.some(e=>e.kind==='offers'&&!e.prev&&e.next?.urgent)&&storage.setAlarm){try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+URGENT_EVERY)await storage.setAlarm(Date.now()+URGENT_EVERY);}catch{}}const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);await Promise.race([job,new Promise(r=>setTimeout(r,5000))]);}catch(e){console.error('NOVA push failed',e?.name);}};
+ const sendPush=async(actor,events)=>{try{if(events.some(e=>(e.kind==='offers'&&!e.prev)||(e.kind==='assignments'&&e.next?.status==='pending'))&&storage.setAlarm){try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+URGENT_EVERY)await storage.setAlarm(Date.now()+URGENT_EVERY);}catch{}}const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);await Promise.race([job,new Promise(r=>setTimeout(r,5000))]);}catch(e){console.error('NOVA push failed',e?.name);}};
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}/* v88 · sesión deslizante: caduca tras 12 h sin uso (máximo 30 días), para no echar al gestor a mitad de trabajo. */
   if(s.expires-Date.now()<SESSION_IDLE-3600000&&Date.now()-(s.createdAt||0)<SESSION_MAX){try{await storage.put(k,{...s,expires:Date.now()+SESSION_IDLE,createdAt:s.createdAt||Date.now()});}catch{}}
@@ -623,7 +629,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   if(req.method==='GET'){
    if(op==='state'&&actor.role==='manager'&&!(await storage.get('office/meta/refsBackfilled')))await storage.transaction(db=>backfillRefs(db));
    if(op==='rev')return reply({ok:true,role:actor.role,rev:Number(await storage.get('office/meta/rev')||0)});
-   if(op==='state'&&actor.role==='manager'&&storage.getAlarm){try{if(!(await storage.getAlarm())&&[...(await storage.list({prefix:'office/offers/'})).values()].some(o=>o.urgent&&o.status==='open'))await storage.setAlarm(Date.now()+5000);}catch{}}
+   if(op==='state'&&actor.role==='manager'&&storage.getAlarm){try{if(!(await storage.getAlarm())&&[...(await storage.list({prefix:'office/offers/'})).values()].some(o=>o.status==='open')||[...(await storage.list({prefix:'office/assignments/'})).values()].some(a=>a.status==='pending'&&!a.archived))await storage.setAlarm(Date.now()+5000);}catch{}}
    if(op==='state')return reply(await view(storage,actor));
    if(op==='employee-photo'){
      const workerId=text(url.searchParams.get('workerId')||actor.workerId);
@@ -636,7 +642,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     }
     if(op==='document'){
     const d=await record(storage,'documents',url.searchParams.get('id'));if(actor.role!=='manager'){const shared=d.shareWithStaff&&actor.workerId&&(await rows(storage,'assignments')).some(a=>a.serviceId===d.serviceId&&a.workerId===actor.workerId&&!a.archived&&a.status!=='rejected');if(!actor.workerId||(d.workerId!==actor.workerId&&!shared))fail('No tienes acceso a este documento.',403);}
-    const chunks=[];for(let i=0;i<d.chunks;i++){const s=await storage.get(`office/file/${d.id}/${i}`);if(typeof s!=='string')fail('Documento incompleto. Contacta con el gestor.',500);chunks.push(s);}const bytes=Uint8Array.from(atob(chunks.join('')),c=>c.charCodeAt(0));
+    const chunks=[];for(let i=0;i<d.chunks;i++){const s=await storage.get(`office/file/${d.id}/${i}`);if(typeof s!=='string')fail('Documento incompleto.',500);chunks.push(s);}const bytes=Uint8Array.from(atob(chunks.join('')),c=>c.charCodeAt(0));
     return new Response(bytes,{headers:{'content-type':'application/octet-stream','content-disposition':`attachment; filename*=UTF-8''${encodeURIComponent(d.name)}`,'cache-control':'no-store','x-content-type-options':'nosniff'}});
    }
    if(op==='backup'){managerOnly(actor);return reply({version:1,exportedAt:now(),data:await view(storage,actor)});}
@@ -776,7 +782,7 @@ export function createOfficeApi(storage,env={},ctx=null){
      const recipientId=text(b.recipientId),content=required(b.content,'el mensaje');
      if(content.length>2000)fail('El mensaje supera 2000 caracteres.');
      if(actor.role!=='manager'){
-      const recipient=await record(db,'users',recipientId);if(recipient.role!=='manager'||!recipient.active)fail('El trabajador solo puede escribir a Gestoría.',403);
+      const recipient=await record(db,'users',recipientId);if(recipient.role!=='manager'||!recipient.active)fail('Solo puedes escribir a NOVA.',403);
      }else{const recipient=await record(db,'users',recipientId);if(!recipient.active)fail('Destinatario inactivo.');}
      if(recipientId===actor.id)fail('Selecciona otro destinatario.');
      const id=uid(),value={id,senderId:actor.id,recipientId,content:text(b.content,2000),createdAt:now()};
@@ -1114,7 +1120,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     
     
     if(op==='service-block-lead-update'){
-      fail('El tipo de servicio y el equipo del bloque los modifica Gestoría. El Crew Head solo ajusta horarios o abre una incidencia.',403);
+      fail('El tipo de servicio y el equipo del bloque no se cambian desde aquí. El Crew Head solo ajusta horarios o abre una incidencia.',403);
       const block=await record(db,'serviceBlocks',b.id);revision(block,b);
       const permitted=(await rows(db,'serviceBlockOperators')).some(o=>o.blockId===block.id&&o.userId===actor.id&&o.kind==='crew_head'&&!o.archived);
       if(!permitted)fail('No eres Crew Head de este bloque.',403);
@@ -1441,20 +1447,32 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='confirm'){
     const a=await record(db,'assignments',b.id);revision(a,b);if(actor.role!=='manager'&&a.workerId!==actor.workerId)fail('Solo puedes responder a tus asignaciones.',403);
     if(a.archived)fail('Asignación retirada.',409);if(!['confirmed','rejected'].includes(b.status))fail('Respuesta incorrecta.');
-    if(actor.role!=='manager'&&a.status==='confirmed'&&b.status==='rejected')fail('Ya confirmaste este turno. Usa «No puedo asistir» e indica el motivo.',409);await db.put(key('assignments',a.id),{...a,status:b.status,revision:a.revision+1,updatedAt:now()});await audit(db,actor,b.status,'assignments',a.id);return {};
+    if(actor.role!=='manager'&&a.status==='confirmed'&&b.status==='rejected')fail('Ya confirmaste este turno. Usa «No puedo asistir» e indica el motivo.',409);
+    /* v92 · rechazar exige motivo (y justificante opcional). Si había marcado disponibilidad y era una asignación directa (no urgente ni oferta a un grupo), cuenta como «servicio rechazado». */
+    let extra={};
+    if(actor.role!=='manager'&&b.status==='rejected'){
+     const category=required(b.category,'el motivo'),reason=required(b.reason,'la explicación del motivo').slice(0,1000);
+     const proofId=text(b.proofId);if(proofId){const d=await db.get(key('documents',proofId));if(!d||d.workerId!==actor.workerId)fail('Justificante no válido.');}
+     const fromOffer=(await rows(db,'offers')).some(o=>o.orderLineId&&o.orderLineId===a.orderLineId);
+     extra={rejectCategory:text(category,60),rejectReason:reason,rejectProofId:proofId,rejectedAt:now(),rejectedWhileAvailable:!fromOffer&&await workerWasAvailable(db,a.workerId,a.date)};
+     const mgr=(await rows(db,'users')).filter(u=>u.role==='manager'&&u.active);const sv=await db.get(key('services',a.serviceId));
+     for(const m of mgr){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:m.id,content:'❌ Rechaza el turno '+(sv?.name||'')+' del '+dmy(a.date)+' ('+a.start+'–'+a.end+'). Motivo: '+extra.rejectCategory+' — '+reason+(proofId?' · Adjunta justificante':' · Sin justificante')+(extra.rejectedWhileAvailable?' · Había marcado disponibilidad':''),createdAt:now()});break;}
+    }
+    await db.put(key('assignments',a.id),{...a,...extra,status:b.status,revision:a.revision+1,updatedAt:now()});await audit(db,actor,b.status,'assignments',a.id,extra.rejectReason||'');return {};
    }
    if(op==='assignment-withdraw'){
     /* v73 · Solicitud de baja de un turno confirmado. El turno NO se quita: la oficina lo revisa y decide.
        Por teléfono a guardia si faltan menos de 48 h, o si hoy es fin de semana y el turno es como tarde el lunes. */
     const a=await record(db,'assignments',required(b.id,'el turno'));if(!actor.workerId||a.workerId!==actor.workerId)fail('Solo puedes darte de baja de tus turnos.',403);
     if(a.archived||a.status==='rejected')fail('Este turno ya no está asignado.',409);if(a.checkIn)fail('Ya has fichado en este turno.',409);
-    if(a.withdrawRequested)fail('Ya has enviado una solicitud de baja para este turno. La oficina la está revisando.',409);
+    if(a.withdrawRequested)fail('Ya has enviado una solicitud de baja para este turno. Se está revisando.',409);
     if(withdrawNeedsCall(a,Date.now()))fail('Con menos de 48 h de antelación, o en fin de semana para un turno de hasta el lunes, tienes que avisar por teléfono a guardia: '+ON_CALL_PHONE+'.',409);
     const category=required(b.category,'el motivo'),reason=required(b.reason,'la explicación del motivo').slice(0,1000);
-    const stamp=now(),value={...a,withdrawRequested:true,withdrawCategory:text(category,60),withdrawReason:reason,withdrawRequestedAt:stamp,revision:a.revision+1,updatedAt:stamp};
+    const proofId=text(b.proofId);if(proofId){const d=await db.get(key('documents',proofId));if(!d||d.workerId!==actor.workerId)fail('Justificante no válido.');}
+    const stamp=now(),value={...a,withdrawProofId:proofId,withdrawRequested:true,withdrawCategory:text(category,60),withdrawReason:reason,withdrawRequestedAt:stamp,revision:a.revision+1,updatedAt:stamp};
     await db.put(key('assignments',a.id),value);
     const s=await db.get(key('services',a.serviceId)),w=await db.get(key('workers',a.workerId));
-    const alert={id:uid(),type:'withdrawal',status:'open',assignmentId:a.id,workerId:a.workerId,serviceId:a.serviceId,date:a.date,start:a.start,end:a.end,role:a.role,category:value.withdrawCategory,reason,createdAt:stamp};
+    const alert={id:uid(),type:'withdrawal',proofId,status:'open',assignmentId:a.id,workerId:a.workerId,serviceId:a.serviceId,date:a.date,start:a.start,end:a.end,role:a.role,category:value.withdrawCategory,reason,createdAt:stamp};
     await db.put(key('staffAlerts',alert.id),alert);
     const mgr=(await rows(db,'users')).find(u=>u.role==='manager'&&u.active);
     if(mgr){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:mgr.id,content:'⚠️ SOLICITUD DE BAJA: no podré asistir a '+(s?.name||'servicio')+' el '+dmy(a.date)+' ('+a.start+'–'+a.end+', '+(a.role||'')+'). Motivo: '+value.withdrawCategory+' — '+reason,createdAt:stamp});}
@@ -1702,6 +1720,13 @@ export function createOfficeApi(storage,env={},ctx=null){
     if(start&&end&&start>=end)fail('La hora final debe ser posterior a la inicial.');
     await db.put(key('availability',id),{id,workerId,date:day,status,start,end,...(slots?{slots}:{}),notes:text(b.notes,500),revision:(old?.revision||0)+1,updatedAt:now()});await audit(db,actor,'availability','availability',id);return {};
    }
+   if(op==='settlement-reopen'){
+     /* v92 · reabrir una liquidación certificada para corregirla (queda registrado). */
+     managerOnly(actor);const s=await record(db,'services',b.serviceId);if(s.settlementStatus!=='confirmed')fail('La liquidación no está certificada.',409);
+     const stamp=now();for(const a of (await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&a.settlementStatus==='confirmed'))await db.put(key('assignments',a.id),{...a,settlementStatus:'',reopenedAt:stamp,revision:a.revision+1,updatedAt:stamp});
+     await db.put(key('services',s.id),{...s,settlementStatus:'reopened',reopenedAt:stamp,reopenedBy:actor.name,revision:s.revision+1,updatedAt:stamp});
+     await audit(db,actor,'settlement-reopen','services',s.id,text(b.reason,300));return {};
+   }
    if(op==='settlement-confirm'){
      managerOnly(actor);const s=await record(db,'services',b.serviceId);revision(s,b);
      /* v74 · La gestoría puede liquidar aunque el coordinador no haya cerrado el día ni el servicio esté marcado como finalizado. */
@@ -1741,8 +1766,20 @@ export function createOfficeApi(storage,env={},ctx=null){
      const seg=(list,label)=>{if(!Array.isArray(list))return [];if(list.length>8)fail('Máximo 8 tramos por horario.');return list.map((x,i)=>{const st=time(x.start),en=time(x.end);if(!st||!en)fail('Revisa las horas del '+label+' (tramo '+(i+1)+').');const p=Math.round(number(x.pause??0,0,600));let mins=(Number(en.slice(0,2))*60+Number(en.slice(3)))-(Number(st.slice(0,2))*60+Number(st.slice(3)));if(mins<=0)mins+=1440;if(p>=mins)fail('La pausa supera el tramo '+(i+1)+' del '+label+'.');return {start:st,end:en,pause:p,hours:money((mins-p)/60)};});};
      const ws=seg(b.worker,'horario del trabajador'),cs=seg(b.client,'horario del cliente');
      const sum=l=>money(l.reduce((n,x)=>n+x.hours,0));
-     const saved=await saveEntity(db,actor,'assignments',{...a,actualHours:ws.length?sum(ws):((a.workerSchedule||[]).length?a.hours:a.actualHours),clientHours:cs.length?sum(cs):((a.clientSchedule||[]).length?a.hours:a.clientHours),revision:a.revision});
-     const value={...saved,workerSchedule:ws,clientSchedule:cs,revision:saved.revision+1,updatedAt:now()};await db.put(key('assignments',a.id),value);
+     const svc=await db.get(key('services',a.serviceId)),invoiced=(await rows(db,'invoices')).some(i=>i.serviceId===a.serviceId&&i.status!=='draft'&&!i.archived);
+     const same=(x,y)=>JSON.stringify((x||[]).map(z=>[z.start,z.end,z.pause]))===JSON.stringify((y||[]).map(z=>[z.start,z.end,z.pause]));
+     let value;
+     if(svc?.settlementStatus==='confirmed'||invoiced){
+      /* v92 · con liquidación certificada o factura emitida se puede corregir el horario del trabajador (su pago); el del cliente ya no. */
+      if(!same(cs,a.clientSchedule))fail(invoiced?'La factura ya está emitida: el horario del cliente no se puede cambiar (haz una rectificativa).':'Reabre la liquidación para cambiar el horario del cliente.',409);
+      const actual=ws.length?sum(ws):((a.workerSchedule||[]).length?a.hours:a.actualHours);const wh=a.noShow?0:Math.max(Number(a.minimumHours||0),actual??a.hours);
+      value={...a,workerSchedule:ws,actualHours:actual,workerHours:wh,workerUnits:a.rateUnit==='day'?(a.noShow?0:1):wh,revision:a.revision+1,updatedAt:now()};
+      if(svc?.settlementStatus==='confirmed'){const before=Number(a.workerUnits??a.workerHours??a.hours??0)*Number(a.costRate||0),after=Number(value.workerUnits)*Number(a.costRate||0);await db.put(key('services',svc.id),{...svc,settlementCost:money(Number(svc.settlementCost||0)+after-before),revision:svc.revision+1});}
+      await db.put(key('assignments',a.id),value);
+     }else{
+      const saved=await saveEntity(db,actor,'assignments',{...a,actualHours:ws.length?sum(ws):((a.workerSchedule||[]).length?a.hours:a.actualHours),clientHours:cs.length?sum(cs):((a.clientSchedule||[]).length?a.hours:a.clientHours),revision:a.revision});
+      value={...saved,workerSchedule:ws,clientSchedule:cs,revision:saved.revision+1,updatedAt:now()};await db.put(key('assignments',a.id),value);
+     }
      await audit(db,actor,'assignment-schedules','assignments',a.id,'Trabajador: '+(ws.map(x=>x.start+'–'+x.end).join(', ')||'como el turno')+' · Cliente: '+(cs.map(x=>x.start+'–'+x.end).join(', ')||'como el turno'));
      return {record:value};
     }
@@ -1794,7 +1831,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    }
    if(op==='document-upload'||op==='employee-document-upload'){
     const personal=op==='employee-document-upload';
-    if(personal){if(!actor.workerId)fail('No tienes ficha de trabajador.',403);if(!['identity','training','medical','other'].includes(b.type))fail('El trabajador no puede publicar contratos como documentos oficiales.',403);}
+    if(personal){if(!actor.workerId)fail('No tienes ficha de trabajador.',403);if(!['identity','training','medical','other','justification'].includes(b.type))fail('El trabajador no puede publicar contratos como documentos oficiales.',403);}
     else managerOnly(actor);
     const workerId=personal?actor.workerId:text(b.workerId),clientId=personal?'':text(b.clientId),serviceId=personal?'':text(b.serviceId);
     if(workerId)await record(db,'workers',workerId);if(clientId)await record(db,'clients',clientId);if(serviceId)await record(db,'services',serviceId);
