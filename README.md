@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v78
+
+- **NOVA Clientes › Servicios**: la pestaña «Terminados» pasa a ser **Históricos**. Ahí van los presupuestos rechazados, los anulados, las peticiones canceladas y los servicios facturados.
+- **El presupuesto ya no queda suelto**: un presupuesto aceptado sin servicio (por ejemplo, de antes de esta versión) genera su servicio automáticamente al abrir Office, y el cliente lo ve como servicio con todas sus pestañas.
+- **Borrar un servicio anula su presupuesto**: el cliente lo ve en Históricos como «Anulado» y no se vuelve a crear.
+
 ## Novedades v77
 
 - **NOVA Clientes**: «Mis pedidos» pasa a llamarse **Servicios** y «Nuevo pedido» **Nuevo servicio**.
