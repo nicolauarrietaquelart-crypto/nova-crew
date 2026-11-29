@@ -10,7 +10,7 @@
  async function subscribePush(){if(!pushOk)return false;try{const r=await registration();if(!r)return false;let sub=await r.pushManager.getSubscription();if(!sub){const res=await fetch('/api/office/push-key',{credentials:'same-origin'});if(!res.ok)return false;const {publicKey}=await res.json();sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(publicKey)});}await post('push-subscribe',{subscription:sub.toJSON()});return true;}catch{return false}}
  async function unsubscribePush(){try{const r=await registration();const sub=r&&await r.pushManager.getSubscription();if(sub){await post('push-unsubscribe',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();}}catch{}}
  let reg=null;
- async function registration(){if(!supported)return null;if(reg)return reg;try{reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});try{reg.update();}catch{}await navigator.serviceWorker.ready;}catch{reg=null}return reg;}
+ async function registration(){if(!('serviceWorker' in navigator))return null;if(reg)return reg;try{reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});try{reg.update();}catch{}await navigator.serviceWorker.ready;}catch{reg=null}return reg;}
  const key=k=>'nova-notify-'+k;
  const get=k=>{try{return localStorage.getItem(key(k))}catch{return null}},set=(k,v)=>{try{localStorage.setItem(key(k),v)}catch{}};
  window.NovaNotify={
@@ -37,6 +37,8 @@
   every(id,ms){const t=JSON.parse(get('times')||'{}'),n=Date.now();if(t[id]&&n-t[id]<ms)return false;t[id]=n;for(const k of Object.keys(t))if(n-t[k]>86400000)delete t[k];set('times',JSON.stringify(t));return true;}
  };
  if(supported&&Notification.permission==='granted'&&get('off')!=='1')registration().then(()=>subscribePush());
+ /* v103 · el service worker guarda la app en el dispositivo para que abra rápido aunque la conexión vaya lenta. */
+ else if('serviceWorker' in navigator)window.addEventListener('load',()=>registration());
  /* v93 · Al entrar con una cuenta en un dispositivo (navegador o app instalada) se pregunta automáticamente por los avisos. */
  const app=location.pathname.startsWith('/cliente')?'NOVA Clientes':location.pathname.startsWith('/empleado')?'NOVA Crew':'NOVA Office';
  let asking=false,lastUser='';

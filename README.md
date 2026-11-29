@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v103
+
+- Más rápida: los archivos con versión se guardan en el dispositivo (ya no se descargan en cada visita), la fuente ya no bloquea la carga y la app queda guardada en el dispositivo (service worker): si la red tarda más de 4 s, se abre la última copia.
+- Chat de grupo por servicio: se crea solo cuando el servicio tiene Crew Head. Están los trabajadores del servicio menos Catering y Runner; escriben solo el Crew Head y la oficina. Al terminar el último día desaparece para los trabajadores y el Crew Head, y en NOVA Office queda como «Archivado» (solo lectura). Nueva bandeja «Servicios» en Mensajes y avisos al móvil.
+
 ## Novedades v102
 
 - NOVA Office en el móvil: al elegir a alguien en «Nueva conversación» se abre su chat a pantalla completa (antes no se abría).

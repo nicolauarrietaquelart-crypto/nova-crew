@@ -126,3 +126,12 @@
  .wa-split:not(.wa-view)>.wa-screen{display:none}
  .wa-split .wa-chatlist{border:0}
 }
+/* v103 · chats de grupo por servicio */
+.avatar-sm.box-groups,.wa-av.box-groups{background:linear-gradient(180deg,#2b2f36,#15171b)!important;color:#ff9a3d!important}
+.avatar-sm.box-groups svg,.wa-av.box-groups svg{width:20px;height:20px}
+.box-tag.box-groups{color:#15171b!important}
+.box-tag.box-archived{color:#8a8f98!important}
+.thread.archived{opacity:.72}
+.thread-sep{padding:12px 16px 6px;font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#8a8f98;border-top:1px solid rgba(0,0,0,.06)}
+.wa-readonly{flex-shrink:0;text-align:center;font-size:13.5px;color:var(--wa-sub);background:var(--wa-bar);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+.wa-li .wa-av.box-groups{font-size:20px}

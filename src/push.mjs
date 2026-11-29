@@ -1,3 +1,4 @@
+import { serviceGroups } from './office.mjs';
 /* NOVA · notificaciones push (Web Push con VAPID y cifrado aes128gcm, RFC 8291/8292).
    Llegan al móvil aunque la app esté cerrada: Android (Chrome) y iPhone con NOVA añadida a la pantalla de inicio.
    Las claves VAPID se generan una sola vez y se guardan en el almacenamiento del servicio (nunca en el repositorio). */
@@ -91,7 +92,7 @@ export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch)
 }
 
 /* Observa lo que se guarda en una operación y decide a quién avisar. */
-const WATCH = /^office\/(messages|clientMessages|staffAlerts|clientRequests|offers|assignments|quotes|invoices|services)\//;
+const WATCH = /^office\/(messages|groupMessages|clientMessages|staffAlerts|clientRequests|offers|assignments|quotes|invoices|services)\//;
 export function watchDb(db, events) {
   return new Proxy(db, {
     get(target, prop) {
@@ -142,6 +143,14 @@ export async function notesFrom(storage, actor, events) {
     if (kind === 'messages' && !prev && next.recipientId) {
       const from = users.find(u => u.id === next.senderId);
       add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId) + '#chat=' + encodeURIComponent(next.senderId), tag: 'msg-' + next.id });
+    } else if (kind === 'groupMessages' && !prev) {
+      /* v103 · chat de grupo del servicio: avisa a los del grupo (y a la oficina si escribe el Crew Head). */
+      const g = (await serviceGroups(storage)).find(x => x.serviceId === next.serviceId);
+      if (g) {
+        const n = { title: '👥 ' + g.name, body: clip((next.senderName ? next.senderName + ': ' : '') + next.content), tag: 'grp-' + next.serviceId };
+        add(g.members.filter(id => !managers.includes(id)), { ...n, url: '/empleado#chat=' + encodeURIComponent('g:' + next.serviceId) });
+        if (next.senderRole !== 'office') add(managers, { ...n, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
+      }
     } else if (kind === 'clientMessages' && !prev) {
       if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(next.text), url: '/#chat=' + encodeURIComponent('c:' + next.clientId), tag: 'cmsg-' + next.id });
       else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(next.text), url: '/cliente#chat', tag: 'cmsg-' + next.id });

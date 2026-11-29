@@ -70,7 +70,7 @@ const monthLabel=m=>{const d=new Date(m+'-01T12:00:00');const t=d.toLocaleDateSt
 const empSeenKey=()=>'nova-emp-msg-seen-'+(state.user?.id||'');
 function empSeen(){try{return localStorage.getItem(empSeenKey())||''}catch{return ''}}
 function empMarkSeen(){try{localStorage.setItem(empSeenKey(),new Date().toISOString())}catch{}}
-function unreadCount(){return (state.messages||[]).filter(m=>m.senderId!==state.user?.id&&m.createdAt>empSeenFor(m.senderId)).length}
+function unreadCount(){return (state.messages||[]).filter(m=>m.senderId!==state.user?.id&&m.createdAt>empSeenFor(m.senderId)).length+(state.groupMessages||[]).filter(m=>m.senderId!==state.user?.id&&m.createdAt>empSeenFor('g:'+m.serviceId)).length}
 function pendingTraining(){return list('documents').filter(d=>d.type==='training'&&!(state.trainingAcks||[]).some(ack=>ack.documentId===d.id))}
 function mapsLink(a){const p=placeForAssignment(a),s=service(a.serviceId);if(p?.mapsUrl)return p.mapsUrl;const q=p?.lat!=null?p.lat+','+p.lng:[p?.name||s.venue,p?.address].filter(Boolean).join(', ');return q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q):''}
 const NAV_GROUPS=[['DÍA A DÍA',['dashboard','clock','services','calendar','availability']],['COORDINACIÓN',['coordination']],['MI EMPRESA',['messages','documents','contracts','training','settlements','company','tutorials']],['CUENTA',['profile']]];
@@ -221,19 +221,24 @@ function empSeenMap(){try{return JSON.parse(localStorage.getItem(empSeenMapKey()
 function empSeenFor(id){return empSeenMap()[id]||empSeen()}
 function empMarkSeenFor(id){if(!id)return;const m=empSeenMap();m[id]=new Date().toISOString();try{localStorage.setItem(empSeenMapKey(),JSON.stringify(m))}catch{}}
 function empPeerOf(m){return m.senderId===state.user?.id?m.recipientId:m.senderId}
-function empNameOf(id){return (state.users||[]).find(u=>u.id===id)?.name||'NOVA'}
+/* v103 · chats de grupo por servicio (cuando hay Crew Head): escriben el Crew Head y el equipo NOVA; el resto lee. */
+const empGroupOf=id=>String(id||'').startsWith('g:')?(state.serviceChats||[]).find(g=>'g:'+g.serviceId===id):null;
+const empGroupMsgs=id=>(state.groupMessages||[]).filter(m=>'g:'+m.serviceId===id);
+function empNameOf(id){const g=empGroupOf(id);if(g)return g.name;return (state.users||[]).find(u=>u.id===id)?.name||'NOVA'}
 function empChatRows(){
  const msgs=state.messages||[],mgrs=(state.users||[]).filter(u=>u.role==='manager');
  const ids=[...new Set([...mgrs.map(u=>u.id),...msgs.map(empPeerOf)])].filter(Boolean);
- return ids.map(id=>{const t=msgs.filter(m=>empPeerOf(m)===id),last=t.at(-1),seen=empSeenFor(id);return {id,name:empNameOf(id),last,unread:t.filter(m=>m.senderId===id&&m.createdAt>seen).length};})
+ const groups=(state.serviceChats||[]).map(g=>{const id='g:'+g.serviceId,t=empGroupMsgs(id),l=t.at(-1),seen=empSeenFor(id);return {id,group:true,name:g.name,last:l?{senderId:l.senderId,content:(l.senderId===state.user.id?'':(l.senderName||'')+': ')+l.content,createdAt:l.createdAt}:{senderId:'',content:'Grupo del servicio',createdAt:g.firstDay?g.firstDay+'T00:00:00':''},unread:t.filter(m=>m.senderId!==state.user.id&&m.createdAt>seen).length};});
+ return [...groups,...ids.map(id=>{const t=msgs.filter(m=>empPeerOf(m)===id),last=t.at(-1),seen=empSeenFor(id);return {id,name:empNameOf(id),last,unread:t.filter(m=>m.senderId===id&&m.createdAt>seen).length};})]
   .sort((x,y)=>String(y.last?.createdAt||'').localeCompare(String(x.last?.createdAt||''))||x.name.localeCompare(y.name));
 }
 function empChatListHTML(rows){
  const ini=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
- return rows.length?rows.map(r=>'<button type="button" class="wa-li'+(r.id===empMsgPeer?' on':'')+(r.unread?' unread':'')+'" data-peer="'+esc(r.id)+'"><span class="wa-av">'+esc(ini(r.name))+'</span><span class="wa-li-main"><b>'+esc(r.name)+'</b><small>'+(r.last?(r.last.senderId===state.user.id?'Tú: ':'')+esc(String(r.last.content||'').slice(0,80)):'Escribe para empezar')+'</small></span><span class="wa-li-meta">'+(r.last?'<small>'+esc(WaChat.when(r.last.createdAt))+'</small>':'')+(r.unread?'<b>'+r.unread+'</b>':'')+'</span></button>').join(''):'<p class="wa-li-empty">No hay nadie del equipo NOVA disponible.</p>';
+ return rows.length?rows.map(r=>'<button type="button" class="wa-li'+(r.id===empMsgPeer?' on':'')+(r.unread?' unread':'')+'" data-peer="'+esc(r.id)+'">'+(r.group?'<span class="wa-av box-groups">👥</span>':'<span class="wa-av">'+esc(ini(r.name))+'</span>')+'<span class="wa-li-main"><b>'+esc(r.name)+'</b><small>'+(r.last?(r.last.senderId===state.user.id?'Tú: ':'')+esc(String(r.last.content||'').slice(0,80)):'Escribe para empezar')+'</small></span><span class="wa-li-meta">'+(r.last?'<small>'+esc(WaChat.when(r.last.createdAt))+'</small>':'')+(r.unread?'<b>'+r.unread+'</b>':'')+'</span></button>').join(''):'<p class="wa-li-empty">No hay nadie del equipo NOVA disponible.</p>';
 }
 function empThreadHTML(peer){
- const seen=empSeenFor(peer);
+ const seen=empSeenFor(peer),g=empGroupOf(peer);
+ if(g)return WaChat.thread(empGroupMsgs(peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,at:m.createdAt,isNew:!mine&&m.createdAt>seen,author:mine?'':(m.senderName||'NOVA')+(m.senderRole==='crewhead'?' · Crew Head':'')}}),'Grupo del servicio '+g.name+'. Aquí escriben el Crew Head y el equipo NOVA.');
  const items=(state.messages||[]).filter(m=>empPeerOf(m)===peer).map(m=>{const mine=m.senderId===state.user.id;return {mine,text:m.content,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):''}});
  return WaChat.thread(items,'Todavía no hay mensajes. Escribe si necesitas algo.');
 }
@@ -251,15 +256,19 @@ function messagesPage(){
  if(!empMsgPeer||!rows.some(r=>r.id===empMsgPeer))empMsgPeer=rows[0]?.id||'';
  if(empChatVisible())empMarkSeenFor(empMsgPeer);
  const fresh=empChatRows();
- const chat=empMsgPeer?WaChat.head({title:empNameOf(empMsgPeer),sub:'Equipo NOVA',avatar:esc(String(empNameOf(empMsgPeer)).split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase())})+
+ const g=empGroupOf(empMsgPeer),ini=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+ const chat=!empMsgPeer?'<div class="wa-empty"><span>No hay nadie del equipo NOVA disponible para chatear.</span></div>':
+  g?WaChat.head({title:g.name,sub:'Grupo del servicio · escriben Crew Head y equipo NOVA',avatar:'👥',avatarClass:'box-groups'})+'<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
+   (g.canWrite?WaChat.compose({id:'employee-message-form',placeholder:'Mensaje al grupo',hidden:'<input type="hidden" name="serviceId" value="'+esc(g.serviceId)+'">'}):'<div class="wa-readonly">Solo el Crew Head y el equipo NOVA pueden escribir en este grupo.</div>'):
+  WaChat.head({title:empNameOf(empMsgPeer),sub:'Equipo NOVA',avatar:esc(ini(empNameOf(empMsgPeer)))})+
   '<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
-  WaChat.compose({id:'employee-message-form',placeholder:'Mensaje',hidden:'<input type="hidden" name="recipientId" value="'+esc(empMsgPeer)+'">'}):'<div class="wa-empty"><span>No hay nadie del equipo NOVA disponible para chatear.</span></div>';
+  WaChat.compose({id:'employee-message-form',placeholder:'Mensaje',hidden:'<input type="hidden" name="recipientId" value="'+esc(empMsgPeer)+'">'});
  $('#employee-content').innerHTML='<div class="section-title"><h2>Mensajes</h2></div><section class="panel wa-split'+(empMsgOpen&&empMsgPeer?' wa-view':'')+'"><aside class="wa-chatlist" id="emp-chatlist">'+empChatListHTML(fresh)+'</aside><section class="wa-screen" id="emp-wa">'+chat+'</section></section>';
  renderNav();wireEmpList();
  if(!empMsgPeer)return;
  WaChat.wire($('#emp-wa'),{key:'emp:'+empMsgPeer,onBack:()=>{empMsgOpen=false;WaChat.closed();messagesPage();}});
- const f=$('#employee-message-form');
- f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;const ta=f.querySelector('textarea'),body=Object.fromEntries(new FormData(f));try{await api('message-send',body);ta.value='';ta.dispatchEvent(new Event('input'));ta.focus();state=await api('state');empChatRefresh();}catch(e){error(e)}finally{b.disabled=false}};
+ const f=$('#employee-message-form');if(!f)return;
+ f.onsubmit=async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;const ta=f.querySelector('textarea'),body=Object.fromEntries(new FormData(f));try{await api(g?'group-message-send':'message-send',body);ta.value='';ta.dispatchEvent(new Event('input'));ta.focus();state=await api('state');empChatRefresh();}catch(e){error(e)}finally{b.disabled=false}};
 }
 /* Página completa del servicio (como «Resumen del servicio»), no ventana emergente. */
 let serviceDetailId='',servicePrev='services';

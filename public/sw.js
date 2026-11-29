@@ -1,6 +1,31 @@
 /* NOVA Crew · service worker para notificaciones del sistema (móvil y ordenador). */
 self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+/* v103 · NOVA abre rápido: la app (páginas y archivos) se guarda en el dispositivo.
+   Archivos con versión (?v=): se sirven del dispositivo al instante. Páginas: se piden a la red y,
+   si en 4 s no llegan (wifi lenta o bloqueada), se abre la última copia guardada. La API nunca se guarda. */
+const SHELL='nova-shell-v1';
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('nova-shell-')&&k!==SHELL)await caches.delete(k);await self.clients.claim();})()));
+const timeout=(p,ms)=>new Promise((ok,ko)=>{const t=setTimeout(()=>ko(new Error('timeout')),ms);p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);ko(e)});});
+async function putShell(req,res){try{if(!res||!res.ok||res.type==='opaque')return;const c=await caches.open(SHELL);const u=new URL(req.url);
+  if(u.searchParams.has('v')){for(const k of await c.keys()){const ku=new URL(k.url);if(ku.pathname===u.pathname&&ku.search!==u.search)await c.delete(k);}}
+  await c.put(req,res);}catch{}}
+self.addEventListener('fetch',e=>{
+  const req=e.request;if(req.method!=='GET')return;
+  const u=new URL(req.url);if(u.origin!==self.location.origin)return;
+  if(u.pathname==='/api'||u.pathname.startsWith('/api/')||u.pathname==='/sw.js'||u.pathname.startsWith('/crew-control'))return;
+  if(req.mode==='navigate'){
+    e.respondWith((async()=>{const key=new Request(u.origin+u.pathname);const net=fetch(req);
+      try{const r=await timeout(net,4000);putShell(key,r.clone());return r;}
+      catch{const c=await caches.match(key);if(c){net.then(r=>putShell(key,r.clone())).catch(()=>{});return c;}return net;}})());
+    return;
+  }
+  if(u.pathname.startsWith('/assets/')||/\.(png|svg|ico|webmanifest|woff2?)$/.test(u.pathname)){
+    e.respondWith((async()=>{const c=await caches.match(req);
+      if(c&&u.searchParams.has('v'))return c;
+      const net=fetch(req).then(r=>{putShell(req,r.clone());return r;});
+      if(c){net.catch(()=>{});return c;}return net;})());
+  }
+});
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
   const url=(e.notification.data&&e.notification.data.url)||'/';
