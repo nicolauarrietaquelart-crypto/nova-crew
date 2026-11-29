@@ -102,6 +102,7 @@ async function chatAttachment(db,actor,id){
  await db.put('office/chatFiles/'+f.id,{...f,attachedTo:now()});
  return {id:f.id,name:f.name,mime:f.mime,size:f.size,kind:f.kind,...(f.duration?{duration:f.duration}:{})};
 }
+const catOrder=r=>{const n=String(r||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');return n.includes('crewhead')?0:n.includes('forklift')?1:n.includes('handc1')?2:n.includes('handb')?3:n.includes('handm')?4:n.includes('handa')?5:6;};
 const roleKey=r=>String(r||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
 const groupExcluded=r=>{const n=roleKey(r);return n.includes('catering')||n.includes('runner');};
 export async function serviceGroups(db){
@@ -624,7 +625,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(!(req.headers.get('content-type')||'').startsWith('application/json'))fail('Se requiere JSON.',415);
    if(Number(req.headers.get('content-length'))>7500000)fail('El archivo supera el tamaño permitido.',413);
   }
-  if(op==='status'&&req.method==='GET')return reply({ok:true,configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
+  if(op==='status'&&req.method==='GET')return reply({ok:true,version:'v108',configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
   const raw=req.method==='POST'?await req.text():'';if(raw.length>7500000)fail('Petición demasiado grande.',413);let b={};if(raw){try{b=JSON.parse(raw);}catch{fail('JSON incorrecto.');}}
   const ip=req.headers.get('cf-connecting-ip')||'local';
   if(op==='client-register'){
@@ -1478,10 +1479,16 @@ export function createOfficeApi(storage,env={},ctx=null){
           placeMapsUrl:text(raw.placeMapsUrl,700),placeLat:Number.isFinite(Number(raw.placeLat))&&raw.placeLat!==''&&raw.placeLat!=null&&Number.isFinite(Number(raw.placeLng))&&raw.placeLng!==''&&raw.placeLng!=null?Number(raw.placeLat):null,placeLng:Number.isFinite(Number(raw.placeLat))&&raw.placeLat!==''&&raw.placeLat!=null&&Number.isFinite(Number(raw.placeLng))&&raw.placeLng!==''&&raw.placeLng!=null?Number(raw.placeLng):null,coordinatorId:text(raw.coordinatorId),unitPrice,billable};
         detail.dietCount=number(raw.dietCount??0,0,3);if(!Number.isInteger(detail.dietCount))fail('Número de dietas no válido.');
         detail.vehicleExtra=money(number(raw.vehicleExtra||0,0,10000));detail.needsVehicle=raw.needsVehicle===true||raw.needsVehicle==='true'||detail.vehicleExtra>0;detail.clientAsk=text(raw.clientAsk,120);
+        detail._billable=billable;detail._unitPrice=unitPrice;detail._day=tariff.unit==='day';
         validated.push(detail);
-        /* v62 · una línea por trabajador con sus horas; las dietas, agrupadas por turno al final. */
-        const dl=dmy(d),desc=detail.serviceType+' · '+tariff.name+' · '+dl+' '+from+'–'+to+(locationName?' · '+locationName:'');
-        for(let k=1;k<=qty;k++)lines.push({description:desc+' · Trabajador '+k+(detail.dietCount?' · con dieta':' · sin dieta'),quantity:money(billable),price:unitPrice,vat:config.vat,...(tariff.unit==='day'?{unit:'day'}:{})});
+      }
+      /* v108 · una línea por bloque y categoría (cantidad = personas, precio = por persona con sus horas),
+         ordenadas por día y horario y, dentro, Crew Head → Forklifter → Hand C1 → B → M → A. */
+      validated.sort((x,y)=>(x.date+x.start+x.end).localeCompare(y.date+y.start+y.end)||catOrder(x.role)-catOrder(y.role));
+      for(const x of validated){
+        const desc=x.serviceType+' · '+x.role+' · '+dmy(x.date)+' '+x.start+'–'+x.end+(x.locationName?' · '+x.locationName:'')+' · '+(x._day?'jornada':String(x._billable).replace('.',',')+' h por persona')+(x.dietCount?' · con dieta':'');
+        lines.push({description:desc,quantity:x.quantity,price:money(x._day?x._unitPrice:x._billable*x._unitPrice),vat:config.vat});
+        delete x._billable;delete x._unitPrice;delete x._day;
       }
       {const dr=await dietRatesFor(db,chosenSchedule);for(const x of validated)if(x.vehicleExtra)lines.push({description:'Vehículo de empresa · '+x.role.replace(/ sin veh[ií]culo/i,'')+' · '+dmy(x.date)+' '+x.start+'–'+x.end+' · '+x.quantity+' trabajador'+(x.quantity>1?'es':''),unit:'day',quantity:x.quantity,price:x.vehicleExtra,vat:config.vat});
        for(const x of validated)if(x.dietCount)lines.push({description:'Dietas · '+x.serviceType+' · '+x.role+' · '+dmy(x.date)+' '+x.start+'–'+x.end+' · '+x.quantity+' trabajador'+(x.quantity>1?'es':'')+(x.dietCount>1?' × '+x.dietCount:''),unit:'diet',quantity:x.quantity*x.dietCount,price:dr.clientRate,vat:config.vat});}

@@ -1,5 +1,12 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v108
+
+- Presupuesto: una línea por bloque y categoría (cantidad = personas, precio por persona con sus horas, «5 h por persona»), ordenado por día y horario y dentro Crew Head → Forklifter → Hand. La planificación del presupuesto en NOVA Office sigue el mismo orden.
+- NOVA Clientes: «Tipo de servicio» (antes «Tipo de trabajo») en mayúsculas: MONTAJE, DESMONTAJE, LOAD IN, LOAD OUT, CARGA, DESCARGA, OTRO.
+- Chats de NOVA Office: botones de silenciar y borrar con iconos vectoriales; los avisos se ven por encima del chat a pantalla completa.
+- `/api/office/status` devuelve la versión desplegada.
+
 ## Novedades v107
 
 - Avisos a NOVA Office: mensajes y peticiones de clientes, mensajes de oficina y bajas de trabajadores. Por defecto los chats con trabajadores y los grupos de servicio están silenciados; en cada chat hay 🔔/🔕 para silenciar o activar (clientes y oficina avisan por defecto; las bajas avisan siempre).

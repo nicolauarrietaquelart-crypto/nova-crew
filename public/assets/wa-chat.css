@@ -169,3 +169,11 @@
 .wa-tool.on{background:#f1f2f5}
 .wa-head>.wa-tools{margin-left:auto}
 .muted-ic{font-style:normal;font-size:11px;opacity:.7}
+.wa-tool{color:#3b3f46;font-size:0}
+.wa-tool svg{width:20px;height:20px}
+.wa-tool.on{color:#8a8f98}
+.wa-tool.danger{color:#c4261d}
+.wa-tool:hover{background:#f6f7f8}
+.muted-ic svg{width:13px;height:13px;vertical-align:-2px;color:#8a8f98}
+/* los avisos (toasts) siempre por encima del chat a pantalla completa */
+#toast{z-index:3000!important}
