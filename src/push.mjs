@@ -76,7 +76,7 @@ export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch)
     for (const s of subs) jobs.push((async () => {
       try {
         const body = await encryptPayload(s, JSON.stringify({ title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent }));
-        const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: n.urgent ? 'high' : 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
+        const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
         let detail = ''; if (!res.ok) { try { detail = (await res.text()).slice(0, 160); } catch {} }
         log.push({ at: new Date().toISOString(), userId, title: n.title, host: new URL(s.endpoint).host, status: res.status, detail });
         if (res.status === 404 || res.status === 410) await storage.delete(subPrefix(userId) + s.id);
@@ -123,7 +123,7 @@ export async function notesFrom(storage, actor, events) {
   for (const { kind, prev, next } of events) {
     /* v90 · trabajador: le quitan del servicio (baja aceptada, puesto borrado, cambio de trabajador, servicio borrado). */
     if (kind === 'assignments' && next.workerId && prev && !prev.archived && prev.status !== 'rejected' && (next.archived || next.status === 'rejected')) {
-      add(ofWorker(next.workerId), { title: '❌ Ya no estás en un servicio', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end + '. La oficina te ha quitado de este turno.'), url: '/empleado', tag: 'chg-' + next.id });
+      add(ofWorker(next.workerId), { title: '❌ Servicio cancelado', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end), url: '/empleado', tag: 'chg-' + next.id, urgent: true });
       continue;
     }
     if (kind === 'services' && prev && !prev.archived) {
@@ -133,8 +133,8 @@ export async function notesFrom(storage, actor, events) {
       if (changes.length) {
         if (!asgAll.length) asgAll.push(...[...(await storage.list({ prefix: 'office/assignments/' })).values()]);
         const ids = asgAll.filter(a => a.serviceId === next.id && !a.archived && a.status !== 'rejected' && !a.checkOut).flatMap(a => ofWorker(a.workerId));
-        if (changes[0] === 'cancelled') add(ids, { title: '❌ Servicio cancelado', body: clip((prev.name || 'Servicio') + ' se ha cancelado. Ya no tienes que ir.'), url: '/empleado', tag: 'svc-' + next.id });
-        else add(ids, { title: '✏️ Cambio en ' + (next.name || 'tu servicio'), body: clip('Ha cambiado ' + changes.join(' · ')), url: '/empleado', tag: 'svc-' + next.id });
+        if (changes[0] === 'cancelled') add(ids, { title: '❌ Servicio cancelado', body: clip((prev.name || 'Servicio') + ' · ' + dmy(prev.date)), url: '/empleado', tag: 'svc-' + next.id, urgent: true });
+        else add(ids, { title: 'Cambio en tu servicio', body: clip((next.name || 'Servicio') + ' · ' + changes.join(' · ')), url: '/empleado', tag: 'svc-' + next.id });
       }
       continue;
     }
@@ -144,7 +144,7 @@ export async function notesFrom(storage, actor, events) {
       add([next.recipientId], { title: '💬 Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId), tag: 'msg-' + next.id });
     } else if (kind === 'clientMessages' && !prev) {
       if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(next.text), url: '/', tag: 'cmsg-' + next.id });
-      else add(ofClient(next.clientId), { title: 'Mensaje de la oficina', body: clip(next.text), url: '/cliente', tag: 'cmsg-' + next.id });
+      else add(ofClient(next.clientId), { title: '💬 Nuevo mensaje', body: clip(next.text), url: '/cliente', tag: 'cmsg-' + next.id });
     } else if (kind === 'staffAlerts' && !prev) {
       add(managers, { title: 'Baja: ' + await workerName(next.workerId), body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + (next.start || '') + ' · ' + (next.category || '') + ' — ' + (next.reason || '')), url: '/', tag: 'alert-' + next.id, urgent: true });
     } else if (kind === 'clientRequests' && !prev && next.status === 'pending') {
@@ -155,8 +155,8 @@ export async function notesFrom(storage, actor, events) {
       add(ids, offerNote(next));
     } else if (kind === 'assignments' && next.workerId && next.status !== 'rejected') {
       const ids = ofWorker(next.workerId);
-      if (!prev && ['pending', 'confirmed'].includes(next.status)) add(ids, { title: 'Nueva asignación', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end + '. Confírmalo en la app.'), url: '/empleado', tag: 'shift-' + next.id });
-      else if (prev && prev.status !== 'rejected' && !next.checkOut && (prev.date !== next.date || prev.start !== next.start || prev.end !== next.end)) add(ids, { title: '🕒 Cambio de horario', body: clip((await svcName(next.serviceId)) + ': ahora ' + dmy(next.date) + ' ' + next.start + '–' + next.end + ' (antes ' + prev.start + '–' + prev.end + ')'), url: '/empleado', tag: 'chg-' + next.id });
+      if (!prev && ['pending', 'confirmed'].includes(next.status)) add(ids, { title: '📌 Nueva asignación', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end), url: '/empleado', tag: 'shift-' + next.id });
+      else if (prev && prev.status !== 'rejected' && !next.checkOut && (prev.date !== next.date || prev.start !== next.start || prev.end !== next.end)) add(ids, { title: '🕒 Cambio de horario', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end), url: '/empleado', tag: 'chg-' + next.id });
       else if (prev && prev.status !== 'rejected' && !next.checkIn) {
         const what = [];
         if ((prev.categoryId || prev.role) !== (next.categoryId || next.role)) what.push('categoría: ' + (next.role || next.categoryId || ''));
@@ -165,7 +165,7 @@ export async function notesFrom(storage, actor, events) {
         if (Number(prev.pause || 0) !== Number(next.pause || 0)) what.push('pausa: ' + (next.pause || 0) + ' h');
         if ((prev.vehicle || '') !== (next.vehicle || '')) what.push('vehículo');
         if ((prev.serviceId || '') !== (next.serviceId || '')) what.push('servicio');
-        if (what.length) add(ids, { title: '✏️ Cambio en tu servicio', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ': ' + what.join(' · ')), url: '/empleado', tag: 'chg-' + next.id });
+        if (what.length) add(ids, { title: 'Cambio en tu servicio', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date)), url: '/empleado', tag: 'chg-' + next.id });
       }
     } else if (kind === 'quotes' && next.status === 'issued' && prev?.status !== 'issued' && next.clientId) {
       add(ofClient(next.clientId), { title: 'Nuevo presupuesto', body: clip((next.serviceName || next.number || 'Presupuesto') + ': revísalo y respóndelo en NOVA Clientes.'), url: '/cliente', tag: 'quote-' + next.id });
@@ -187,27 +187,43 @@ export function offerNote(o) {
     : { title: '📣 Buscamos personal · ' + (i.serviceName || ''), body: clip(when + (i.category ? ' · ' + i.category : '') + (i.venue ? ' · ' + i.venue : '')), url: '/empleado', tag: 'offer-' + o.id };
 }
 
-/* v90 · Urgentes: se vuelve a avisar cada 2 minutos mientras el hueco siga sin cubrir. */
-export const URGENT_EVERY = 120000;
+/* v92 · Recordatorios (alarma del servicio cada 2 min):
+   · ofertas urgentes: cada 2 minutos · ofertas a un grupo: cada 10 minutos (a quien no ha respondido, mientras el hueco siga sin cubrir)
+   · turnos asignados sin aceptar ni rechazar: cada 1 h 30 min. */
+export const URGENT_EVERY = 120000, GROUP_EVERY = 600000, CONFIRM_EVERY = 5400000;
 export async function urgentReminders(storage, env, fetchImpl = globalThis.fetch) {
-  const offers = [...(await storage.list({ prefix: 'office/offers/' })).values()].filter(o => o && o.urgent && o.status === 'open' && !o.archived);
-  if (!offers.length) return { pending: 0 };
   const users = [...(await storage.list({ prefix: 'office/users/' })).values()].filter(u => u && u.active !== false && !u.archived && u.role === 'worker');
   const asg = [...(await storage.list({ prefix: 'office/assignments/' })).values()];
   const now = Date.now(), notes = [];
+  const startMs = (d, t) => Date.parse((d || '') + 'T' + (t || '00:00') + ':00Z') - 3600000; // hora de Madrid (aprox.)
+  const last = async k => { const v = await storage.get('office/reminders/' + k); return v ? Date.parse(v) : 0; };
+  const mark = k => storage.put('office/reminders/' + k, new Date(now).toISOString());
   let pending = 0;
-  for (const o of offers) {
-    const i = o.info || {};
-    const start = Date.parse((i.date || '') + 'T' + (i.start || '00:00') + ':00Z') - 3600000; // aprox. hora de Madrid
+  for (const o of [...(await storage.list({ prefix: 'office/offers/' })).values()]) {
+    if (!o || o.status !== 'open' || o.archived) continue;
+    const i = o.info || {}, st = startMs(i.date, i.start);
     const covered = asg.some(a => a.orderLineId === o.orderLineId && !a.archived && a.status !== 'rejected');
     const svc = await storage.get('office/services/' + o.serviceId);
-    if (covered || !svc || svc.archived || svc.status === 'cancelled' || (Number.isFinite(start) && now > start + 3600000)) continue;
+    if (covered || !svc || svc.archived || svc.status === 'cancelled' || (Number.isFinite(st) && now > st + 3600000)) continue;
     pending++;
-    if (o.lastReminderAt && now - Date.parse(o.lastReminderAt) < URGENT_EVERY - 15000) continue;
-    const declined = new Set(Object.keys(o.responses || {})); // quien ya respondió (sí o no) no recibe más recordatorios
-    const ids = users.filter(u => (o.targets || []).includes(u.workerId) && !declined.has(u.workerId)).map(u => u.id);
+    const every = o.urgent ? URGENT_EVERY : GROUP_EVERY, lk = 'offer-' + o.id;
+    const prev = Math.max(await last(lk), Date.parse(o.createdAt || 0) || 0);
+    if (now - prev < every - 15000) continue;
+    const answered = new Set(Object.keys(o.responses || {}));
+    const ids = users.filter(u => (o.targets || []).includes(u.workerId) && !answered.has(u.workerId)).map(u => u.id);
     if (ids.length) notes.push({ ...offerNote(o), userIds: ids });
-    await storage.put('office/offers/' + o.id, { ...o, lastReminderAt: new Date(now).toISOString(), reminders: Number(o.reminders || 0) + 1 });
+    await mark(lk);
+  }
+  for (const a of asg) {
+    if (!a || a.archived || a.status !== 'pending' || !a.workerId) continue;
+    const st = startMs(a.date, a.start); if (Number.isFinite(st) && now > st) continue;
+    pending++;
+    const lk = 'confirm-' + a.id, prev = Math.max(await last(lk), Date.parse(a.createdAt || 0) || 0);
+    if (now - prev < CONFIRM_EVERY - 15000) continue;
+    const ids = users.filter(u => u.workerId === a.workerId).map(u => u.id);
+    const svc = await storage.get('office/services/' + a.serviceId);
+    if (ids.length) notes.push({ userIds: ids, title: '⏳ Confirma tu servicio', body: clip((svc?.name || 'Servicio') + ' · ' + dmy(a.date) + ' ' + a.start + '–' + a.end + '. Acéptalo o recházalo.'), url: '/empleado', tag: 'confirm-' + a.id, urgent: true });
+    await mark(lk);
   }
   if (notes.length) await deliver(storage, env, notes, fetchImpl);
   return { pending };

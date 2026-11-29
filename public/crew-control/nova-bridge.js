@@ -45,7 +45,7 @@ async function openDay(day){
   if(remember)remember.checked=false;
   input.value=code;
   await window.openExistingService();
-  for(const id of ['serviceName','serviceDate','venue']){const el=document.getElementById(id);if(el){el.readOnly=true;el.title='Lo gestiona Gestoría en NOVA Crew';}}
+  for(const id of ['serviceName','serviceDate','venue']){const el=document.getElementById(id);if(el){el.readOnly=true;el.title='Se gestiona en NOVA';}}
  }catch(e){status(e.message,true);}
 }
 async function init(){

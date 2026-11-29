@@ -513,3 +513,22 @@ test('v75 · nobody but the office can clock a shift before it starts, nor leave
   const m=await f.call('clock',{id:a.id,revision:a.revision,action:'in'},f.g);assert.equal(m.status,200,'office can always correct');
  }finally{globalThis.NOVA_CLOCK_WINDOW_OFF=true;}
 });
+test('v92 · rejecting needs a reason; counted when the worker was available; settlement can be reopened and worker hours fixed after certifying',async()=>{
+ const f=await setup();const d='2030-03-04';
+ const s=await f.save('services',{name:'Rechazos',clientId:f.svc.clientId,venue:'X',date:d,endDate:d,start:'08:00',end:'12:00',required:1});
+ const a=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:d,endDate:d,start:'08:00',end:'12:00',costRate:10,chargeRate:20});
+ assert.equal((await f.call('availability',{date:d,status:'available'},f.h)).status,200);
+ assert.equal((await f.call('confirm',{id:a.id,revision:a.revision,status:'rejected'},f.h)).status,400,'reason required');
+ const r=await f.call('confirm',{id:a.id,revision:a.revision,status:'rejected',category:'Otro',reason:'No llego'},f.h);assert.equal(r.status,200,JSON.stringify(r.body));
+ let x=(await f.call('state',null,f.g)).body.assignments.find(z=>z.id===a.id);assert.equal(x.rejectedWhileAvailable,true);assert.equal(x.rejectReason,'No llego');
+ // settlement: certify, fix worker hours afterwards, reopen
+ const s2=await f.save('services',{name:'Liquidar',clientId:f.svc.clientId,venue:'X',date:'2026-01-05',endDate:'2026-01-05',start:'08:00',end:'12:00',required:1});
+ const b=await f.save('assignments',{serviceId:s2.id,workerId:f.aHand.workerId,role:'HAND B',date:'2026-01-05',endDate:'2026-01-05',start:'08:00',end:'12:00',costRate:10,chargeRate:20});
+ let sv=(await f.call('state',null,f.g)).body.services.find(z=>z.id===s2.id);assert.equal((await f.call('settlement-confirm',{serviceId:s2.id,revision:sv.revision},f.g)).status,200);
+ const fix=await f.call('assignment-schedules',{id:b.id,worker:[{start:'08:00',end:'13:00',pause:0}],client:[]},f.g);assert.equal(fix.status,200,JSON.stringify(fix.body));
+ sv=(await f.call('state',null,f.g)).body.services.find(z=>z.id===s2.id);assert.equal(sv.settlementCost,50,'cost updated after certifying');
+ assert.equal((await f.call('assignment-schedules',{id:b.id,worker:[{start:'08:00',end:'13:00',pause:0}],client:[{start:'08:00',end:'14:00',pause:0}]},f.g)).status,409);
+ assert.equal((await f.call('settlement-reopen',{serviceId:s2.id,reason:'error'},f.g)).status,200);
+ sv=(await f.call('state',null,f.g)).body.services.find(z=>z.id===s2.id);assert.equal(sv.settlementStatus,'reopened');
+ assert.equal((await f.call('settlement-confirm',{serviceId:s2.id,revision:sv.revision},f.g)).status,200,'can certify again');
+});

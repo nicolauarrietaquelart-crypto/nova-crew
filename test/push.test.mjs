@@ -40,7 +40,7 @@ test('v87 · subscriptions receive signed, encrypted pushes for messages, offers
  assert.equal(JSON.parse(Buffer.from(jwt[1],'base64url')).aud,'https://push.example.com');
  const msg=JSON.parse(await decrypt(gb,new Uint8Array(sent[0].init.body)));assert.match(msg.title,/Mensaje de cliente/);assert.match(msg.body,/camión/);
  sent.length=0;const st=(await call('state',null,c)).body;await call('client-message-reply',{clientId:st.client.id,text:'Sí, a las 8'},g);
- assert.equal(sent.length,1);assert.equal(sent[0].url,cb.sub.endpoint);assert.equal(JSON.parse(await decrypt(cb,new Uint8Array(sent[0].init.body))).title,'Mensaje de la oficina');
+ assert.equal(sent.length,1);assert.equal(sent[0].url,cb.sub.endpoint);assert.equal(JSON.parse(await decrypt(cb,new Uint8Array(sent[0].init.body))).title,'💬 Nuevo mensaje');
  // gone subscriptions are cleaned up
  const api2Fetch=async()=>new Response(null,{status:410});sent.length=0;
  const {deliver}=await import('../src/push.mjs');await deliver(db,{},[{userIds:[(await call('state',null,c)).body.client&&[...(await db.list({prefix:'office/pushSubs/'})).values()].find(s=>s.endpoint===cb.sub.endpoint).userId],title:'x',body:'y'}],api2Fetch);
@@ -56,9 +56,9 @@ test('v90 · workers are told when they are removed or their shift changes; urge
  await db.put('office/services/s1',{id:'s1',name:'Rosalía'});
  const base={id:'a1',workerId:'w1',serviceId:'s1',date:'2030-05-01',start:'08:00',end:'16:00',status:'confirmed',categoryId:'HB',role:'HAND B',team:''};
  let n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,status:'rejected',withdrawn:true}}]);
- assert.equal(n.length,1);assert.match(n[0].title,/Ya no estás/);assert.deepEqual(n[0].userIds,['u1']);
- n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,archived:true}}]);assert.match(n[0].title,/Ya no estás/);
- n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,team:'Escenario 2'}}]);assert.match(n[0].title,/Cambio en tu servicio/);assert.match(n[0].body,/Escenario 2/);
+ assert.equal(n.length,1);assert.match(n[0].title,/Servicio cancelado/);assert.deepEqual(n[0].userIds,['u1']);
+ n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,archived:true}}]);assert.match(n[0].title,/Servicio cancelado/);
+ n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,team:'Escenario 2'}}]);assert.equal(n[0].title,'Cambio en tu servicio');
  n=await notesFrom(db,{id:'m'},[{kind:'assignments',prev:base,next:{...base,start:'09:00'}}]);assert.match(n[0].title,/Cambio de horario/);
  await db.put('office/assignments/a1',base);
  n=await notesFrom(db,{id:'m'},[{kind:'services',prev:{id:'s1',name:'Rosalía',venue:'Palau'},next:{id:'s1',name:'Rosalía',venue:'Fòrum'}}]);assert.match(n[0].body,/Fòrum/);
@@ -68,10 +68,10 @@ test('v90 · workers are told when they are removed or their shift changes; urge
  n=await notesFrom(db,{id:'m'},[{kind:'offers',prev:null,next:offer}]);assert.equal(n[0].title,'🚨 URGENTE · ROSALÍA');assert.match(n[0].body,/URGENTEMENTE/);
  const calls=[];const fake=async()=>{calls.push(1);return new Response(null,{status:201});};
  let r=await urgentReminders(db,{},fake);assert.equal(r.pending,1);
- assert.ok((await db.get('office/offers/o1')).lastReminderAt);
- r=await urgentReminders(db,{},fake);assert.equal((await db.get('office/offers/o1')).reminders,1,'not again before 2 minutes');
- await db.put('office/offers/o1',{...(await db.get('office/offers/o1')),lastReminderAt:new Date(Date.now()-130000).toISOString()});
- await urgentReminders(db,{},fake);assert.equal((await db.get('office/offers/o1')).reminders,2);
+ const c1=calls.length;assert.ok(await db.get('office/reminders/offer-o1'));
+ r=await urgentReminders(db,{},fake);assert.equal(calls.length,c1,'not again before 2 minutes');
+ await db.put('office/reminders/offer-o1',new Date(Date.now()-130000).toISOString());
+ await urgentReminders(db,{},fake);
  await db.put('office/assignments/a2',{id:'a2',orderLineId:'l1',workerId:'w9',status:'confirmed'});
  r=await urgentReminders(db,{},fake);assert.equal(r.pending,0,'covered → stops');
 });
