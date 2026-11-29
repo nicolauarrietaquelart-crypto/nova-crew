@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v122
+
+- Crear servicio en Office ocupa todo el ancho; el resumen y el botón de crear quedan en una barra fija abajo.
+- En Clientes y Office, cada bloque del día se llama «Servicio» (antes «Turno») y la pausa va en cada línea, junto a su horario.
+
 ## Novedades v121
 
 - En NOVA Clientes y en Crear servicio de Office, cada perfil de un turno es una línea con su propio horario (Desde / Hasta) y su X para quitarla, también la primera. Si se quita la primera, la siguiente pasa a ser la principal; si era la única, se quita el turno.
