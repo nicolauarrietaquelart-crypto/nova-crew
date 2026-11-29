@@ -140,4 +140,11 @@ test('v79 · request with several places and stages becomes a service with those
  const nl=g2.orderLines.filter(l=>l.serviceId===sv.id&&!l.archived&&l.team==='Backstage');assert.equal(nl.length,2);assert.ok(nl.every(l=>l.placeId===vip.id));
  const nb=g2.serviceBlocks.find(b=>b.id===nl[0].blockId);assert.equal(nb.team,'Backstage');
  assert.equal(g2.orderLines.filter(l=>l.serviceId===sv.id&&!l.archived).length,7,'existing lines untouched');
+ // v81 · several modifications in a row; the main place (by name or empty) never duplicates lines
+ for(const t of ['07:00','06:30']){cv=(await call('state',null,c)).body.services.find(s=>s.id===sv.id);
+  const ch2=cv.positions.map(p=>({...p,locationName:p.locationName==='Parc del Fòrum'?'':p.locationName,start:p.team==='Escenario 1'?t:p.start}));
+  const r2=await call('client-service-request',{serviceId:sv.id,type:'change',message:'',lines:ch2},c);assert.equal(r2.status,200,JSON.stringify(r2.body));}
+ const g3=(await call('state',null,g)).body;assert.equal(g3.orderLines.filter(l=>l.serviceId===sv.id&&!l.archived).length,7,'no duplicates after several changes');
+ assert.ok(g3.orderLines.filter(l=>l.serviceId===sv.id&&!l.archived&&l.team==='Escenario 1').every(l=>l.start==='06:30'));
+ assert.equal((await call('state',null,c)).body.services.find(s=>s.id===sv.id).changes.length,3);
 });
