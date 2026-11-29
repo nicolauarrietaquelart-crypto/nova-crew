@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v101
+
+- Se recuperan los cambios de v97, v98 y v99 (el problema de carga en el iPhone no venía del código: era el bloqueo de LaLiga a Cloudflare en algunos operadores).
+
 ## Novedades v100
 
 - Vuelta al estado de la v96 (se retiran los cambios de v97, v98 y v99) porque la web no se abría en el iPhone.
