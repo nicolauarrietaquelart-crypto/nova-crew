@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v95
+
+- Crew Control vuelve a abrir los servicios de hoy y los futuros. Solo se bloquean los servicios que ya han terminado (salvo la noche anterior si el turno sigue en marcha).
+
 ## Novedades v94
 
 - Mensajes con aspecto de WhatsApp en NOVA Office, NOVA Crew y NOVA Clientes: fondo de chat, burbujas con la hora dentro y ✓/✓✓ (azul si el cliente u oficina lo ha leído), separadores «Hoy» / «Ayer» y barra de escribir redondeada con botón de enviar.

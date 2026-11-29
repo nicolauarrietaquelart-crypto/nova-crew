@@ -55,17 +55,17 @@ async function init(){
  services=Object.fromEntries((state.services||[]).map(s=>[s.id,s]));
  names=Object.fromEntries((state.coordinatorWorkers||[]).map(w=>[w.id,w.name]));
  const all=(state.crewHeadDays||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
- /* v85 · solo servicios activos: hoy, o la noche de ayer si su turno sigue en marcha. */
+ /* v95 · hoy y futuros (y la noche de ayer si su turno sigue); los ya terminados no. */
  const nowMin=(()=>{const [h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);return h*60+m;})();
  const overnightLive=d=>(state.coordinatorBlocks||[]).some(b=>b.serviceId===d.serviceId&&b.date===d.date&&b.end&&b.start&&b.end<=b.start&&nowMin<=Math.min(1439,Number(b.end.slice(0,2))*60+Number(b.end.slice(3,5))+240));
- days=all.filter(d=>d.date===today||(d.date===yesterday&&overnightLive(d)));
+ days=all.filter(d=>d.date>=today||(d.date===yesterday&&overnightLive(d)));
  const next=all.find(d=>d.date>today);
- if(all.length&&!days.length){panel.innerHTML='<h2>Crew Control</h2><p>Crew Control solo abre servicios <b>activos</b>: el mismo día del servicio.</p>'+(next?'<p>Tu próximo día como Crew Head: <b>'+esc(services[next.serviceId]?.name||'Servicio')+'</b> · '+esc(human(next.date))+'.</p>':'')+'<a class="nova-back" style="margin:0" href="/empleado.html">‹ Volver al área de empleado</a>';return;}
+ if(all.length&&!days.length){panel.innerHTML='<h2>Crew Control</h2><p>Tus servicios como Crew Head ya han terminado: Crew Control no abre servicios pasados.</p><a class="nova-back" style="margin:0" href="/empleado.html">‹ Volver al área de empleado</a>';return;}
  if(!days.length){panel.innerHTML='<h2>Crew Control</h2><p>Crew Control está disponible solo para el trabajador asignado como Crew Head de un servicio, en los días de su asignación.</p><a class="nova-back" style="margin:0" href="/empleado.html">‹ Volver al área de empleado</a>';return;}
  daySelect.innerHTML=days.map(d=>'<option value="'+esc(d.serviceId+'|'+d.date)+'">'+esc(new Date(d.date+'T12:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'short'})+' · '+(services[d.serviceId]?.name||'Servicio'))+'</option>').join('');
  daySelect.hidden=true;daySelect.remove();
  
- panel.innerHTML='<h2>Crew Control</h2><p>Servicios activos hoy como Crew Head. Elige cuál abrir.</p><div class="nova-days">'+days.map((d,i)=>'<button type="button" data-i="'+i+'" class="'+(d.date===today?'today':'')+'"><span>'+esc(services[d.serviceId]?.name||'Servicio')+'<br><small>'+esc(services[d.serviceId]?.venue||'')+'</small></span><small>'+esc(d.date===today?'Hoy':human(d.date))+'</small></button>').join('')+'</div><div class="nova-status" hidden></div>';
+ panel.innerHTML='<h2>Crew Control</h2><p>Tus servicios como Crew Head. Elige cuál abrir.</p><div class="nova-days">'+days.map((d,i)=>'<button type="button" data-i="'+i+'" class="'+(d.date===today?'today':'')+'"><span>'+esc(services[d.serviceId]?.name||'Servicio')+'<br><small>'+esc(services[d.serviceId]?.venue||'')+'</small></span><small>'+esc(d.date===today?'Hoy':human(d.date))+'</small></button>').join('')+'</div><div class="nova-status" hidden></div>';
  panel.querySelector('.nova-status').hidden=true;
  panel.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{panel.querySelector('.nova-status').hidden=false;openDay(days[Number(b.dataset.i)]);});
  const wanted=days.find(d=>d.serviceId===params.get('service')&&d.date===params.get('date'));

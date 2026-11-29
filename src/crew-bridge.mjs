@@ -39,14 +39,14 @@ export function createCrewBridge(h){
  async function open(db,actor,b){
   const serviceId=text(b.serviceId),date=text(b.date,10);
   if(!(await crewHeadDays(db,actor)).has(serviceId+'|'+date))fail('Crew Control solo está disponible para el Crew Head asignado a este servicio y día.',403);
-  /* v85 · Crew Control solo abre servicios activos: el día de hoy (hora de Madrid) o la noche anterior si el turno sigue en marcha. */
+  /* v95 · Crew Control abre hoy y días futuros (y la noche anterior si el turno sigue en marcha); los servicios ya terminados no. */
   if(!globalThis.NOVA_CLOCK_WINDOW_OFF){
    const md=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms));
    const hm=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
    const today=md(Date.now()),yesterday=md(Date.now()-864e5);
-   let ok=date===today;
+   let ok=date>=today; /* v95 · hoy y servicios futuros sí; solo se bloquean los que ya terminaron */
    if(!ok&&date===yesterday){const bl=(await rows(db,'serviceBlocks')).filter(x=>x.serviceId===serviceId&&!x.archived&&x.date===date&&x.end&&x.start&&x.end<=x.start);ok=bl.some(x=>{const [h,m]=x.end.split(':').map(Number);const lim=Math.min(24*60-1,h*60+m+240);const [ch,cm]=hm().split(':').map(Number);return ch*60+cm<=lim;});}
-   if(!ok)fail(date>today?'Crew Control se abre el mismo día del servicio ('+date.split('-').reverse().join('/')+').':'Este día ya ha terminado: Crew Control solo abre servicios activos.',409);
+   if(!ok)fail('Este servicio ya ha terminado: Crew Control no abre servicios pasados.',409);
   }
   let code=await db.get(dayKey(serviceId,date));
   if(!code){

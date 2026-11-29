@@ -139,6 +139,7 @@ test('original Crew Control interface works on NOVA data only for the Crew Head 
  assert.equal((await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-01'},s.people.coord.cookie)).status,403);
  assert.equal((await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-02'},s.people.head.cookie)).status,403);
  const opened=await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-01'},s.people.head.cookie);
+ { globalThis.NOVA_CLOCK_WINDOW_OFF=false; try{ const fut=await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-01'},s.people.head.cookie); assert.equal(fut.status,200,'v95 · future services open in Crew Control'); } finally { globalThis.NOVA_CLOCK_WINDOW_OFF=true; } }
  assert.equal(opened.status,200);const code=opened.body.code;assert.match(code,/^\d{6}$/);
  assert.equal((await cc(code,s.people.coord.cookie)).status,403,'coordinator cannot open Crew Control');
  const first=await cc(code,s.people.head.cookie);assert.equal(first.status,200,JSON.stringify(first.body));
