@@ -1048,3 +1048,14 @@ button.wd-undo{background:#fff!important;border:1px solid #e5e7eb!important;colo
 .cchip.coord{outline:2px solid rgba(255,122,0,.45);outline-offset:1px}
 .session-expired{background:#fff4e0;border:1px solid #ffd59e;color:#7a3e00;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;line-height:1.45}
 .push-diag table{width:100%;font-size:13px;border-collapse:collapse}.push-diag td,.push-diag th{padding:6px 8px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left;vertical-align:top}.ebp-test{background:#ecfdf3!important;border-color:#b7ebc9!important}.icon-btn.top-notify.on{color:#16a34a}
+/* v91 · horarios trabajador / cliente */
+.seg-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+@media(max-width:900px){.seg-grid{grid-template-columns:1fr}}
+.seg-col{border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fafafb}
+.seg-col header b{display:block;font-size:15px}.seg-col header small{color:#6b7280}
+.seg-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) 92px auto auto;gap:8px;align-items:end}.seg-row input{min-width:0;width:100%}
+.seg-row label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4b5563}
+.seg-row .seg-h{font-size:13px;color:#111;padding-bottom:10px;min-width:52px;text-align:right}
+.seg-tools{display:flex;gap:6px;flex-wrap:wrap}.seg-total{font-size:14px}
+.seg-tag{display:block;color:#4f46e5;font-weight:600}
+.sched-btn.on{border-color:#a5b4fc!important;color:#4338ca!important}

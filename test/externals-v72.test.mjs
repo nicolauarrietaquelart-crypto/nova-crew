@@ -46,3 +46,19 @@ test('v76 · categories stay the same across tariff schedules: create/delete eve
  const del=await call('tariff-category-delete',{name:'tecnico luces'},g);assert.equal(del.status,200,JSON.stringify(del.body));assert.equal(del.body.count,2);
  const del2=await call('tariff-category-delete',{name:one.name},g);assert.equal(del2.body.count,2);
 });
+test('v91 · separate worker and client schedules drive pay hours, billed hours and the invoice text',async()=>{
+ const {call,g}=await base();
+ const save=async(kind,record)=>{const r=await call('save',{kind,record},g);assert.equal(r.status,200,JSON.stringify(r.body));return r.body.record;};
+ const client=await save('clients',{name:'Cliente',taxId:'B12345678',address:'C/ Mayor 1',email:'c@c.es'});
+ const w=(await save('workers',{name:'Ana Pérez',phone:'600',createAccess:false}));
+ const s=await save('services',{name:'Gira',clientId:client.id,venue:'Palau',date:'2030-05-01',endDate:'2030-05-01',start:'08:00',end:'18:00',required:1});
+ const a=await save('assignments',{serviceId:s.id,workerId:w.id,categoryId:'HAND B',date:'2030-05-01',start:'08:00',end:'18:00',costRate:10,chargeRate:20});
+ const r=await call('assignment-schedules',{id:a.id,worker:[{start:'08:00',end:'13:00',pause:0},{start:'14:00',end:'19:00',pause:0}],client:[{start:'08:00',end:'18:00',pause:0}]},g);
+ assert.equal(r.status,200,JSON.stringify(r.body));const v=r.body.record;
+ assert.equal(v.actualHours,10);assert.equal(v.clientHours,10);assert.equal(v.workerSchedule.length,2);assert.equal(v.clientSchedule[0].hours,10);
+ assert.equal((await call('assignment-schedules',{id:a.id,worker:[{start:'08:00',end:'09:00',pause:90}],client:[]},g)).status,400);
+ const r2=await call('assignment-schedules',{id:a.id,worker:[{start:'08:00',end:'13:00',pause:0},{start:'14:00',end:'20:00',pause:30}],client:[{start:'08:00',end:'19:00',pause:0}]},g);
+ assert.equal(r2.body.record.actualHours,10.5);assert.equal(r2.body.record.clientHours,11);
+ const inv=await call('invoice-from-service',{serviceId:s.id},g);assert.equal(inv.status,200,JSON.stringify(inv.body));
+ assert.match(inv.body.record.lines[0].description,/08:00–19:00/);assert.equal(inv.body.record.lines[0].quantity,11);
+});

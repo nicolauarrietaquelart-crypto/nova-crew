@@ -220,9 +220,9 @@ async function canCoordinateAssignment(db,actor,assignment){
 async function canService(db,actor,id){if(actor.role==='manager')return;const s=await scope(db,actor);if(!s.has(id))fail('No tienes acceso a ese servicio.',403);}
 function publicAssignment(a,actor){
  if(actor.role==='manager')return a;
- const {costRate,chargeRate,baseCostRate,baseChargeRate,clientHours,billableHours,clientUnits,workerHours,workerUnits,minimumHours,incrementPercent,settlementStatus,settledAt,noShowChargeApproved,...rest}=a;
+ const {costRate,chargeRate,baseCostRate,baseChargeRate,clientHours,billableHours,clientUnits,workerHours,workerUnits,minimumHours,incrementPercent,settlementStatus,settledAt,noShowChargeApproved,clientSchedule,...rest}=a;
  // Worker receives only their own gross remuneration and settlement state, never customer rates.
- if(actor.role!=='manager'&&a.workerId===actor.workerId)return {...rest,grossPay:a.settlementStatus==='confirmed'?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:a.settlementStatus==='confirmed'?regPay(a):null,coordPlus:a.settlementStatus==='confirmed'?coordPay(a):null,payStatus:a.settlementStatus==='confirmed'?'confirmed':'pending'};
+ if(actor.role!=='manager'&&a.workerId===actor.workerId)return {...rest,grossPay:a.settlementStatus==='confirmed'?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:a.settlementStatus==='confirmed'?regPay(a):null,coordPlus:a.settlementStatus==='confirmed'?coordPay(a):null,payStatus:a.settlementStatus==='confirmed'?'confirmed':'pending',paidHours:a.settlementStatus==='confirmed'?(a.workerUnits??a.workerHours??a.hours):null};
  return rest;
 }
 async function view(db,actor){
@@ -689,7 +689,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     managerOnly(actor);const s=await record(db,'services',required(b.serviceId,'el servicio'));const d=date(b.date);
     const as=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&a.date===d&&!a.archived&&a.status!=='rejected'&&(a.clientUnits??a.billableHours??a.hours)>0);
     if(!as.length)fail('Ese día no tiene horas para cerrar.');
-    const g=new Map();for(const a of as){const role=/^HAND (A|B|C1|M)$/i.test(a.role||'')?a.role:a.role;const k=[a.start,a.end,role].join('|');const x=g.get(k)||{start:a.start,end:a.end,role,people:0,hours:0,diets:0,amount:0};x.people++;const u=Number(a.clientUnits??a.billableHours??a.hours??0);x.hours=money(x.hours+u);x.diets+=a.noShow?0:Number(a.dietCount||0);x.amount=money(x.amount+u*Number(a.chargeRate||0)+dietCharge(a));g.set(k,x);}
+    const g=new Map();for(const a of as){const role=/^HAND (A|B|C1|M)$/i.test(a.role||'')?a.role:a.role;const cs=Array.isArray(a.clientSchedule)&&a.clientSchedule.length?a.clientSchedule:null,cst=cs?cs[0].start:a.start,cen=cs?cs[cs.length-1].end:a.end,lbl=cs&&cs.length>1?cs.map(x=>x.start+'–'+x.end).join(' + '):'';const k=[cst,cen,lbl,role].join('|');const x=g.get(k)||{start:cst,end:cen,label:lbl,role,people:0,hours:0,diets:0,amount:0};x.people++;const u=Number(a.clientUnits??a.billableHours??a.hours??0);x.hours=money(x.hours+u);x.diets+=a.noShow?0:Number(a.dietCount||0);x.amount=money(x.amount+u*Number(a.chargeRate||0)+dietCharge(a));g.set(k,x);}
     const rowsOut=[...g.values()].sort((a,b)=>a.start.localeCompare(b.start)),net=money(rowsOut.reduce((n,r)=>n+r.amount,0));
     const old=(await rows(db,'clientDayReports')).find(r=>r.serviceId===s.id&&r.date===d);
     const value={id:old?.id||uid(),serviceId:s.id,clientId:s.clientId,date:d,rows:rowsOut,net,vat:Number((await settings(db)).vat??21),sentAt:now(),sentBy:actor.name,revision:(old?.revision||0)+1};
@@ -1735,6 +1735,17 @@ export function createOfficeApi(storage,env={},ctx=null){
      const issuedDate=now().slice(0,10),dueDate=new Date(Date.parse(issuedDate+'T12:00:00Z')+30*86400000).toISOString().slice(0,10);
      return {record:await saveEntity(db,actor,'quotes',{clientId:service.clientId,serviceId:service.id,date:issuedDate,dueDate,notes:'Presupuesto generado desde comanda; revisar cantidades y condiciones.',lines})};
     }
+    if(op==='assignment-schedules'){
+     /* v91 · horario que ve el trabajador (liquidación) y el que ve el cliente (factura), por separado. */
+     managerOnly(actor);const a=await record(db,'assignments',required(b.id,'la asignación'));
+     const seg=(list,label)=>{if(!Array.isArray(list))return [];if(list.length>8)fail('Máximo 8 tramos por horario.');return list.map((x,i)=>{const st=time(x.start),en=time(x.end);if(!st||!en)fail('Revisa las horas del '+label+' (tramo '+(i+1)+').');const p=Math.round(number(x.pause??0,0,600));let mins=(Number(en.slice(0,2))*60+Number(en.slice(3)))-(Number(st.slice(0,2))*60+Number(st.slice(3)));if(mins<=0)mins+=1440;if(p>=mins)fail('La pausa supera el tramo '+(i+1)+' del '+label+'.');return {start:st,end:en,pause:p,hours:money((mins-p)/60)};});};
+     const ws=seg(b.worker,'horario del trabajador'),cs=seg(b.client,'horario del cliente');
+     const sum=l=>money(l.reduce((n,x)=>n+x.hours,0));
+     const saved=await saveEntity(db,actor,'assignments',{...a,actualHours:ws.length?sum(ws):((a.workerSchedule||[]).length?a.hours:a.actualHours),clientHours:cs.length?sum(cs):((a.clientSchedule||[]).length?a.hours:a.clientHours),revision:a.revision});
+     const value={...saved,workerSchedule:ws,clientSchedule:cs,revision:saved.revision+1,updatedAt:now()};await db.put(key('assignments',a.id),value);
+     await audit(db,actor,'assignment-schedules','assignments',a.id,'Trabajador: '+(ws.map(x=>x.start+'–'+x.end).join(', ')||'como el turno')+' · Cliente: '+(cs.map(x=>x.start+'–'+x.end).join(', ')||'como el turno'));
+     return {record:value};
+    }
     if(op==='invoice-from-service'){
     managerOnly(actor);const service=await record(db,'services',b.serviceId);if(service.archived||service.status==='cancelled')fail('Servicio inactivo.');
     const day=b.date?date(b.date):'';
@@ -1747,7 +1758,8 @@ export function createOfficeApi(storage,env={},ctx=null){
     const pauseTxt=a=>{const ap=String(a.actualPause||'');if(/^\d{1,2}:\d{2}$/.test(ap)){const m=Number(ap.split(':')[0])*60+Number(ap.split(':')[1]);return m?'Pausa '+(m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min'):'Sin pausa';}const h=Number(a.pause||0);return h>0?'Pausa '+(h>=1?(Math.floor(h)+' h'+(Math.round((h%1)*60)?' '+Math.round((h%1)*60)+' min':'')):Math.round(h*60)+' min'):'Sin pausa';};
     const lines=[];
     for(const a of assignments.sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start))){
-     lines.push({description:`${service.name} · ${dmy(a.date)} · ${a.role} · ${a.start}–${a.end} · ${pauseTxt(a)==='Sin pausa'?'Sin pausa':pauseTxt(a)+' (no facturada)'}${a.noShow?' · Cancelación pactada (no presentado)':''}`,quantity:a.clientUnits??a.billableHours??a.hours,price:a.chargeRate,vat:config.vat,...(a.rateUnit==='day'?{unit:'day'}:{})});
+     const cs=Array.isArray(a.clientSchedule)&&a.clientSchedule.length?a.clientSchedule:null,segTxt=cs?cs.map(x=>x.start+'–'+x.end+(x.pause?' (pausa '+x.pause+' min)':'')).join(' + '):'';
+     lines.push({description:cs?`${service.name} · ${dmy(a.date)} · ${a.role} · ${segTxt}${a.noShow?' · Cancelación pactada (no presentado)':''}`:`${service.name} · ${dmy(a.date)} · ${a.role} · ${a.start}–${a.end} · ${pauseTxt(a)==='Sin pausa'?'Sin pausa':pauseTxt(a)+' (no facturada)'}${a.noShow?' · Cancelación pactada (no presentado)':''}`,quantity:a.clientUnits??a.billableHours??a.hours,price:a.chargeRate,vat:config.vat,...(a.rateUnit==='day'?{unit:'day'}:{})});
      if(dietCharge(a)>0)lines.push({description:`Dietas · ${dmy(a.date)} ${a.start}–${a.end}`,unit:'diet',quantity:Number(a.dietCount),price:Number(a.dietClientRate??DIET_DEFAULT.clientRate),vat:config.vat,sub:true});
     }
     const today=now().slice(0,10),due=new Date(Date.parse(today+'T12:00:00Z')+(await clientTerm(db,service.clientId,config))*86400000).toISOString().slice(0,10);
