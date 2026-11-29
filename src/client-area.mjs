@@ -52,7 +52,7 @@ export function createClientArea(h){
    plan=plan.slice().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
    const names=s.showWorkerNames?asg.filter(a=>a.serviceId===s.id).map(a=>workers.get(a.workerId)?.name).filter(Boolean).sort():[];
    /* Lista de personal (solo si la gestoría la comparte): quién, qué día, horario y perfil. */
-   const staff=s.showWorkerNames?asg.filter(a=>a.serviceId===s.id&&!a.noShow).map(a=>({date:a.date,start:a.start,end:a.end,role:/^HAND (A|B|C1|M)$/i.test(a.role||'')?'HAND':(a.role||''),name:workers.get(a.workerId)?.name||''})).filter(x=>x.name).sort((x,y)=>(x.date+x.start+x.name).localeCompare(y.date+y.start+y.name)):[];
+   const staff=s.showWorkerNames?asg.filter(a=>a.serviceId===s.id&&!a.noShow).map(a=>({date:a.date,start:(a.clientSchedule||[])[0]?.start||a.start,end:(a.clientSchedule||[]).length?a.clientSchedule[a.clientSchedule.length-1].end:a.end,schedule:(a.clientSchedule||[]).length>1?a.clientSchedule.map(x=>x.start+'–'+x.end).join(' + '):'',role:/^HAND (A|B|C1|M)$/i.test(a.role||'')?'HAND':(a.role||''),name:workers.get(a.workerId)?.name||''})).filter(x=>x.name).sort((x,y)=>(x.date+x.start+x.name).localeCompare(y.date+y.start+y.name)):[];
    const rq=q?requests.find(r=>r.quoteId===q.id&&r.type==='quote'):null;
    const closed=s.status==='completed'||s.settlementStatus==='confirmed';
    const reports=dayReports.filter(d=>d.serviceId===s.id).sort((a,b)=>a.date.localeCompare(b.date)).map(({sentBy,...d})=>d);

@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v91
+
+- **Horario del trabajador y horario del cliente por separado**: en Servicio › Cierre y facturación, botón «Horarios» en cada trabajador. Se definen tramos (inicio, fin y pausa) para el trabajador y para el cliente, por ejemplo 2 bloques de 5 h para el trabajador y 1 bloque de 10 h para el cliente. Atajos: copiar de uno a otro, «Un solo bloque» y volver «Como el turno».
+- Las horas del trabajador (liquidación) y las del cliente (factura) se calculan con su horario; la factura muestra los tramos del cliente, los cierres diarios y la lista de personal del cliente también, y en NOVA Crew el trabajador ve sus tramos en Liquidaciones. Cada uno solo ve el suyo.
+- No se puede cambiar con la liquidación certificada o con factura emitida.
+
 ## Novedades v90
 
 - **Más avisos al trabajador**: «❌ Ya no estás en un servicio» (baja aceptada, puesto borrado, cambio de trabajador o servicio borrado), «🕒 Cambio de horario», «✏️ Cambio en tu servicio» (categoría, equipo/escenario, ubicación, pausa, vehículo) y cambios del propio servicio (lugar, citación, nombre o cancelación).
