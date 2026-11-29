@@ -302,3 +302,7 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 @media (max-width:1000px){.order{grid-template-columns:minmax(0,1fr)!important}.order-side{position:static}}
 .turno{padding-left:12px!important;padding-right:12px!important}
 .day-block{padding-left:10px!important;padding-right:10px!important}
+/* v127 · pausa más estrecha */
+.turno-grid .xcat-row,.turno-grid .xcat-head{grid-template-columns:minmax(130px,2.2fr) 108px minmax(80px,.8fr) minmax(80px,.8fr) 72px 40px!important}
+@container (max-width:540px){.turno-grid .xcat-row{grid-template-columns:repeat(3,minmax(0,1fr)) 44px!important}}
+@container (max-width:420px){.turno-grid .xcat-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px!important}}
