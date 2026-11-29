@@ -579,6 +579,22 @@ async function serviceCreateCore(db,actor,b){
 export function createOfficeApi(storage,env={},ctx=null){
  /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
  const sendPush=async(actor,events)=>{try{if(events.some(e=>(e.kind==='offers'&&!e.prev)||(e.kind==='assignments'&&e.next?.status==='pending'))&&storage.setAlarm){try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+URGENT_EVERY)await storage.setAlarm(Date.now()+URGENT_EVERY);}catch{}}const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);await Promise.race([job,new Promise(r=>setTimeout(r,5000))]);}catch(e){console.error('NOVA push failed',e?.name);}};
+ /* v104 · PRUEBAS, una sola vez (no es una regla): disponibilidad total para todos los trabajadores que existen hoy.
+    Semanal de lunes a domingo 00:00–24:00 y los días ya marcados desde hoy pasan a disponibles todo el día.
+    Copia de lo anterior en office/system/oneoff/avail-total-backup por si hay que deshacerlo. Los trabajadores nuevos no se tocan. */
+ let oneOffDone=false;
+ async function oneOffAvailability(){
+  if(oneOffDone||globalThis.NOVA_SKIP_ONEOFF)return;oneOffDone=true;const F='office/system/oneoff/avail-total-20261129';if(await storage.get(F))return;
+  await storage.transaction(async db=>{
+   if(await db.get(F))return;
+   const today=MADRID_DAY.format(new Date()),all=Array.from({length:24},(_,i)=>i),full={available:true,start:'00:00',end:'24:00',slots:all,morning:true,afternoon:true,night:true};
+   const backup={weekly:{},days:{}};let workers=0,days=0;
+   for(const w of await rows(db,'workers')){if(w.archived||w.external)continue;backup.weekly[w.id]=await db.get(key('weeklyAvailability',w.id))||null;
+    await db.put(key('weeklyAvailability',w.id),{workerId:w.id,days:Object.fromEntries(['mon','tue','wed','thu','fri','sat','sun'].map(d=>[d,{...full}])),updatedAt:now(),updatedBy:'pruebas'});workers++;}
+   for(const a of await rows(db,'availability')){if(!a.date||a.date<today)continue;backup.days[a.id]=a;await db.put(key('availability',a.id),{...a,status:'available',start:'00:00',end:'24:00',slots:all,revision:(a.revision||0)+1,updatedAt:now()});days++;}
+   await db.put('office/system/oneoff/avail-total-backup',backup);await db.put(F,{at:now(),workers,days});
+  });
+ }
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}/* v88 · sesión deslizante: caduca tras 12 h sin uso (máximo 30 días), para no echar al gestor a mitad de trabajo. */
   if(s.expires-Date.now()<SESSION_IDLE-3600000&&Date.now()-(s.createdAt||0)<SESSION_MAX){try{await storage.put(k,{...s,expires:Date.now()+SESSION_IDLE,createdAt:s.createdAt||Date.now()});}catch{}}
@@ -634,6 +650,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(!u?.active||!equal(hash,u.passwordHash))fail('Usuario o contraseña incorrectos.',401);
    return session(u);
   }
+  try{await oneOffAvailability();}catch(e){oneOffDone=false;}
   const {actor,sessionKey}=await auth(req);
   /* Una sola sesión por navegador: si en otra pestaña se entró como gestor o trabajador, el Área Clientes lo avisa claro. */
   if(actor.role!=='client'&&op.startsWith('client-')&&!['client-user','client-request-update','client-names-toggle','client-message-reply','client-messages-seen','client-day-report','client-change-seen','client-delete'].includes(op))fail('En este navegador has iniciado sesión con otra cuenta (gestor o trabajador). Vuelve a entrar en el Área Clientes con el usuario del cliente.',409);

@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v104
+
+- PRUEBAS (una sola vez, no es una regla): todos los trabajadores que existen hoy pasan a disponibilidad total (lunes a domingo, todo el día) y los días ya marcados desde hoy pasan a disponibles. Copia de lo anterior en `office/system/oneoff/avail-total-backup`. Los trabajadores nuevos no se tocan.
+
 ## Novedades v103
 
 - Más rápida: los archivos con versión se guardan en el dispositivo (ya no se descargan en cada visita), la fuente ya no bloquea la carga y la app queda guardada en el dispositivo (service worker): si la red tarda más de 4 s, se abre la última copia.
