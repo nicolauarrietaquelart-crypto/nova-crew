@@ -1627,8 +1627,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
 window.addEventListener('beforeunload',e=>{if(formDirty){e.preventDefault();e.returnValue=''}});
 setInterval(async()=>{if(!data.user||document.hidden||$('#modal').open||['service-create','quote-create'].includes(page)||polling||busy||formDirty||editingNow())return;polling=true;try{await load();}catch(err){$('#sync').textContent='Sin conexión · reintentando';}finally{polling=false;}},30000);
 window.addEventListener('online',()=>{if(data.user)load().catch(e=>toast(e.message,true));});
-// Remove the previous demo service worker, if one was installed, so it cannot serve stale screens.
-if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+// v87 · el service worker /sw.js se mantiene: es el que recibe los avisos push.
 window.addEventListener('popstate',()=>{
  const wm=location.hash.match(/^#\/trabajador\/(.+)$/);if(wm&&find('workers',decodeURIComponent(wm[1]))){workerFocus=decodeURIComponent(wm[1]);page='worker-page';renderNav();return workerPage();}
  const match=location.hash.match(/^#\/servicio\/(.+)$/);

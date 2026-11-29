@@ -1,0 +1,145 @@
+/* NOVA · notificaciones push (Web Push con VAPID y cifrado aes128gcm, RFC 8291/8292).
+   Llegan al móvil aunque la app esté cerrada: Android (Chrome) y iPhone con NOVA añadida a la pantalla de inicio.
+   Las claves VAPID se generan una sola vez y se guardan en el almacenamiento del servicio (nunca en el repositorio). */
+const enc = new TextEncoder();
+const b64u = buf => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => { const s = String(str).replace(/-/g, '+').replace(/_/g, '/'); const bin = atob(s + '='.repeat((4 - s.length % 4) % 4)); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
+const concat = (...parts) => { const n = parts.reduce((t, p) => t + p.length, 0), out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+const subtle = () => globalThis.crypto.subtle;
+
+export async function vapidKeys(storage, env = {}) {
+  if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_JWK) return { publicKey: env.VAPID_PUBLIC_KEY, privateJwk: JSON.parse(env.VAPID_PRIVATE_JWK) };
+  let k = await storage.get('office/system/vapid');
+  if (!k) {
+    const pair = await subtle().generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    k = { publicKey: b64u(await subtle().exportKey('raw', pair.publicKey)), privateJwk: await subtle().exportKey('jwk', pair.privateKey), createdAt: new Date().toISOString() };
+    const existing = await storage.get('office/system/vapid');
+    if (existing) k = existing; else await storage.put('office/system/vapid', k);
+  }
+  return k;
+}
+
+async function vapidHeader(endpoint, keys, subject) {
+  const aud = new URL(endpoint).origin;
+  const header = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const claims = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject || 'mailto:avisos@nova-crew.app' })));
+  const priv = await subtle().importKey('jwk', keys.privateJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await subtle().sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, enc.encode(header + '.' + claims));
+  return 'vapid t=' + header + '.' + claims + '.' + b64u(sig) + ', k=' + keys.publicKey;
+}
+
+async function hkdf(salt, ikm, info, bytes) {
+  const key = await subtle().importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await subtle().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, bytes * 8));
+}
+
+/* Cifra el mensaje para una suscripción (RFC 8291, aes128gcm). */
+export async function encryptPayload(subscription, text) {
+  const uaPublic = unb64u(subscription.keys.p256dh), authSecret = unb64u(subscription.keys.auth);
+  const local = await subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await subtle().exportKey('raw', local.publicKey));
+  const uaKey = await subtle().importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await subtle().deriveBits({ name: 'ECDH', public: uaKey }, local.privateKey, 256));
+  const ikm = await hkdf(authSecret, shared, concat(enc.encode('WebPush: info\0'), uaPublic, asPublic), 32);
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
+  const aes = await subtle().importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const cipher = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: nonce }, aes, concat(enc.encode(text), new Uint8Array([2]))));
+  const rs = new Uint8Array([0, 0, 16, 0]);
+  return concat(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
+}
+
+const subPrefix = userId => 'office/pushSubs/' + userId + '/';
+async function subId(endpoint) { return b64u(await subtle().digest('SHA-256', enc.encode(endpoint))).slice(0, 32); }
+
+export async function saveSubscription(storage, user, sub, userAgent = '') {
+  if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || sub.endpoint.length > 1000 || !sub.keys?.p256dh || !sub.keys?.auth) throw Object.assign(new Error('Suscripción no válida.'), { status: 400 });
+  const id = await subId(sub.endpoint);
+  /* Un dispositivo solo avisa a la última persona que inició sesión en él. */
+  for (const [k, v] of await storage.list({ prefix: 'office/pushSubs/' })) if (v?.id === id && v.userId !== user.id) await storage.delete(k);
+  await storage.put(subPrefix(user.id) + id, { id, userId: user.id, role: user.role, endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh).slice(0, 200), auth: String(sub.keys.auth).slice(0, 100) }, userAgent: String(userAgent).slice(0, 200), createdAt: new Date().toISOString() });
+  return id;
+}
+export async function removeSubscription(storage, user, endpoint) {
+  if (!endpoint) { for (const k of (await storage.list({ prefix: subPrefix(user.id) })).keys()) await storage.delete(k); return; }
+  await storage.delete(subPrefix(user.id) + await subId(endpoint));
+}
+
+/* Envía avisos. notes: [{userIds:[], title, body, url, tag, urgent}] · fetchImpl permite probarlo sin red. */
+export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch) {
+  if (!notes?.length) return { sent: 0 };
+  let keys; try { keys = await vapidKeys(storage, env); } catch { return { sent: 0 }; }
+  let sent = 0; const jobs = [];
+  for (const n of notes) for (const userId of new Set(n.userIds || [])) {
+    const subs = [...(await storage.list({ prefix: subPrefix(userId) })).values()];
+    for (const s of subs) jobs.push((async () => {
+      try {
+        const body = await encryptPayload(s, JSON.stringify({ title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent }));
+        const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: n.urgent ? 'high' : 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
+        if (res.status === 404 || res.status === 410) await storage.delete(subPrefix(userId) + s.id);
+        else if (res.ok) sent++;
+      } catch { /* un móvil sin conexión no debe romper nada */ }
+    })());
+  }
+  await Promise.allSettled(jobs);
+  return { sent };
+}
+
+/* Observa lo que se guarda en una operación y decide a quién avisar. */
+const WATCH = /^office\/(messages|clientMessages|staffAlerts|clientRequests|offers|assignments|quotes|invoices)\//;
+export function watchDb(db, events) {
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop === 'put') return async (k, v, ...rest) => {
+        if (typeof k === 'string' && WATCH.test(k) && v && typeof v === 'object') { const prev = await target.get(k); const r = await target.put(k, v, ...rest); events.push({ kind: k.split('/')[1], prev: prev || null, next: v }); return r; }
+        return target.put(k, v, ...rest);
+      };
+      const val = target[prop];
+      return typeof val === 'function' ? val.bind(target) : val;
+    }
+  });
+}
+
+const clip = (s, n = 140) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const dmy = d => d ? String(d).split('-').reverse().join('/') : '';
+
+export async function notesFrom(storage, actor, events) {
+  if (!events.length) return [];
+  const users = [...(await storage.list({ prefix: 'office/users/' })).values()].filter(u => u && u.active !== false && !u.archived);
+  const managers = users.filter(u => u.role === 'manager').map(u => u.id);
+  const ofWorker = wid => users.filter(u => u.workerId && u.workerId === wid).map(u => u.id);
+  const ofClient = cid => users.filter(u => u.role === 'client' && u.clientId === cid).map(u => u.id);
+  const urlFor = id => { const u = users.find(x => x.id === id); return u?.role === 'client' ? '/cliente' : u?.role === 'manager' ? '/' : '/empleado'; };
+  const svcName = async id => (id && (await storage.get('office/services/' + id))?.name) || 'servicio';
+  const workerName = async id => (id && (await storage.get('office/workers/' + id))?.name) || 'Un trabajador';
+  const out = [];
+  const add = (ids, n) => { const list = [...new Set(ids)].filter(id => id && id !== actor?.id); if (list.length) out.push({ ...n, userIds: list }); };
+  for (const { kind, prev, next } of events) {
+    if (next.archived) continue;
+    if (kind === 'messages' && !prev && next.recipientId) {
+      const from = users.find(u => u.id === next.senderId);
+      add([next.recipientId], { title: 'Mensaje de ' + (from?.name || 'NOVA'), body: clip(next.content), url: urlFor(next.recipientId), tag: 'msg-' + next.id });
+    } else if (kind === 'clientMessages' && !prev) {
+      if (next.from === 'client') add(managers, { title: 'Mensaje de cliente · ' + (next.authorName || ''), body: clip(next.text), url: '/', tag: 'cmsg-' + next.id });
+      else add(ofClient(next.clientId), { title: 'Mensaje de la oficina', body: clip(next.text), url: '/cliente', tag: 'cmsg-' + next.id });
+    } else if (kind === 'staffAlerts' && !prev) {
+      add(managers, { title: 'Baja: ' + await workerName(next.workerId), body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + (next.start || '') + ' · ' + (next.category || '') + ' — ' + (next.reason || '')), url: '/', tag: 'alert-' + next.id, urgent: true });
+    } else if (kind === 'clientRequests' && !prev && next.status === 'pending') {
+      const T = { quote: 'Nueva petición de servicio', change: 'Cambio en un servicio', names: 'Piden la lista de personal', signup: 'Nueva alta de cliente', rating: 'Valoración de un servicio', 'quote-response': 'Respuesta a un presupuesto' };
+      add(managers, { title: T[next.type] || 'Nueva petición de cliente', body: clip(next.title || ''), url: '/', tag: 'req-' + next.id });
+    } else if (kind === 'offers' && !prev && next.status === 'open') {
+      const ids = (next.targets || []).flatMap(ofWorker), i = next.info || {};
+      add(ids, { title: next.urgent ? '⚡ Servicio urgente' : 'Nueva oferta de servicio', body: clip((i.serviceName || '') + ' · ' + dmy(i.date) + ' ' + (i.start || '') + '–' + (i.end || '') + (i.category ? ' · ' + i.category : '')), url: '/empleado', tag: 'offer-' + next.id, urgent: !!next.urgent });
+    } else if (kind === 'assignments' && next.workerId && next.status !== 'rejected') {
+      const ids = ofWorker(next.workerId);
+      if (!prev && next.status === 'pending') add(ids, { title: 'Nuevo servicio asignado', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end + '. Confírmalo en la app.'), url: '/empleado', tag: 'shift-' + next.id });
+      else if (prev && prev.status !== 'rejected' && !next.checkOut && (prev.date !== next.date || prev.start !== next.start || prev.end !== next.end)) add(ids, { title: 'Cambio de horario', body: clip((await svcName(next.serviceId)) + ': ahora ' + dmy(next.date) + ' ' + next.start + '–' + next.end + ' (antes ' + prev.start + '–' + prev.end + ')'), url: '/empleado', tag: 'chg-' + next.id });
+    } else if (kind === 'quotes' && next.status === 'issued' && prev?.status !== 'issued' && next.clientId) {
+      add(ofClient(next.clientId), { title: 'Nuevo presupuesto', body: clip((next.serviceName || next.number || 'Presupuesto') + ': revísalo y respóndelo en NOVA Clientes.'), url: '/cliente', tag: 'quote-' + next.id });
+    } else if (kind === 'invoices' && next.status === 'issued' && prev?.status !== 'issued' && next.clientId) {
+      add(ofClient(next.clientId), { title: 'Nueva factura', body: clip((next.number || 'Factura') + ' · ya la tienes disponible en NOVA Clientes.'), url: '/cliente', tag: 'inv-' + next.id });
+    }
+  }
+  return out;
+}

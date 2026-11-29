@@ -1,6 +1,7 @@
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {createClientArea} from './client-area.mjs';
+import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
 const enc = new TextEncoder();
 const now = () => new Date().toISOString();
@@ -544,7 +545,9 @@ async function serviceCreateCore(db,actor,b){
       }
       return {record:service,positions,assigned,places:createdPlaces,days,blocks:createdBlocks,fromQuote};
 }
-export function createOfficeApi(storage,env={}){
+export function createOfficeApi(storage,env={},ctx=null){
+ /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
+ const sendPush=async(actor,events)=>{try{const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);if(ctx?.waitUntil)ctx.waitUntil(job);else await job;}catch(e){console.error('NOVA push failed',e?.name);}};
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}return {actor:u,sessionKey:k};}
  async function session(u){const token=random();await storage.put('office/session/'+await digest(token),{userId:u.id,version:u.version,expires:Date.now()+28800000});return reply({ok:true,user:cleanUser(u)},200,{'set-cookie':cookie(token)});}
@@ -598,6 +601,9 @@ export function createOfficeApi(storage,env={}){
   const {actor,sessionKey}=await auth(req);
   /* Una sola sesión por navegador: si en otra pestaña se entró como gestor o trabajador, el Área Clientes lo avisa claro. */
   if(actor.role!=='client'&&op.startsWith('client-')&&!['client-user','client-request-update','client-names-toggle','client-message-reply','client-messages-seen','client-day-report','client-change-seen','client-delete'].includes(op))fail('En este navegador has iniciado sesión con otra cuenta (gestor o trabajador). Vuelve a entrar en el Área Clientes con el usuario del cliente.',409);
+  /* v87 · notificaciones push en este dispositivo (gestoría, trabajadores y clientes). */
+  if(req.method==='GET'&&op==='push-key')return reply({ok:true,publicKey:(await vapidKeys(storage,env)).publicKey});
+  if(req.method==='POST'&&(op==='push-subscribe'||op==='push-unsubscribe')){const pb=b||{};if(op==='push-subscribe')await saveSubscription(storage,actor,pb.subscription,req.headers.get('user-agent')||'');else await removeSubscription(storage,actor,typeof pb.endpoint==='string'?pb.endpoint:'');return reply({ok:true});}
   /* El cliente solo accede a su área: nada de las operaciones de gestoría ni de trabajadores. */
   if(actor.role==='client'){
    if(req.method==='GET'&&op==='state')return reply(await clientArea.view(storage,actor));
@@ -638,7 +644,8 @@ export function createOfficeApi(storage,env={}){
    if(op==='workers-import'){managerOnly(actor);const list=Array.isArray(b.rows)?b.rows.slice(0,25):[];if(!list.length)fail('No hay personas para importar.');b.importRows=[];for(const r of list){const name=titleName(text(r.name,120));if(name.length<3)continue;b.importRows.push({name,phone:text(r.phone,30).replace(/[^0-9+]/g,''),username:loginName(name),fields:await passwordFields(String(b.password||''))});}}
    if(op==='save'&&b.kind==='workers'&&b.record&&(b.record.external===true||b.record.external==='true'))b.record.createAccess=false;
    if(op==='save'&&b.kind==='workers'&&b.record?.createAccess!==false){managerOnly(actor);b.onboardingPassword=random().slice(0,32);b.onboardingPasswordFields=await passwordFields(b.onboardingPassword);}
-  const result=await storage.transaction(async db=>{
+  const pushEvents=[];
+  const result=await storage.transaction(async db0=>{const db=watchDb(db0,pushEvents);
    const currentActor=await record(db,'users',actor.id);if(!currentActor.active||currentActor.version!==actor.version)fail('La sesión ha cambiado. Inicia sesión de nuevo.',401);
    if(actor.role==='client'&&op!=='client-geocode')return await clientArea.op(db,actor,op,b);
    if(op==='client-user'){
@@ -1776,10 +1783,10 @@ export function createOfficeApi(storage,env={}){
     const id=uid(),chunks=Math.ceil(content.length/60000);for(let i=0;i<chunks;i++)await db.put(`office/file/${id}/${i}`,content.slice(i*60000,(i+1)*60000));const d={id,name,size,chunks,workerId,clientId,serviceId,shareWithStaff:!personal&&!!serviceId&&!workerId&&(b.shareWithStaff===true||b.shareWithStaff==='on'),type:personal?text(b.type):(text(b.type)||'contract'),expires:b.expires?date(b.expires):'',...(!personal&&(text(b.type)||'contract')==='contract'?{contractKind:text(b.contractKind,80),periodStart:b.periodStart?date(b.periodStart):'',periodEnd:b.periodEnd?date(b.periodEnd):''}:{}),notes:text(b.notes,2000),source:personal?'employee':'manager',createdAt:now(),createdBy:actor.id,revision:1};await db.put(key('documents',id),d);await audit(db,actor,'upload','documents',id);return {record:d};
    }
    fail('Operación desconocida.',404);
-  });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}return reply({ok:true,...result});
+  });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);return reply({ok:true,...result});
  }catch(e){if(!e.status)console.error('NOVA Office request failed',e.name);return reply({ok:false,error:e.status?e.message:'No se ha podido guardar. Inténtalo de nuevo.'},e.status||500);}}
 }
 export class OfficeState {
- constructor(ctx,env){this.api=createOfficeApi(ctx.storage,env);}
+ constructor(ctx,env){this.api=createOfficeApi(ctx.storage,env,ctx);}
  fetch(req){return this.api(req);}
 }

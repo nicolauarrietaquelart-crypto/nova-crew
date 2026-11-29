@@ -1,5 +1,14 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v87
+
+- **Avisos push en el móvil (sin app nativa)**: NOVA Office, NOVA Crew y NOVA Clientes se pueden instalar en la pantalla de inicio (manifiesto, iconos) y envían notificaciones aunque la app esté cerrada.
+  - Trabajadores: nueva oferta o servicio urgente, nuevo turno por confirmar, cambio de horario y mensajes de la oficina (incluida la respuesta a una baja).
+  - Gestoría: bajas, peticiones y cambios de clientes, mensajes de clientes y de trabajadores.
+  - Clientes: nuevo presupuesto, nueva factura y mensajes de la oficina.
+- Se activan en cada dispositivo: campana de Office, panel de avisos de NOVA Crew y tarjeta «Activar avisos» en el inicio de NOVA Clientes. En iPhone (iOS 16.4+) primero hay que añadir NOVA a la pantalla de inicio; la app lo explica.
+- Web Push estándar con VAPID y cifrado aes128gcm; las claves se generan una vez y se guardan en el almacenamiento del servicio (no en el repositorio). Las suscripciones caducadas se eliminan solas y cada dispositivo solo avisa a la última persona que inició sesión en él.
+
 ## Novedades v86
 
 - **Horas del puesto en Office**: en grande, las horas que haya puesto el coordinador (el horario cambiado en Coordinación o las horas reales marcadas en Crew Control), visibles al momento aunque aún no se haya cerrado el día; si difieren de lo previsto se marcan en naranja y debajo aparece «Previsto …». Debajo también, las horas de fichaje (entrada, salida y retraso).
