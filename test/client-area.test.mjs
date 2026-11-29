@@ -66,7 +66,7 @@ test('v62 · quote: one line per worker with hours; diets charged per turno at t
  const {call,g}=await base();const cl=(await call('save',{kind:'clients',record:{name:'Diet Test',taxId:'B1',address:'X'}},g)).body.record;
  const q=await call('quote-plan-save',{record:{clientId:cl.id,serviceName:'Gira',date:'2026-12-01',dueDate:'2026-12-31',staffPlan:[{categoryId:'FORKLIFTER',quantity:2,date:'2027-02-06',endDate:'2027-02-06',start:'08:00',end:'16:00',pause:0,serviceType:'MONTAJE',dietCount:1}]}},g);
  assert.equal(q.status,200,JSON.stringify(q.body));const ls=q.body.record.lines;
- assert.equal(ls.filter(l=>/Trabajador/.test(l.description)).length,2);assert.equal(ls[0].quantity,8);assert.match(ls[0].description,/06\/02\/2027.*con dieta/);
+ assert.equal(ls.filter(l=>l.unit!=='diet').length,1,'v108 · una línea por bloque');assert.equal(ls[0].quantity,2,'cantidad = personas');assert.match(ls[0].description,/06\/02\/2027.*8 h por persona.*con dieta/);
  const d=ls.find(l=>l.unit==='diet');assert.equal(d.quantity,2);assert.equal(d.price,16.5);assert.equal(ls.indexOf(d),ls.length-1);
  const sc=await call('service-create',{quoteId:q.body.record.id,service:{}},g);assert.equal(sc.status,200,JSON.stringify(sc.body));assert.ok(sc.body.positions.every(p=>p.dietCount===1));
 });
