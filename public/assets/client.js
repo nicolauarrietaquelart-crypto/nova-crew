@@ -32,7 +32,7 @@ function authScreen(){$('#cl-app').hidden=true;$('#cl-auth').hidden=false;const 
 
 async function load(){let st;try{st=await api('state');}catch(e){if(e.status===401){authScreen();return;}throw e;}
  if(st.user?.role!=='client'){location.replace(st.user?.role==='worker'?'/empleado.html':'/');return;}
- S=st;$('#cl-auth').hidden=true;$('#cl-app').hidden=false;render();}
+ S=st;$('#cl-auth').hidden=true;$('#cl-app').hidden=false;{const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null)page='messages';}render();}
 
 /* ---------- utilidades de negocio ---------- */
 const ICONS={messages:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',orders:'<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',home:'<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',order:'<path d="M12 5v14M5 12h14"/>',requests:'<path d="M4 6h16M4 12h16M4 18h10"/>',quotes:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',services:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',invoices:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',profile:'<path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6M9 10h.01M15 10h.01"/>'};
@@ -312,5 +312,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 setInterval(async()=>{if(!S||document.hidden)return;try{const r=await api('rev');if(r.role&&r.role!=='client'){S=null;authScreen();toast('En este navegador se ha entrado con otra cuenta. Vuelve a entrar como cliente.',true);return;}if(page==='messages'&&$('#chat-list')&&!$('#cl-modal').open){if(rev&&r.rev!==rev){S=await api('state');const l=$('#chat-list');if(l){const atB=l.scrollHeight-l.scrollTop-l.clientHeight<120;l.innerHTML=clThreadHTML();if(atB)l.scrollTop=l.scrollHeight;}if(S.messages.some(m=>m.from==='office'&&!m.readByClient))api('client-messages-read',{}).catch(()=>{});}rev=r.rev;return;}if(dirty||$('#cl-modal').open){rev=r.rev;return;}if(rev&&r.rev!==rev){const y=window.scrollY;await load();window.scrollTo({top:y});}rev=r.rev;}catch{}},5000);
 load().catch(e=>{authScreen();toast(e.message,true);});
 function addStage(){const i=$('#stage-new');const v=(i?.value||'').trim();if(!v)return;draft.stages=draft.stages||[];if(!draft.stages.some(x=>x.toLowerCase()===v.toLowerCase()))draft.stages.push(v);dirty=true;orderPage();setTimeout(()=>$('#stage-new')?.focus(),0);}
+/* v97 · aviso de mensaje pulsado con NOVA Clientes ya abierta → ir al chat. */
+window.addEventListener('nova-open-chat',()=>{if(S)load().catch(()=>{});});
 })();
 
