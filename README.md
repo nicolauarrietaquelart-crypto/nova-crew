@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v117
+
+- Barra lateral de NOVA Office: los bloques crecen con el texto (los nombres en dos líneas ya no se salen) y nunca ensanchan la barra.
+
 ## Novedades v116
 
 - La ficha de trabajador de la gente de oficina (Modo trabajador) solo tiene abiertas CREW HEAD y Coordinador de personal (HAND y Steelhand cerradas); se aplica también a las fichas ya creadas.

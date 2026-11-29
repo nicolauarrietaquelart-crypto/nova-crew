@@ -1109,3 +1109,9 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
  #app #sidebar #nav button{font-size:9.6px!important;padding:7px 6px!important}
  #app #sidebar #nav button svg{width:13px!important;height:13px!important;padding:4px!important}
 }
+@media (min-width:851px){
+ /* v116 · filas que crecen con el texto y bloques que nunca ensanchan la barra */
+ #app #sidebar #nav{grid-auto-rows:minmax(min-content,auto)!important}
+ #app #sidebar #nav button:not([data-page="dashboard"]){display:grid!important;grid-template-rows:auto auto;align-content:space-between;justify-items:start}
+ #app #sidebar #nav button .nav-text{overflow-wrap:anywhere!important}
+}
