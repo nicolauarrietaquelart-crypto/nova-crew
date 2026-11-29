@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v88
+
+- **Sesión que no caduca a mitad de trabajo**: la sesión dura mientras se use (caduca tras 12 h sin actividad, máximo 30 días) en vez de 8 h fijas. Útil también para tener NOVA instalada en el móvil con avisos.
+- Si aun así la sesión se cierra (por inactividad o al entrar con otro usuario en el mismo navegador), Office cierra las ventanas abiertas y explica en la pantalla de acceso qué ha pasado; al volver a entrar se sigue en la misma página.
+- Avisos en iPhone: las instrucciones indican que se puede instalar desde Safari o desde Chrome.
+
 ## Novedades v87
 
 - **Avisos push en el móvil (sin app nativa)**: NOVA Office, NOVA Crew y NOVA Clientes se pueden instalar en la pantalla de inicio (manifiesto, iconos) y envían notificaciones aunque la app esté cerrada.

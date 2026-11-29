@@ -20,7 +20,7 @@
   subscribePush,
   state(){return !supported?'unsupported':Notification.permission},
   enabled(){return supported&&Notification.permission==='granted'&&get('off')!=='1'},
-  async enable(){if(!supported||(isIOS&&!standalone()))throw new Error('En iPhone: pulsa Compartir → «Añadir a pantalla de inicio», abre NOVA desde ese icono y activa los avisos allí.');const p=await Notification.requestPermission();if(p!=='granted')throw new Error('Has bloqueado las notificaciones. Actívalas en los ajustes del navegador para esta web.');set('off','0');await registration();await subscribePush();return true;},
+  async enable(){if(!supported||(isIOS&&!standalone()))throw new Error('En iPhone (Safari o Chrome): pulsa Compartir → «Añadir a pantalla de inicio», abre NOVA desde ese icono, inicia sesión y activa los avisos allí.');const p=await Notification.requestPermission();if(p!=='granted')throw new Error('Has bloqueado las notificaciones. Actívalas en los ajustes del navegador para esta web.');set('off','0');await registration();await subscribePush();return true;},
   disable(){set('off','1');unsubscribePush();},
   async show(title,body,{tag='',url=location.pathname,renotify=false,urgent=false}={}){
    if(!this.enabled())return false;
