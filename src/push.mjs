@@ -91,7 +91,7 @@ export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch)
 }
 
 /* Observa lo que se guarda en una operación y decide a quién avisar. */
-const WATCH = /^office\/(messages|clientMessages|staffAlerts|clientRequests|offers|assignments|quotes|invoices)\//;
+const WATCH = /^office\/(messages|clientMessages|staffAlerts|clientRequests|offers|assignments|quotes|invoices|services)\//;
 export function watchDb(db, events) {
   return new Proxy(db, {
     get(target, prop) {
@@ -119,7 +119,25 @@ export async function notesFrom(storage, actor, events) {
   const workerName = async id => (id && (await storage.get('office/workers/' + id))?.name) || 'Un trabajador';
   const out = [];
   const add = (ids, n) => { const list = [...new Set(ids)].filter(id => id && id !== actor?.id); if (list.length) out.push({ ...n, userIds: list }); };
+  const svcCache = {}, asgAll = [];
   for (const { kind, prev, next } of events) {
+    /* v90 · trabajador: le quitan del servicio (baja aceptada, puesto borrado, cambio de trabajador, servicio borrado). */
+    if (kind === 'assignments' && next.workerId && prev && !prev.archived && prev.status !== 'rejected' && (next.archived || next.status === 'rejected')) {
+      add(ofWorker(next.workerId), { title: '❌ Ya no estás en un servicio', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end + '. La oficina te ha quitado de este turno.'), url: '/empleado', tag: 'chg-' + next.id });
+      continue;
+    }
+    if (kind === 'services' && prev && !prev.archived) {
+      const changes = [];
+      if (next.archived || (next.status === 'cancelled' && prev.status !== 'cancelled')) changes.push('cancelled');
+      else { if (prev.venue !== next.venue) changes.push('lugar: ' + (next.venue || '')); if ((prev.callTime || '') !== (next.callTime || '')) changes.push('hora de citación: ' + (next.callTime || '—')); if (prev.name !== next.name) changes.push('nombre: ' + next.name); }
+      if (changes.length) {
+        if (!asgAll.length) asgAll.push(...[...(await storage.list({ prefix: 'office/assignments/' })).values()]);
+        const ids = asgAll.filter(a => a.serviceId === next.id && !a.archived && a.status !== 'rejected' && !a.checkOut).flatMap(a => ofWorker(a.workerId));
+        if (changes[0] === 'cancelled') add(ids, { title: '❌ Servicio cancelado', body: clip((prev.name || 'Servicio') + ' se ha cancelado. Ya no tienes que ir.'), url: '/empleado', tag: 'svc-' + next.id });
+        else add(ids, { title: '✏️ Cambio en ' + (next.name || 'tu servicio'), body: clip('Ha cambiado ' + changes.join(' · ')), url: '/empleado', tag: 'svc-' + next.id });
+      }
+      continue;
+    }
     if (next.archived) continue;
     if (kind === 'messages' && !prev && next.recipientId) {
       const from = users.find(u => u.id === next.senderId);
@@ -134,11 +152,21 @@ export async function notesFrom(storage, actor, events) {
       add(managers, { title: T[next.type] || 'Nueva petición de cliente', body: clip(next.title || ''), url: '/', tag: 'req-' + next.id });
     } else if (kind === 'offers' && !prev && next.status === 'open') {
       const ids = (next.targets || []).flatMap(ofWorker), i = next.info || {};
-      add(ids, { title: next.urgent ? '🚨 Buscamos personal urgentemente' : '📣 Buscamos personal', body: clip((i.serviceName || '') + ' · ' + dmy(i.date) + ' ' + (i.start || '') + '–' + (i.end || '') + (i.category ? ' · ' + i.category : '')), url: '/empleado', tag: 'offer-' + next.id, urgent: !!next.urgent });
+      add(ids, offerNote(next));
     } else if (kind === 'assignments' && next.workerId && next.status !== 'rejected') {
       const ids = ofWorker(next.workerId);
       if (!prev && ['pending', 'confirmed'].includes(next.status)) add(ids, { title: 'Nueva asignación', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + next.start + '–' + next.end + '. Confírmalo en la app.'), url: '/empleado', tag: 'shift-' + next.id });
-      else if (prev && prev.status !== 'rejected' && !next.checkOut && (prev.date !== next.date || prev.start !== next.start || prev.end !== next.end)) add(ids, { title: 'Cambio de horario', body: clip((await svcName(next.serviceId)) + ': ahora ' + dmy(next.date) + ' ' + next.start + '–' + next.end + ' (antes ' + prev.start + '–' + prev.end + ')'), url: '/empleado', tag: 'chg-' + next.id });
+      else if (prev && prev.status !== 'rejected' && !next.checkOut && (prev.date !== next.date || prev.start !== next.start || prev.end !== next.end)) add(ids, { title: '🕒 Cambio de horario', body: clip((await svcName(next.serviceId)) + ': ahora ' + dmy(next.date) + ' ' + next.start + '–' + next.end + ' (antes ' + prev.start + '–' + prev.end + ')'), url: '/empleado', tag: 'chg-' + next.id });
+      else if (prev && prev.status !== 'rejected' && !next.checkIn) {
+        const what = [];
+        if ((prev.categoryId || prev.role) !== (next.categoryId || next.role)) what.push('categoría: ' + (next.role || next.categoryId || ''));
+        if ((prev.team || '') !== (next.team || '')) what.push('equipo/escenario: ' + (next.team || '—'));
+        if ((prev.placeId || '') !== (next.placeId || '')) what.push('ubicación');
+        if (Number(prev.pause || 0) !== Number(next.pause || 0)) what.push('pausa: ' + (next.pause || 0) + ' h');
+        if ((prev.vehicle || '') !== (next.vehicle || '')) what.push('vehículo');
+        if ((prev.serviceId || '') !== (next.serviceId || '')) what.push('servicio');
+        if (what.length) add(ids, { title: '✏️ Cambio en tu servicio', body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ': ' + what.join(' · ')), url: '/empleado', tag: 'chg-' + next.id });
+      }
     } else if (kind === 'quotes' && next.status === 'issued' && prev?.status !== 'issued' && next.clientId) {
       add(ofClient(next.clientId), { title: 'Nuevo presupuesto', body: clip((next.serviceName || next.number || 'Presupuesto') + ': revísalo y respóndelo en NOVA Clientes.'), url: '/cliente', tag: 'quote-' + next.id });
     } else if (kind === 'invoices' && next.status === 'issued' && prev?.status !== 'issued' && next.clientId) {
@@ -149,3 +177,38 @@ export async function notesFrom(storage, actor, events) {
 }
 
 export async function listSubscriptions(storage, userId) { return [...(await storage.list({ prefix: userId ? subPrefix(userId) : 'office/pushSubs/' })).values()]; }
+
+/* Aviso de «buscamos personal». Los urgentes llevan URGENTE en mayúsculas y el nombre del servicio. */
+export function offerNote(o) {
+  const i = o.info || {};
+  const when = dmy(i.date) + ' ' + (i.start || '') + '–' + (i.end || '');
+  return o.urgent
+    ? { title: '🚨 URGENTE · ' + String(i.serviceName || 'SERVICIO').toUpperCase(), body: clip('Buscamos personal URGENTEMENTE · ' + when + (i.category ? ' · ' + i.category : '') + (i.venue ? ' · ' + i.venue : '') + '. Entra en NOVA Crew para aceptarlo.'), url: '/empleado', tag: 'offer-' + o.id, urgent: true }
+    : { title: '📣 Buscamos personal · ' + (i.serviceName || ''), body: clip(when + (i.category ? ' · ' + i.category : '') + (i.venue ? ' · ' + i.venue : '')), url: '/empleado', tag: 'offer-' + o.id };
+}
+
+/* v90 · Urgentes: se vuelve a avisar cada 2 minutos mientras el hueco siga sin cubrir. */
+export const URGENT_EVERY = 120000;
+export async function urgentReminders(storage, env, fetchImpl = globalThis.fetch) {
+  const offers = [...(await storage.list({ prefix: 'office/offers/' })).values()].filter(o => o && o.urgent && o.status === 'open' && !o.archived);
+  if (!offers.length) return { pending: 0 };
+  const users = [...(await storage.list({ prefix: 'office/users/' })).values()].filter(u => u && u.active !== false && !u.archived && u.role === 'worker');
+  const asg = [...(await storage.list({ prefix: 'office/assignments/' })).values()];
+  const now = Date.now(), notes = [];
+  let pending = 0;
+  for (const o of offers) {
+    const i = o.info || {};
+    const start = Date.parse((i.date || '') + 'T' + (i.start || '00:00') + ':00Z') - 3600000; // aprox. hora de Madrid
+    const covered = asg.some(a => a.orderLineId === o.orderLineId && !a.archived && a.status !== 'rejected');
+    const svc = await storage.get('office/services/' + o.serviceId);
+    if (covered || !svc || svc.archived || svc.status === 'cancelled' || (Number.isFinite(start) && now > start + 3600000)) continue;
+    pending++;
+    if (o.lastReminderAt && now - Date.parse(o.lastReminderAt) < URGENT_EVERY - 15000) continue;
+    const declined = new Set(Object.keys(o.responses || {})); // quien ya respondió (sí o no) no recibe más recordatorios
+    const ids = users.filter(u => (o.targets || []).includes(u.workerId) && !declined.has(u.workerId)).map(u => u.id);
+    if (ids.length) notes.push({ ...offerNote(o), userIds: ids });
+    await storage.put('office/offers/' + o.id, { ...o, lastReminderAt: new Date(now).toISOString(), reminders: Number(o.reminders || 0) + 1 });
+  }
+  if (notes.length) await deliver(storage, env, notes, fetchImpl);
+  return { pending };
+}

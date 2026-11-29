@@ -1,5 +1,12 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v90
+
+- **Más avisos al trabajador**: «❌ Ya no estás en un servicio» (baja aceptada, puesto borrado, cambio de trabajador o servicio borrado), «🕒 Cambio de horario», «✏️ Cambio en tu servicio» (categoría, equipo/escenario, ubicación, pausa, vehículo) y cambios del propio servicio (lugar, citación, nombre o cancelación).
+- **Urgentes**: el aviso dice «🚨 URGENTE · NOMBRE DEL SERVICIO» y se repite automáticamente cada 2 minutos a quien no haya respondido, mientras el puesto siga sin cubrir (se para al cubrirse, al cancelarse o cuando empieza el turno).
+- **Baja aceptada = trabajador libre de verdad**: el puesto queda «Sin cubrir» sin rastro del trabajador, y ese trabajador se puede asignar a otro puesto en el mismo horario (ya no da «ya tiene otro servicio en ese horario»). Tampoco aparece en las listas de coordinación.
+- **Orden de categorías**: en Office primero Crew Head, Forklifter, Hand C1, Hand B, Hand M y Hand A, y después el resto, en selectores y listas; en cada bloque los puestos de Crew Head y Forklifter salen arriba.
+
 ## Novedades v89
 
 - **Avisos con títulos claros**: «💬 Mensaje de …», «Nueva asignación», «📣 Buscamos personal» y «🚨 Buscamos personal urgentemente» (además de los de gestoría y clientes).

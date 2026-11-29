@@ -161,7 +161,7 @@ export function createCrewBridge(h){
     const startDate=a.date,endDate=sameDay?(w.fin<=w.inicio?addDays(a.date,1):a.date):(a.endDate||a.date);
     const span=(Date.parse(endDate+'T'+w.fin+':00Z')-Date.parse(startDate+'T'+w.inicio+':00Z'))/3600000;
     if(span<=0||span>48)fail('Horario incorrecto para '+p.personal+'.');
-    for(const o of others)if(o.workerId===a.workerId&&o.id!==a.id&&startDate+'T'+w.inicio<(o.endDate||o.date)+'T'+o.end&&endDate+'T'+w.fin>o.date+'T'+o.start)fail(p.personal+' ya tiene otro turno en ese horario.',409);
+    for(const o of others)if(o.status!=='rejected'&&o.workerId===a.workerId&&o.id!==a.id&&startDate+'T'+w.inicio<(o.endDate||o.date)+'T'+o.end&&endDate+'T'+w.fin>o.date+'T'+o.start)fail(p.personal+' ya tiene otro turno en ese horario.',409);
     const hours=money(span-Number(a.pause||0));if(hours<=0)fail('La pausa supera la duración del turno de '+p.personal+'.');
     Object.assign(a,{start:w.inicio,end:w.fin,endDate,hours});changed=true;events.push('shift');
    }
