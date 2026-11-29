@@ -1,5 +1,5 @@
-import {OfficeState} from './office.mjs';
-export {OfficeState};
+import {OfficeStateV2} from './office.mjs';
+export {OfficeStateV2};
 import {handleCrewStore,handleSmallCoord} from './crew-store.mjs';
 /* NOVA Crew v14 — Cloudflare Workers + SQLite Durable Object.
    DEMONSTRATION ONLY. Credentials are public demo credentials.

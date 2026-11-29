@@ -1682,7 +1682,8 @@ function gestorNotifyTick(){
  const msgs=list('messages').filter(m=>m.senderId!==me&&find('users',m.senderId)?.role!=='manager'),yes=(data.offers||[]).flatMap(o=>Object.entries(o.responses||{}).filter(([,r])=>(r.answer||r)==='yes').map(([w])=>({o,w})));
  if(!primed){msgs.forEach(m=>N.once('gmsg'+m.id));yes.forEach(x=>N.once('gyes'+x.o.id+x.w));try{localStorage.setItem(pk,'1')}catch{}}
  if(!N.enabled())return;
- for(const m of msgs.slice(-5))if(N.once('gmsg'+m.id))N.show('Mensaje de '+name('users',m.senderId),String(m.content||'').slice(0,140),{tag:'gmsg-'+m.id,url:'/'});
+ /* v109 · los mensajes ya llegan por aviso push: no se repiten al abrir la app. */
+ for(const m of msgs)N.once('gmsg'+m.id);
  for(const x of yes)if(N.once('gyes'+x.o.id+x.w))N.show((x.o.urgent?'URGENTE · ':'')+name('workers',x.w)+' puede cubrir el puesto',(x.o.info?.serviceName||'')+' · '+(x.o.info?.category||''),{tag:'gyes-'+x.o.id+x.w,url:'/'});
 }
 function renderNotifyBtn(){const N=window.NovaNotify,ref=$('#top-msg')||$('#refresh');if(!N||!ref)return;let b=$('#top-notify');if(N.state()==='unsupported'){b?.remove();return;}if(N.enabled()){if(!b){b=document.createElement('button');b.id='top-notify';b.type='button';b.className='icon-btn top-notify on';b.title='Avisos activados · diagnóstico';b.setAttribute('aria-label','Avisos');b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';ref.parentNode.insertBefore(b,ref);}b.onclick=()=>pushDiagModal();return;}if(b&&b.classList.contains('on')){b.remove();b=null;}

@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v109
+
+- Servidor: el Durable Object de NOVA Office seguía ejecutando código antiguo tras publicar (de ahí «Operación desconocida» al adjuntar/grabar y los botones de silenciar/borrar sin efecto). Se renombra la clase (`OfficeState` → `OfficeStateV2`, migración `v3-office-restart`, mismos datos) para forzar el código nuevo, y el despliegue comprueba ahora que `/api/office/status` devuelve la versión publicada.
+- Avisos: al abrir NOVA ya no se vuelven a mostrar avisos de mensajes que ya llegaron por push (los de servicios, sí).
+
 ## Novedades v108
 
 - Presupuesto: una línea por bloque y categoría (cantidad = personas, precio por persona con sus horas, «5 h por persona»), ordenado por día y horario y dentro Crew Head → Forklifter → Hand. La planificación del presupuesto en NOVA Office sigue el mismo orden.
