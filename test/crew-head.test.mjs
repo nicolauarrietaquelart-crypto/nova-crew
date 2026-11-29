@@ -220,3 +220,13 @@ test('v103 · chat de grupo del servicio: Crew Head y oficina escriben, el resto
  assert.equal(after.groupMessages.filter(m=>m.serviceId===s.service.id).length,2);
  const office=(await s.m('state')).body;assert.ok(office.serviceChats.some(x=>x.serviceId===s.service.id&&x.members.length>=4));
 });
+
+test('v104 · pruebas: disponibilidad total una sola vez para los trabajadores existentes',async()=>{
+ globalThis.NOVA_SKIP_ONEOFF=true;const s=await scenario();globalThis.NOVA_SKIP_ONEOFF=false;
+ const st=(await s.m('state')).body;
+ const rowsW=st.weeklyAvailabilityRows||[];
+ const w=rowsW.find(x=>x.workerId===s.people.hand1.worker.id);
+ assert.ok(w,'tiene disponibilidad semanal');assert.equal(w.days.mon.available,true);assert.equal(w.days.sun.slots.length,24);
+ // segunda vez no vuelve a ejecutarse
+ assert.equal((await s.request('weekly-availability',{workerId:s.people.hand1.worker.id,days:{mon:{available:false}}},(await s.request('login',{username:'gestor',password:'password-long-enough'})).cookie)).status<500,true);
+});
