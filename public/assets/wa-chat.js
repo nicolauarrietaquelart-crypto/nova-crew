@@ -68,6 +68,8 @@
    vvFn=()=>{if(!document.body.contains(screen)||!mq.matches){screen.style.height='';screen.style.top='';return;}screen.style.height=visualViewport.height+'px';screen.style.top=visualViewport.offsetTop+'px';toBottom();};
    visualViewport.addEventListener('resize',vvFn);visualViewport.addEventListener('scroll',vvFn);vvFn();
   }
+  document.querySelectorAll('.wa-unclip').forEach(x=>x.classList.remove('wa-unclip'));
+  for(let a=screen.parentElement;a&&a!==document.body;a=a.parentElement)a.classList.add('wa-unclip');
   document.body.classList.toggle('wa-open',mq.matches&&!!screen.closest('.wa-full,.wa-view'));
  }
  function closed(){if(document.body)document.body.classList.remove('wa-open');}

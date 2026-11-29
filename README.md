@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v99
+
+- Carga más segura en iPhone: el script del chat ya no bloquea la carga de la página (se carga en diferido) y se eliminan selectores `:has()` costosos del chat.
+
 ## Novedades v98
 
 - Al tocar un aviso siempre se abre NOVA: si la ventana no se puede traer al frente se abre una nueva.

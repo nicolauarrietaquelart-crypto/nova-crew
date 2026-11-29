@@ -70,7 +70,7 @@
 @media (max-width:850px){
  .wa-hide-m{display:none!important}
  /* Nada por encima puede «atrapar» la pantalla completa (transformaciones, filtros, animaciones). */
- body.wa-open *:has(.wa-screen),body.wa-open .wa-screen{animation:none!important;transform:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important}
+ body.wa-open .wa-unclip,body.wa-open .wa-screen{animation:none!important;transform:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;contain:none!important;will-change:auto!important}
 }
 @media (max-width:850px){
  .chat-layout:not(.wa-view) .chat-main{display:none}
@@ -80,29 +80,29 @@
 @media (min-width:851px){.chat-layout .chat-main.wa-screen{height:auto;min-height:560px;max-height:78vh;border-radius:0}}
 /* v96/v97 · Mensajes (NOVA Office): cabecera compacta para ver los chats sin desplazar (móvil y ordenador) */
 @media (max-width:850px){
- .page:has(.chat-layout){padding-top:12px!important}
- .page:has(.chat-layout) .page-heading{flex-direction:row!important;align-items:center!important;justify-content:space-between;gap:10px!important;margin-bottom:10px!important}
- .page:has(.chat-layout) #section-label,.page:has(.chat-layout) #page-description{display:none!important}
- .page:has(.chat-layout) #page-title{font-size:24px!important;letter-spacing:-.8px}
- .page:has(.chat-layout) #page-actions{width:auto!important;flex:0 0 auto}
- .page:has(.chat-layout) #page-actions .btn{flex:0 0 auto!important;min-height:36px;height:36px;padding:0 12px;font-size:12px;border-radius:99px}
- .page:has(.chat-layout) .msg-boxes{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0 -14px 8px!important;padding:0 14px;gap:6px}
- .page:has(.chat-layout) .msg-boxes::-webkit-scrollbar{display:none}
- .page:has(.chat-layout) .msg-boxes button{flex:0 0 auto;padding:6px 10px!important;font-size:12.5px;min-height:0}
- .page:has(.chat-layout) .chat-threads-head{padding:8px 10px!important}
- .page:has(.chat-layout) .chat-threads-head select{min-height:38px!important;height:38px;padding:6px 12px;font-size:14px;border-radius:99px}
- .page:has(.chat-layout) .wa-list .thread{padding:10px 12px}
- .page:has(.chat-layout) .wa-list .thread .avatar-sm{width:46px;height:46px}
+ .page.is-chat{padding-top:12px!important}
+ .page.is-chat .page-heading{flex-direction:row!important;align-items:center!important;justify-content:space-between;gap:10px!important;margin-bottom:10px!important}
+ .page.is-chat #section-label,.page.is-chat #page-description{display:none!important}
+ .page.is-chat #page-title{font-size:24px!important;letter-spacing:-.8px}
+ .page.is-chat #page-actions{width:auto!important;flex:0 0 auto}
+ .page.is-chat #page-actions .btn{flex:0 0 auto!important;min-height:36px;height:36px;padding:0 12px;font-size:12px;border-radius:99px}
+ .page.is-chat .msg-boxes{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0 -14px 8px!important;padding:0 14px;gap:6px}
+ .page.is-chat .msg-boxes::-webkit-scrollbar{display:none}
+ .page.is-chat .msg-boxes button{flex:0 0 auto;padding:6px 10px!important;font-size:12.5px;min-height:0}
+ .page.is-chat .chat-threads-head{padding:8px 10px!important}
+ .page.is-chat .chat-threads-head select{min-height:38px!important;height:38px;padding:6px 12px;font-size:14px;border-radius:99px}
+ .page.is-chat .wa-list .thread{padding:10px 12px}
+ .page.is-chat .wa-list .thread .avatar-sm{width:46px;height:46px}
 }
 
 /* v97 · cabecera compacta también en ordenador, y el chat ocupa el alto de la ventana */
-.page:has(.chat-layout) #section-label,.page:has(.chat-layout) #page-description{display:none!important}
-.page:has(.chat-layout) .page-heading{align-items:center!important;margin-bottom:12px!important}
-.page:has(.chat-layout) #page-title{font-size:26px!important;letter-spacing:-.8px}
-.page:has(.chat-layout) .msg-boxes{margin-bottom:10px}
+.page.is-chat #section-label,.page.is-chat #page-description{display:none!important}
+.page.is-chat .page-heading{align-items:center!important;margin-bottom:12px!important}
+.page.is-chat #page-title{font-size:26px!important;letter-spacing:-.8px}
+.page.is-chat .msg-boxes{margin-bottom:10px}
 @media (min-width:851px){
- .page:has(.chat-layout){padding-top:20px!important}
- .page:has(.chat-layout) #page-actions .btn{min-height:38px;padding:0 14px}
+ .page.is-chat{padding-top:20px!important}
+ .page.is-chat #page-actions .btn{min-height:38px;padding:0 14px}
  .chat-layout{height:calc(100dvh - 250px);min-height:440px!important}
  .chat-layout .chat-threads{max-height:none!important}
  .chat-layout .chat-main.wa-screen{height:100%!important;min-height:0!important;max-height:none!important}
