@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v134
+
+- Pantalla de acceso más limpia: quitados de verdad el texto de «un solo acceso» y las etiquetas Office · Crew · Clientes (en la v133 no se llegó a aplicar).
+
 ## Novedades v133
 
 - Pantalla de acceso más limpia: quitados el texto de «un solo acceso» y las etiquetas Office · Crew · Clientes.
