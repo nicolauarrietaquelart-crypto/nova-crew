@@ -299,7 +299,7 @@ export default {
     }
     const safe=new Response(response.body,response);
     safe.headers.set('X-Content-Type-Options','nosniff');
-    safe.headers.set('X-Frame-Options','DENY');
+    safe.headers.set('X-Frame-Options','SAMEORIGIN');
     safe.headers.set('Referrer-Policy','same-origin');
     safe.headers.set('Permissions-Policy','camera=(self), geolocation=(self), microphone=(self)');
     safe.headers.set('Strict-Transport-Security','max-age=31536000');
@@ -313,9 +313,9 @@ export default {
     else safe.headers.set('Cache-Control','no-store');
     if(url.pathname==='/crew-control'||url.pathname.startsWith('/crew-control/')){
       // The original Crew Control interface relies on inline handlers and CDN libraries (Excel export).
-      safe.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://servicios.penny-wise.es https://www.grupopennywise.com; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'");
+      safe.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://servicios.penny-wise.es https://www.grupopennywise.com; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'");
     }else{
-      safe.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src https://www.google.com https://maps.google.com");
+      safe.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'self' https://www.google.com https://maps.google.com");
     }
     return safe;
   }

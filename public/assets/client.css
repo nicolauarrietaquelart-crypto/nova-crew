@@ -335,3 +335,5 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 .cl-side .nv-bottom{padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))!important}
 .cl-oncall-side{margin-top:auto}
 .cl-side .nv-bottom{margin-top:0}
+.cl-top .nova-bell{margin-left:auto;width:44px;height:44px;border-radius:14px}
+.cl-top .nova-bell+.cl-topmsg{margin-left:8px}

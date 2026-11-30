@@ -1373,3 +1373,31 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
 .dh{max-width:none}
 .dh-hello p{text-transform:none}
 #employee-content .wd-btn{display:grid!important;place-items:center!important}#employee-content .wd-btn svg{margin:auto!important}
+/* v136 · tarjeta de cuenta: el texto no se parte */
+.nv-who b,.nv-who small{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.nv-who small{font-size:11px!important;line-height:1.3}
+.nv-who b{font-size:12.5px!important;line-height:1.3}
+.nv-account .nv-ava img{width:100%!important;height:100%!important;object-fit:cover}
+/* v136 · botón Modo trabajador / Modo oficina: a la derecha, solo icono */
+.mode-btn{width:40px!important;height:40px!important;padding:0!important;border-radius:12px!important;display:inline-grid!important;place-items:center;flex:none;border:1px solid #e6e8ec!important;background:#fff!important;color:#d9600a!important;margin:0!important}
+.mode-btn span{display:none!important}
+.mode-btn .ic,.mode-btn svg{width:19px!important;height:19px!important;margin:0!important}
+.mode-btn:hover{border-color:#ffb27a!important;background:#fff7f0!important}
+#employee-app header.top #mode-office{margin-left:auto!important;margin-right:8px!important}
+#employee-app header.top #mode-office~.emp-oncall-call{margin-left:0!important}
+#mode-office+.emp-oncall-call{margin-left:0!important}
+/* v136 · panel de mensajes de Office dentro de NOVA Crew */
+html.nova-embed #sidebar,html.nova-embed header.topbar,html.nova-embed .page-head,html.nova-embed #page-actions,html.nova-embed .nav-reopen,html.nova-embed #shade{display:none!important}
+html.nova-embed #app main,html.nova-embed #app>main{margin:0!important;padding:0 8px!important}
+html.nova-embed body{background:transparent!important}
+.emp-office-msgs{display:block;width:100%;height:calc(100dvh - 150px);min-height:480px;border:0;border-radius:20px;background:transparent}
+@media (max-width:750px){.emp-office-msgs{height:calc(100dvh - 190px);border-radius:12px}}
+/* v136 · panel de mensajes de Office dentro de NOVA Crew */
+html.nova-embed #sidebar,html.nova-embed header.topbar,html.nova-embed #page-actions,html.nova-embed .nav-reopen,html.nova-embed #shade{display:none!important}
+html.nova-embed #app main,html.nova-embed #app>main{margin:0!important;padding:0 8px!important}
+html.nova-embed body{background:transparent!important}
+.emp-office-msgs{display:block;width:100%;height:calc(100dvh - 150px);min-height:480px;border:0;border-radius:20px;background:transparent}
+@media (max-width:750px){.emp-office-msgs{height:calc(100dvh - 190px);border-radius:12px}}
+html.nova-embed .page-heading{display:none!important}html.nova-embed section.page{padding-top:0!important;margin-top:0!important}
+.go-flash{animation:goFlash 2.4s ease}@keyframes goFlash{0%,40%{box-shadow:0 0 0 4px rgba(255,122,26,.55)}100%{box-shadow:none}}
+html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
