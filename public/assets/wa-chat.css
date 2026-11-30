@@ -219,3 +219,14 @@ input::placeholder,textarea::placeholder{-webkit-text-fill-color:#9aa0a8;color:#
 .cl-split #cl-wa.wa-screen{border-radius:0!important;border:0!important;box-shadow:none!important}
 .wa-av.cl-team{background:linear-gradient(180deg,#ff8a2a,#f06a00)!important;color:#fff!important;font-weight:800}
 @media (max-width:850px){.cl-split{border:0;box-shadow:none;border-radius:16px!important}}
+/* v135 · ocultar/mostrar la barra lateral en ordenador */
+.nav-toggle{display:none}
+@media (min-width:901px){
+ .nav-toggle{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;border:1px solid #e6e8ec;background:#fff;color:#3b3f46;cursor:pointer;margin-right:10px;padding:0}
+ .nav-toggle:hover{border-color:#ffc999;color:#d9600a}
+ .nav-toggle svg{width:19px;height:19px}
+ html.nova-nav-hidden #app #sidebar,html.nova-nav-hidden #employee-app .sidebar,html.nova-nav-hidden .cl-side{display:none!important}
+ html.nova-nav-hidden #app>main,html.nova-nav-hidden #app main,html.nova-nav-hidden #employee-app main{margin-left:15px!important}
+ html.nova-nav-hidden .cl-app{grid-template-columns:1fr!important}
+ html.nova-nav-hidden .nav-toggle{background:#fff3e8;border-color:#ffc999;color:#d9600a}
+}

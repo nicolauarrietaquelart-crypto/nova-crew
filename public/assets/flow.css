@@ -1267,3 +1267,109 @@ header.top .mode-btn{display:inline-flex;align-items:center;text-decoration:none
 .emp-topmsg{margin-left:auto!important;margin-right:8px!important}
 .emp-oncall-call~.emp-topmsg{margin-left:0!important}
 .emp-topmsg+.emp-bell{margin-left:0!important}
+/* v135 · Documentación del trabajador */
+.wd{display:grid;gap:14px;max-width:980px}
+.wd-sum{background:#fff4ea;border:1px solid #ffd9bd;color:#9a4300;border-radius:14px;padding:11px 14px;font-size:13.5px}
+.wd-sum.ok{background:#effaf3;border-color:#c9ecd6;color:#18794e}
+.wd-group{background:#fff;border:1px solid #eceef1;border-radius:18px;overflow:hidden}
+.wd-group h3{display:flex;align-items:center;gap:10px;margin:0;padding:12px 16px;background:#f6f7f9;font-size:13px;font-weight:800;letter-spacing:.04em;color:#15171b}
+.wd-group h3 svg{width:19px;height:19px;color:#ff7a1a}
+.wd-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-top:1px solid #f0f1f3}
+.wd-row.missing .wd-name,.wd-row.missing .wd-ic{color:#8a8f98}
+.wd-ic svg{width:20px;height:20px;display:block}
+.wd-name{font-size:14px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.wd-st{font-size:12px;font-weight:800;white-space:nowrap}
+.wd-st.miss{color:#c4261d}.wd-st.warn{color:#b45309}.wd-st.ok{color:#18794e;font-weight:700}
+.wd-acts{display:flex;gap:6px}
+.wd-btn{width:36px;height:36px;border-radius:11px;border:1px solid #e6e8ec;background:#fff;color:#15171b;display:grid;place-items:center;cursor:pointer;text-decoration:none;padding:0}
+.wd-btn svg{width:18px;height:18px}
+.wd-btn.off{opacity:.3;cursor:default}
+.wd-btn.up{background:#ff7a1a;border-color:#ff7a1a;color:#fff}
+.wd-btn:hover:not(.off){border-color:#ffb27a}
+@media (max-width:600px){.wd-row{grid-template-columns:20px minmax(0,1fr) auto;row-gap:4px}.wd-st{grid-column:2;grid-row:2}.wd-acts{grid-column:3;grid-row:1/3}.wd-btn{width:34px;height:34px}}
+
+/* v135 · cuenta y cerrar sesión abajo, igual que en NOVA Office */
+.nv-bottom{display:flex!important;align-items:center;gap:8px;padding:12px 2px 0!important;border-top:1px solid #eceef1!important;margin-top:auto;flex:none;flex-direction:row!important}
+.nv-account{flex:1;min-width:0;display:flex!important;align-items:center;gap:10px;padding:7px 10px 7px 7px!important;border-radius:16px!important;background:#fff!important;border:1px solid #e9eaee!important;box-shadow:0 1px 2px rgba(17,19,23,.04)!important;text-align:left;cursor:pointer;font:inherit;color:#17191c!important;min-height:0!important;height:auto!important;width:auto!important}
+.nv-account:hover{border-color:#ffc999!important}
+.nv-ava{width:34px!important;height:34px!important;border-radius:11px!important;flex:none;display:grid!important;place-items:center;background:linear-gradient(160deg,#ff8a1f,#ff6a00)!important;color:#fff!important;font-weight:800;font-size:13px;overflow:hidden}
+.nv-ava img{border-radius:11px!important}
+.nv-who{min-width:0;display:block}
+.nv-who b{display:block;font-size:12.5px;color:#17191c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv-who small{display:block;font-size:11px;color:#8a8f98}
+.nv-logout{width:42px!important;height:42px!important;min-height:0!important;border-radius:14px!important;flex:none;display:grid!important;place-items:center;background:#fff!important;border:1px solid #e9eaee!important;color:#c4261d!important;padding:0!important;cursor:pointer}
+.nv-logout:hover{background:#fff1f0!important;border-color:#f5c2bd!important}
+.nv-logout svg{width:18px;height:18px}
+/* v135 · barra lateral de NOVA Crew en bloques, como NOVA Office */
+#employee-app .sidebar #employee-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px;align-content:start;grid-auto-rows:minmax(min-content,auto)}
+#employee-app .sidebar #employee-nav .nav-group{grid-column:1/-1;margin:11px 4px 1px!important;font-size:8.5px!important;padding:0!important}
+#employee-app .sidebar #employee-nav .nav-group:first-child{margin-top:2px!important}
+#employee-app .sidebar #employee-nav button{position:relative;display:grid!important;grid-template-rows:auto auto;align-content:space-between;justify-items:start;gap:5px!important;min-height:56px!important;height:auto!important;padding:8px!important;border-radius:12px!important;background:#fff!important;border:1px solid #e9eaee!important;box-shadow:0 1px 2px rgba(17,19,23,.04)!important;font-size:10.8px!important;font-weight:650;line-height:1.2;color:#2b2e34!important;text-align:left!important;margin:0!important;width:auto!important;min-width:0;transition:transform .12s,box-shadow .12s,border-color .12s}
+#employee-app .sidebar #employee-nav button::before{display:none!important}
+#employee-app .sidebar #employee-nav button .nova-nav-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#f3f4f6;color:#3b3f46}
+#employee-app .sidebar #employee-nav button .nova-nav-icon svg{width:15px!important;height:15px!important}
+#employee-app .sidebar #employee-nav button .nav-text{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:manual;min-width:0;max-width:100%}
+#employee-app .sidebar #employee-nav button .nav-count{position:absolute;top:7px;right:7px;margin:0!important}
+#employee-app .sidebar #employee-nav button:hover{border-color:#ffc999!important;transform:translateY(-1px);box-shadow:0 4px 12px rgba(17,19,23,.07)!important}
+#employee-app .sidebar #employee-nav button.active{background:linear-gradient(160deg,#ff8a1f,#ff6a00)!important;border-color:transparent!important;color:#fff!important;box-shadow:0 6px 16px rgba(255,106,0,.28)!important}
+#employee-app .sidebar #employee-nav button.active .nova-nav-icon{background:rgba(255,255,255,.22);color:#fff}
+#employee-app .sidebar #employee-nav button[data-page="dashboard"]{grid-column:1/-1;grid-template-rows:none;grid-template-columns:auto 1fr;align-items:center;min-height:44px!important;font-size:12px!important}
+#employee-app .sidebar{display:flex;flex-direction:column}
+/* Office: «Documentación» y otros nombres largos no se parten por la mitad */
+@media (min-width:851px){#app #sidebar #nav button .nav-text{overflow-wrap:normal!important;word-break:keep-all!important;hyphens:none!important}}
+/* v135 · liquidación como la plataforma anterior */
+.liq{display:grid;gap:12px}
+.liq-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.liq-head h2{margin:0;color:#ff7a1a;font-size:19px}
+.liq-head p{margin:4px 0 0;color:#ff7a1a;font-weight:700}
+.liq-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.liq-tools select{height:40px;min-width:150px}
+.liq-print{height:40px;padding:0 16px;border-radius:12px;border:0;background:#ff7a1a;color:#fff;font-weight:800;cursor:pointer}
+.liq-csv{height:40px;padding:0 12px;border-radius:12px;border:1px solid #e6e8ec;background:#fff;font-weight:700;cursor:pointer}
+.liq-scroll{overflow-x:auto;background:#fff;border:1px solid #eceef1;border-radius:16px}
+.liq-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:1100px}
+.liq-table th{font-size:11.5px;text-align:left;padding:10px 8px;border-bottom:1px solid #e6e8ec;color:#15171b;font-weight:800;vertical-align:bottom}
+.liq-table td{padding:9px 8px;border-bottom:1px solid #f0f1f3;vertical-align:top}
+.liq-table .n{text-align:right;white-space:nowrap}.liq-table .c{text-align:center}
+.liq-table tfoot td{border-top:2px solid #e6e8ec;border-bottom:0;background:#fafbfc}
+.liq-table tr.pend td{color:#8a8f98}
+.liq-st{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#f3f4f6;color:#8a8f98;font-size:11px}
+.liq-st.ok{background:#e9f8ef;color:#18794e}
+@media print{body.print-liq #employee-app .sidebar,body.print-liq header.top,body.print-liq .mobile-nav,body.print-liq #mobile-nav,body.print-liq .liq-tools,body.print-liq .emp-bell,body.print-liq .nqr{display:none!important}body.print-liq #employee-app{display:block!important}body.print-liq .liq-scroll{border:0;overflow:visible}body.print-liq .liq-table{min-width:0;font-size:9.5px}}
+/* v135 · Inicio de NOVA Office minimalista */
+.dh{display:grid;gap:16px;max-width:1100px}
+.dh-hello h2{margin:0;font-size:24px;letter-spacing:-.02em}
+.dh-hello p{margin:2px 0 0;color:#8a8f98;text-transform:capitalize}
+.dh-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dh-kpi{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;border-radius:18px;border:1px solid #eceef1;background:#fff;cursor:pointer;text-align:left;font:inherit;transition:transform .12s,box-shadow .12s,border-color .12s}
+.dh-kpi strong{font-size:26px;letter-spacing:-.02em;color:#15171b}
+.dh-kpi span{font-size:12.5px;color:#6b7078;font-weight:600}
+.dh-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(17,19,23,.07);border-color:#ffc999}
+.dh-kpi.live strong{color:#18794e}.dh-kpi.warn strong{color:#d9600a}.dh-kpi.bad strong{color:#c4261d}
+.dh-flow{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.dh-stage{flex:1;min-width:86px;display:flex;align-items:baseline;gap:6px;padding:9px 12px;border-radius:12px;border:1px solid #eceef1;background:#fff;cursor:pointer;font:inherit;white-space:nowrap}
+.dh-stage b{font-size:15px;color:#b0b4bb}.dh-stage span{font-size:12px;color:#6b7078;font-weight:600}
+.dh-stage.has b{color:#ff7a1a}.dh-stage:hover{border-color:#ffc999}
+.dh-card{background:#fff;border:1px solid #eceef1;border-radius:20px;padding:8px 8px 10px;overflow:hidden}
+.dh-tabs{display:flex;gap:4px;padding:4px;background:#f6f7f9;border-radius:14px;overflow-x:auto;margin-bottom:6px}
+.dh-tab{flex:1;white-space:nowrap;border:0;background:transparent;padding:9px 12px;border-radius:11px;font:inherit;font-size:13px;font-weight:700;color:#6b7078;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.dh-tab b{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#e9eaee;color:#3b3f46;font-size:11px;display:inline-grid;place-items:center}
+.dh-tab.on{background:#fff;color:#15171b;box-shadow:0 1px 3px rgba(17,19,23,.08)}
+.dh-tab.on b{background:#ff7a1a;color:#fff}
+.dh-pane{animation:dhIn .18s ease}
+@keyframes dhIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (max-width:760px){.dh-kpis{grid-template-columns:1fr 1fr}.dh-kpi strong{font-size:22px}.dh-tab{flex:none}}
+@media (prefers-reduced-motion:reduce){.dh-pane{animation:none}}
+/* v135 · ajustes */
+#employee-content .wd-btn{width:36px!important;height:36px!important;min-height:0!important;border-radius:11px!important;padding:0!important;background:#fff!important;border:1px solid #e6e8ec!important;color:#15171b!important;box-shadow:none!important}
+#employee-content .wd-btn svg{display:block!important;width:18px!important;height:18px!important;fill:none!important;stroke:currentColor!important}
+#employee-content .wd-btn.up{background:#ff7a1a!important;border-color:#ff7a1a!important;color:#fff!important}
+#employee-app .sidebar .nv-bottom .nv-logout{width:42px!important;height:42px!important;border-radius:14px!important;background:#fff!important;border:1px solid #e9eaee!important;color:#c4261d!important;padding:0!important}
+#employee-app .sidebar .nv-bottom .nv-account{background:#fff!important;border:1px solid #e9eaee!important;padding:7px 10px 7px 7px!important;border-radius:16px!important}
+.liq-table th{white-space:nowrap}
+.liq-table td{white-space:nowrap}
+.liq-tools select{min-width:0;width:auto}
+.liq-head{align-items:center}
+.dh{max-width:none}
+.dh-hello p{text-transform:none}
+#employee-content .wd-btn{display:grid!important;place-items:center!important}#employee-content .wd-btn svg{margin:auto!important}

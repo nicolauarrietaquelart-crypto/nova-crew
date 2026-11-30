@@ -157,3 +157,9 @@
  function patch(el,html){if(!el)return;const t=document.createElement('div');t.innerHTML=html;const nw=[...t.childNodes],old=[...el.childNodes];for(let i=0;i<nw.length;i++){const o=old[i],n=nw[i];if(!o){el.appendChild(n);continue;}if(o.nodeType!==n.nodeType||(o.nodeType===1?o.outerHTML!==n.outerHTML:o.nodeValue!==n.nodeValue))el.replaceChild(n,o);}for(let i=old.length-1;i>=nw.length;i--)old[i].remove();}
  window.WaChat={patch,thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
 })();
+/* v135 · en ordenador, la barra lateral se puede ocultar y volver a mostrar (se recuerda en este navegador). */
+(()=>{const K='nova-nav-hidden',root=document.documentElement;try{if(localStorage.getItem(K)==='1')root.classList.add(K);}catch{}
+ const IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
+ function put(){const top=document.querySelector('#app header.topbar,#employee-app header.top,.cl-main .cl-top');if(!top||top.querySelector('.nav-toggle'))return;const b=document.createElement('button');b.type='button';b.className='nav-toggle';b.innerHTML=IC;const lab=()=>{const h=root.classList.contains(K);b.title=h?'Mostrar menú lateral':'Ocultar menú lateral';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(h));};lab();b.onclick=()=>{root.classList.toggle(K);try{localStorage.setItem(K,root.classList.contains(K)?'1':'0');}catch{}lab();window.dispatchEvent(new Event('resize'));};top.prepend(b);}
+ const go=()=>{put();new MutationObserver(put).observe(document.body,{childList:true,subtree:true});};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();

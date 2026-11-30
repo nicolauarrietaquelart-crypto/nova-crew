@@ -1,5 +1,17 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v135
+
+- La sesión ya no caduca: dura 400 días y se renueva sola con el uso; solo se sale con «Cerrar sesión» (o si cambia la contraseña o se da de baja la cuenta).
+- Cerrar sesión como en Office en las tres apps: tarjeta con tu nombre y botón rojo con icono, abajo en la barra lateral.
+- NOVA Crew: barra lateral en bloques como la de Office.
+- Documentación del trabajador: lista fija por apartados (Documentos de empresa y PRL) con estado «Falta subir / Subido / Caduca», y botones para ver, descargar y subir o renovar cada documento. En Office el archivo llega con el nombre del documento.
+- Liquidaciones como la plataforma anterior: fecha, servicio, cliente, referencia, estado, categoría, inicio, fin, horas trabajadas, horas de parada, salario, coordinación, dietas, suplidos, otros, km y bruto por separado; botón «Imprimir PDF» y CSV.
+- Cuenta de Office en modo trabajador: Mensajes abre el mismo panel de Office, con todas sus funciones.
+- En ordenador, la barra lateral de Office, Crew y Clientes se puede ocultar y volver a mostrar con el botón de arriba a la izquierda.
+- Inicio de Office más minimalista e interactivo: saludo, cuatro cifras que llevan a su lista, el flujo en una franja y una sola lista con pestañas (Hoy · Requiere atención · Siguientes pasos · Próximos).
+- Quitados el pie «NOVA OFFICE · Gestión de equipos y operaciones» y la etiqueta «NOVA Office» de la barra lateral; «Documentación» ya no se parte en dos líneas.
+
 ## Novedades v134
 
 - Pantalla de acceso más limpia: quitados de verdad el texto de «un solo acceso» y las etiquetas Office · Crew · Clientes (en la v133 no se llegó a aplicar).
