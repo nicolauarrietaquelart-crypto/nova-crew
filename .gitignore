@@ -3,3 +3,7 @@ node_modules/
 .dev.vars
 .env*
 .DS_Store
+mobile/node_modules/
+mobile/android/
+*.jks
+*.keystore

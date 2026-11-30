@@ -12,6 +12,8 @@
   if(next){const path=next.split('#')[0].split('?')[0];const a=areaOf(path);const ok=a===role||(a==='manager'&&role==='coordinator')||(a==='worker'&&role==='manager');if(ok)return next;}
   return home;
  }
+ /* v138 · en un Android (navegador, no la app) se ofrece descargar la app */
+ if(/Android/i.test(navigator.userAgent)&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))$('#nl-apk').hidden=false;
  const note=$('#nl-note');
  if(qs.get('expired')){note.textContent='Tu sesión ha caducado o se ha cerrado. Vuelve a entrar.';note.hidden=false;}
  if(qs.get('out')){note.textContent='Has cerrado sesión.';note.hidden=false;}

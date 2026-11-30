@@ -528,3 +528,20 @@ test('manual Crew Control attendance requires assigned coordinator and logs corr
  const undone=await action('undo-out',checkedOut.body.record.revision);assert.equal(undone.status,200);
  const audits=await f.db.list({prefix:'office/crewAttendanceAudit/'});assert.equal(audits.size,3);
 });
+
+test('v138 · short-lived file link opens a document without the session cookie (Android app)',async()=>{
+ const f=await setup();
+ assert.equal((await f.call('user',{record:{username:'link-doc',name:'Worker',role:'worker',workerId:f.worker.id,password:'long-worker-pass-2026'}})).status,200);
+ const api=createOfficeApi(f.db,{});
+ const login=await api(new Request('https://nova.test/api/office/login',{method:'POST',headers:{origin:'https://nova.test','content-type':'application/json'},body:JSON.stringify({username:'link-doc',password:'long-worker-pass-2026'})}));
+ const cookie=login.headers.get('set-cookie').split(';')[0];
+ const post=(op,body)=>api(new Request('https://nova.test/api/office/'+op,{method:'POST',headers:{origin:'https://nova.test',cookie,'content-type':'application/json'},body:JSON.stringify(body)}));
+ const up=await (await post('employee-document-upload',{name:'x.pdf',type:'training',content:btoa('%PDF-1.4\nhola')})).json();
+ const id=up.record.id;
+ assert.equal((await post('file-link',{target:'contracts?id=1'})).status,400);
+ const l=await (await post('file-link',{target:'document?id='+id+'&view=1'})).json();
+ assert.match(l.url,/\/api\/office\/file\?k=[a-f0-9]{64}$/);
+ const r=await api(new Request(l.url));
+ assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'application/pdf');
+ assert.equal((await api(new Request('https://nova.test/api/office/file?k='+'0'.repeat(64)))).status,410);
+});

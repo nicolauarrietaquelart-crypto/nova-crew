@@ -1,5 +1,11 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v138
+
+- App de NOVA para Android (Capacitor, `mobile/`): una sola app que abre en el acceso único y lleva a cada uno a su área. Parte nativa: botón «atrás», cámara, micrófono, ubicación, documentos en el visor del móvil, enlaces externos, icono, pantalla de inicio y pantalla «Sin conexión». La interfaz se carga de NOVA, así que cada versión publicada llega sin reinstalar.
+- GitHub compila y firma el APK y lo publica en https://github.com/nicolauarrietaquelart-crypto/nova-crew/releases/download/android/NOVA.apk. En /entrar, desde un Android, sale el botón para descargarla.
+- Enlaces de un solo uso (5 min) para abrir documentos y adjuntos fuera de la app.
+
 ## Novedades v137
 
 - Responder a un mensaje como en WhatsApp, en los chats de Office, Crew y Clientes: en el móvil deslizando el mensaje hacia la derecha; con ratón, botón derecho → Responder. La respuesta lleva la cita del mensaje original y, al tocarla, salta a él.
