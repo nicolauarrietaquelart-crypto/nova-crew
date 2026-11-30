@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v137
+
+- Responder a un mensaje como en WhatsApp, en los chats de Office, Crew y Clientes: en el móvil deslizando el mensaje hacia la derecha; con ratón, botón derecho → Responder. La respuesta lleva la cita del mensaje original y, al tocarla, salta a él.
+- Menú del mensaje (botón derecho en el ordenador o mantener pulsado unos segundos en el móvil): Responder, Copiar y Eliminar (si es tuyo). Se quita la papelera que salía al tocar el mensaje.
+
 ## Novedades v136
 
 - Al tocar un aviso te lleva a lo suyo: un mensaje a su chat, una oferta a la oferta (resaltada), un turno o cambio de turno a ese servicio, un presupuesto o una factura a su ficha en Clientes, una petición o una baja a su sitio en Office. También desde la campana.

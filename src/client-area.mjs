@@ -159,7 +159,8 @@ export function createClientArea(h){
    const attachment=await h.chatAttachment(db,actor,b.attachmentId);
    /* v120 · además del chat con todo el equipo, el cliente puede hablar con cada gestor por separado. */
    let managerId='';if(b.managerId){const u=await db.get(key('users',text(b.managerId,80)));if(!u||u.role!=='manager'||u.active===false||u.archived)fail('Esa persona del equipo ya no está disponible.',404);managerId=u.id;}
-   const m={id:uid(),clientId:client.id,from:'client',authorName:actor.name,text:t,...(attachment?{attachment}:{}),...(managerId?{managerId}:{}),serviceId,createdAt:now(),readByOffice:false};await db.put(key('clientMessages',m.id),m);await audit(db,actor,'client-message','clients',client.id,t.slice(0,120));return {record:m};
+   let reply=null;if(b.replyTo){const o=await db.get(key('clientMessages',text(b.replyTo,80)));if(o&&o.clientId===client.id&&(o.managerId||'')===(managerId||'')){const tt=String(o.text||'').trim()||(o.attachment?'📎 Adjunto':'');reply={id:o.id,author:String(o.authorName||'').slice(0,80),text:tt.slice(0,160)};}}
+   const m={id:uid(),clientId:client.id,from:'client',authorName:actor.name,text:t,...(reply?{reply}:{}),...(attachment?{attachment}:{}),...(managerId?{managerId}:{}),serviceId,createdAt:now(),readByOffice:false};await db.put(key('clientMessages',m.id),m);await audit(db,actor,'client-message','clients',client.id,t.slice(0,120));return {record:m};
   }
   if(name==='client-messages-read'){const th=b.managerId===undefined?null:text(b.managerId,80);for(const m of (await rows(db,'clientMessages')).filter(m=>m.clientId===client.id&&m.from==='office'&&!m.readByClient&&(th===null||(m.managerId||'')===th)))await db.put(key('clientMessages',m.id),{...m,readByClient:true});return {};}
   if(name==='client-rating'){

@@ -73,6 +73,8 @@ const key = (kind,id) => `office/${kind}/${id}`;
 /* v135 · documentación que cada trabajador sube en NOVA Crew */
 export const WORKER_DOCS=[['empresa','DOCUMENTOS DE EMPRESA',[['normativa','Aceptación Normativa Interna PW'],['banco','Certificado cuenta bancaria'],['confidencialidad','Cláusula de confidencialidad'],['gpdr','Comunicación GPDR'],['dni','Documento de Identidad'],['m145','Formulario Modelo 145']]],['prl','PRL',[['carnet','Carnet de Conducir'],['puntos','Certificado puntos Carnet de Conducir'],['dip-conduccion','DIPLOMA CONDUCCIÓN Y SEGURIDAD'],['dip-alimentos','DIPLOMA MANIPULADOR ALIMENTOS'],['dip-prl','DIPLOMA PRL EVENTOS'],['medico','Informe Aptitud Revisión Medica'],['circulacion','Permiso Circulación Vehículo'],['vs','Registro Aceptación/Renuncia VS'],['epi','Registro entrega EPI Basico'],['info-prl','Registro Entrega Información PRL'],['seg-ocupantes','Seguro de ocupantes'],['seg-vehiculo','Seguro Vehículo']]]];
 const WORKER_DOC=new Map(WORKER_DOCS.flatMap(([g,,items])=>items.map(([k,l])=>[k,{group:g,label:l}])));
+/* v137 · responder a un mensaje: se guarda una cita corta del mensaje original (de la misma conversación). */
+const replyClip=(m,who)=>{if(!m)return null;const t=String(m.content??m.text??'').trim()||(m.attachment?(m.attachment.kind==='audio'?'🎤 Audio':m.attachment.kind==='image'?'📷 Foto':m.attachment.kind==='video'?'🎬 Vídeo':'📎 '+(m.attachment.name||'Archivo')):'');return {id:m.id,author:String(who||'').slice(0,80),text:t.slice(0,160)};};
 const SESSION_IDLE=400*86400000,SESSION_MAX=Infinity;
 const rows = async (db,kind) => [...(await db.list({prefix:`office/${kind}/`})).values()];
 const record = async (db,kind,id) => {const r=await db.get(key(kind,id));if(!r)fail('Registro no encontrado.',404);return r;};
@@ -806,7 +808,8 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='client-message-reply'){
     managerOnly(actor);const c=await record(db,'clients',required(b.clientId,'el cliente'));const t=text(b.text,3000).trim();if(!t&&!b.attachmentId)fail('Escribe la respuesta.');const attachment=await chatAttachment(db,actor,b.attachmentId);
     const priv=b.private===true||b.managerId===actor.id;
-    const m={id:uid(),clientId:c.id,from:'office',authorName:actor.name,text:t,...(attachment?{attachment}:{}),...(priv?{managerId:actor.id}:{}),serviceId:text(b.serviceId),createdAt:now(),readByClient:false,readByOffice:true};await db.put(key('clientMessages',m.id),m);
+    let reply=null;if(b.replyTo){const o2=await db.get(key('clientMessages',text(b.replyTo,80)));if(o2&&o2.clientId===c.id&&(o2.managerId||'')===(priv?actor.id:''))reply=replyClip(o2,o2.authorName);}
+    const m={id:uid(),clientId:c.id,from:'office',authorName:actor.name,text:t,...(attachment?{attachment}:{}),...(priv?{managerId:actor.id}:{}),...(reply?{reply}:{}),serviceId:text(b.serviceId),createdAt:now(),readByClient:false,readByOffice:true};await db.put(key('clientMessages',m.id),m);
     for(const x of (await rows(db,'clientMessages')).filter(x=>x.clientId===c.id&&x.from==='client'&&!x.readByOffice&&(x.managerId||'')===(priv?actor.id:'')))await db.put(key('clientMessages',x.id),{...x,readByOffice:true});
     await audit(db,actor,'client-message-reply','clients',c.id,t.slice(0,120));return {record:m};
    }
@@ -907,7 +910,8 @@ export function createOfficeApi(storage,env={},ctx=null){
      }else{const recipient=await record(db,'users',recipientId);if(!recipient.active)fail('Destinatario inactivo.');}
      if(recipientId===actor.id)fail('Selecciona otro destinatario.');
      const attachment=await chatAttachment(db,actor,b.attachmentId);
-     const id=uid(),value={id,senderId:actor.id,recipientId,content:text(content,2000),...(attachment?{attachment}:{}),createdAt:now()};
+     let reply=null;if(b.replyTo){const o=await db.get(key('messages',text(b.replyTo,80)));if(o&&!o.archived&&((o.senderId===actor.id&&o.recipientId===recipientId)||(o.senderId===recipientId&&o.recipientId===actor.id))){const w=o.senderId===actor.id?actor:await db.get(key('users',o.senderId));reply=replyClip(o,w?.name);}}
+     const id=uid(),value={id,senderId:actor.id,recipientId,content:text(content,2000),...(attachment?{attachment}:{}),...(reply?{reply}:{}),createdAt:now()};
      await db.put(key('messages',id),value);await audit(db,actor,'send','messages',id);return {record:value};
     }
     if(op==='chat-mute'){
@@ -945,7 +949,8 @@ export function createOfficeApi(storage,env={},ctx=null){
      if(g.archived)fail('El chat de este servicio está archivado.',409);
      if(actor.role!=='manager'&&!g.heads.includes(actor.id))fail('En este grupo solo escriben el Crew Head y el equipo NOVA.',403);
      const attachment=await chatAttachment(db,actor,b.attachmentId);
-     const id=uid(),value={id,serviceId,senderId:actor.id,senderName:actor.name||'',senderRole:actor.role==='manager'?'office':'crewhead',content:text(content,2000),...(attachment?{attachment}:{}),createdAt:now()};
+     let reply=null;if(b.replyTo){const o=await db.get(key('groupMessages',text(b.replyTo,80)));if(o&&o.serviceId===serviceId)reply=replyClip(o,o.senderName||'');}
+     const id=uid(),value={id,serviceId,senderId:actor.id,senderName:actor.name||'',senderRole:actor.role==='manager'?'office':'crewhead',content:text(content,2000),...(attachment?{attachment}:{}),...(reply?{reply}:{}),createdAt:now()};
      await db.put(key('groupMessages',id),value);await audit(db,actor,'send','groupMessages',id);return {record:value};
     }
     if(op==='crew-open')return await crewBridge.open(db,actor,b);

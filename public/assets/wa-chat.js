@@ -45,9 +45,11 @@
    if(k&&k!==lastDay){html+='<div class="wa-day"><span>'+esc(dayLabel(m.at))+'</span></div>';lastDay=k;lastSide='';}
    const side=m.mine?'out':'in',cont=side===lastSide&&(m.author||'')===lastAuthor;
    const tick=m.mine?'<i class="wa-tick'+(m.read===true?' read':'')+'">'+(m.read===undefined?TICK1:TICK2)+'</i>':'';
-   html+='<div class="wa-row '+side+(cont?' cont':'')+'"><div class="wa-b'+(m.isNew?' new':'')+'"'+(m.id?' data-mid="'+esc(m.id)+'"':'')+'>'+(m.del&&m.id?'<button type="button" class="wa-del" data-wa-del="'+esc(m.id)+'" aria-label="Borrar mensaje" title="Borrar mensaje">'+TRASH+'</button>':'')+
+   const snip=(m.text||'').trim()||(m.att?(m.att.kind==='audio'?'🎤 Audio':m.att.kind==='image'?'📷 Foto':m.att.kind==='video'?'🎬 Vídeo':'📎 '+(m.att.name||'Archivo')):'');
+   html+='<div class="wa-row '+side+(cont?' cont':'')+'"><div class="wa-b'+(m.isNew?' new':'')+'"'+(m.id?' data-mid="'+esc(m.id)+'" data-ra="'+esc(m.mine?'Tú':(m.author||m.who||''))+'" data-rt="'+esc(snip.slice(0,160))+'"'+(m.del?' data-candel="1"':''):'')+'>'+(m.del&&m.id?'<button type="button" class="wa-del" data-wa-del="'+esc(m.id)+'" aria-label="Borrar mensaje" title="Borrar mensaje">'+TRASH+'</button>':'')+
     (m.tag?'<span class="wa-tag">'+esc(m.tag)+'</span>':'')+
     (m.author&&!cont?'<span class="wa-author">'+esc(m.author)+'</span>':'')+
+    (m.reply?'<span class="wa-quote" data-goto="'+esc(m.reply.id||'')+'"><b>'+esc(m.reply.author||'')+'</b><span>'+esc(m.reply.text||'')+'</span></span>':'')+
     attHTML(m.att)+(m.text?'<span class="wa-text">'+esc(m.text)+'</span>':'<span class="wa-text wa-notext"></span>')+
     (m.meta?'<span class="wa-meta">'+esc(m.meta)+'</span>':'')+
     '<span class="wa-time">'+(m.at?time(m.at):'')+tick+'</span></div></div>';
@@ -78,8 +80,23 @@
   if(body&&onDelete&&!body.dataset.delWired){body.dataset.delWired='1';body.addEventListener('click',async e=>{
    const d=e.target.closest('[data-wa-del]');
    if(d){e.preventDefault();e.stopPropagation();if(!confirm('¿Borrar este mensaje para todos?'))return;d.disabled=true;try{await onDelete(d.dataset.waDel);}catch(x){flash(body,x.message||'No se pudo borrar.',true);d.disabled=false;}return;}
-   const bub=e.target.closest('.wa-b');if(bub&&bub.querySelector('.wa-del')&&!e.target.closest('a,audio,video,button')){body.querySelectorAll('.wa-b.show-del').forEach(x=>x!==bub&&x.classList.remove('show-del'));bub.classList.toggle('show-del');}
   });}
+  /* v137 · como WhatsApp: deslizar a la derecha (táctil) o botón derecho / mantener pulsado → Responder, Copiar, Eliminar. */
+  if(body&&form&&!body.dataset.ctxWired){body.dataset.ctxWired='1';
+   const setReply=b=>{if(!b||!b.dataset.mid)return;form.dataset.replyId=b.dataset.mid;let bar=form.querySelector('.wa-replybar');if(!bar){bar=document.createElement('div');bar.className='wa-replybar';form.prepend(bar);}bar.innerHTML='<div class="wa-rb-in"><b>'+esc(b.dataset.ra||screen.querySelector('.wa-title b')?.textContent||'')+'</b><span>'+esc(b.dataset.rt||'')+'</span></div><button type="button" class="wa-rb-x" aria-label="Cancelar respuesta">×</button>';bar.querySelector('.wa-rb-x').onclick=()=>clearReply(form);form.classList.add('replying');ta&&ta.focus();};
+   const del=async b=>{if(!onDelete||!b.dataset.candel)return;if(!confirm('¿Borrar este mensaje para todos?'))return;try{await onDelete(b.dataset.mid);}catch(x){flash(body,x.message||'No se pudo borrar.',true);}};
+   const menu=(b,x,y)=>{closeMenu();const m=document.createElement('div');m.className='wa-ctx';const items=[['reply','Responder',REPLY_IC]];if(b.dataset.rt&&!/^(🎤|📷|🎬|📎)/.test(b.dataset.rt))items.push(['copy','Copiar',COPY_IC]);if(onDelete&&b.dataset.candel)items.push(['del','Eliminar',TRASH]);
+    m.innerHTML=items.map(([k,l,ic])=>'<button type="button" data-k="'+k+'" class="'+(k==='del'?'bad':'')+'">'+ic+'<span>'+l+'</span></button>').join('');document.body.appendChild(m);b.classList.add('ctx-on');
+    const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';
+    m.onclick=async e=>{const k=e.target.closest('[data-k]')?.dataset.k;closeMenu();if(k==='reply')setReply(b);else if(k==='copy'){try{await navigator.clipboard.writeText(b.querySelector('.wa-text')?.textContent||'');}catch{}}else if(k==='del')del(b);};};
+   body.addEventListener('contextmenu',e=>{const b=e.target.closest('.wa-b[data-mid]');if(!b||e.target.closest('a,audio,video'))return;e.preventDefault();menu(b,e.clientX,e.clientY);});
+   body.addEventListener('click',e=>{const q=e.target.closest('.wa-quote[data-goto]');if(q){const t=body.querySelector('.wa-b[data-mid="'+CSS.escape(q.dataset.goto)+'"]');if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('wa-flash');setTimeout(()=>t.classList.remove('wa-flash'),1600);}}});
+   let st=null;
+   body.addEventListener('touchstart',e=>{const b=e.target.closest('.wa-b[data-mid]');if(!b||e.touches.length>1)return;const t=e.touches[0];st={b,x:t.clientX,y:t.clientY,dx:0,swipe:false,lp:setTimeout(()=>{if(st&&!st.swipe&&Math.abs(st.dx)<8){st.done=true;try{navigator.vibrate&&navigator.vibrate(15)}catch{}menu(b,t.clientX-60,t.clientY-20);}},480)};},{passive:true});
+   body.addEventListener('touchmove',e=>{if(!st)return;const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;st.dx=dx;if(!st.swipe&&(Math.abs(dy)>10||Math.abs(dx)>10))clearTimeout(st.lp);if(!st.swipe&&dx>12&&Math.abs(dx)>Math.abs(dy)*1.4)st.swipe=true;if(st.swipe){e.preventDefault();const d=Math.max(0,Math.min(dx,90));st.b.style.transform='translateX('+d+'px)';st.b.classList.toggle('wa-swipe-ok',d>=60);}},{passive:false});
+   const end=e=>{if(!st)return;clearTimeout(st.lp);const {b,swipe,dx,done}=st;st=null;if(done&&e.cancelable)e.preventDefault();if(swipe){b.style.transition='transform .18s';b.style.transform='';setTimeout(()=>{b.style.transition='';b.classList.remove('wa-swipe-ok');},200);if(dx>=60){try{navigator.vibrate&&navigator.vibrate(10)}catch{}setReply(b);}}};
+   body.addEventListener('touchend',end);body.addEventListener('touchcancel',end);
+  }
   if(ta){
    const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,132)+'px';};
    if(key&&drafts[key]){ta.value=drafts[key];grow();}
@@ -88,6 +105,8 @@
    ta.addEventListener('focus',()=>setTimeout(toBottom,250));
    const send=form.querySelector('.wa-send');if(send)send.addEventListener('mousedown',e=>{if(document.activeElement===ta)e.preventDefault();});
    form.addEventListener('submit',()=>{if(key)delete drafts[key];});
+   form.addEventListener('submit',()=>{if(form.dataset.replyId){window.__waReplyNext=form.dataset.replyId;clearReply(form);}},true);
+   ta.addEventListener('keydown',e=>{if(e.key==='Escape'&&form.dataset.replyId)clearReply(form);});
    setupMedia(form,ta,body,attach,toBottom);
   }
   /* En el móvil, con el teclado abierto, la conversación se ajusta al hueco visible (como WhatsApp). */
@@ -123,7 +142,7 @@
   if(!recOk)form.classList.add('no-mic');
   const sync=()=>form.classList.toggle('has-text',!!ta.value.trim());ta.addEventListener('input',sync);sync();
   const go=async(blob,name,extra)=>{const n=flash(body,(extra&&extra.duration?'🎤 Enviando audio…':'📎 Enviando '+name+'…'));
-   try{const f=await upload(blob,name,extra);await attach(f);n?.remove();}catch(e){n?.remove();flash(body,e.message||'No se pudo enviar.',true);}};
+   try{const f=await upload(blob,name,extra);if(form.dataset.replyId){window.__waReplyNext=form.dataset.replyId;clearReply(form);}await attach(f);n?.remove();}catch(e){n?.remove();flash(body,e.message||'No se pudo enviar.',true);}};
   clip.onclick=()=>input.click();
   input.onchange=async()=>{const files=[...input.files].slice(0,10);input.value='';for(const f of files){const s=await shrink(f);await go(s,s.name||f.name||'archivo');}};
   let rec=null,chunks=[],t0=0,timer=null,stream=null,cancelled=false;
@@ -162,7 +181,12 @@
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='nova-open')return;const peer=readHash(d.hash);if(peer===null)return;pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
  /* v130 · actualiza un contenedor tocando solo lo que ha cambiado (no se redibuja todo al enviar o recibir). */
  function patch(el,html){if(!el)return;const t=document.createElement('div');t.innerHTML=html;const nw=[...t.childNodes],old=[...el.childNodes];for(let i=0;i<nw.length;i++){const o=old[i],n=nw[i];if(!o){el.appendChild(n);continue;}if(o.nodeType!==n.nodeType||(o.nodeType===1?o.outerHTML!==n.outerHTML:o.nodeValue!==n.nodeValue))el.replaceChild(n,o);}for(let i=old.length-1;i>=nw.length;i--)old[i].remove();}
- window.WaChat={takeGo,patch,thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
+ const REPLY_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg>',COPY_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+ function closeMenu(){document.querySelectorAll('.wa-ctx').forEach(x=>x.remove());document.querySelectorAll('.wa-b.ctx-on').forEach(x=>x.classList.remove('ctx-on'));}
+ document.addEventListener('click',e=>{if(!e.target.closest('.wa-ctx'))closeMenu();},true);document.addEventListener('scroll',closeMenu,true);window.addEventListener('resize',closeMenu);
+ function replyId(form){return form?.dataset?.replyId||'';}
+ function clearReply(form){if(!form)return;delete form.dataset.replyId;form.querySelector('.wa-replybar')?.remove();form.classList.remove('replying');}
+ window.WaChat={replyId,clearReply,takeGo,patch,thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
 })();
 /* v136 · en ordenador, la barra lateral se oculta con el mismo botón redondo «‹» del móvil y vuelve con «›» (se recuerda en este navegador). */
 (()=>{const K='nova-nav-hidden',root=document.documentElement;try{if(localStorage.getItem(K)==='1')root.classList.add(K);}catch{}
