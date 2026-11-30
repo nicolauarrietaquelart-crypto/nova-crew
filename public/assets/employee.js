@@ -27,7 +27,7 @@ const navPaths={
 const navIcon=k=>'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(navPaths[k]||navPaths.dashboard)+'"/></svg>';
 
 let state={},page='dashboard',month=today().slice(0,7),isLoading=false;
-async function api(op,body){
+async function api(op,body){if(body&&window.__waReplyNext&&/^(message-send|group-message-send|client-message|client-message-reply)$/.test(op)){body={...body,replyTo:window.__waReplyNext};window.__waReplyNext='';}
  const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json','x-nova-mode':'worker'}:{'x-nova-mode':'worker'},body:body?JSON.stringify(body):undefined});
  let d;try{d=await r.json()}catch{throw Error('Respuesta inválida del servidor.')}
  if(!r.ok)throw Object.assign(Error(d.error||'No se ha podido completar la operación.'),{status:r.status});
@@ -243,8 +243,8 @@ function empChatListHTML(rows){
 }
 function empThreadHTML(peer){
  const seen=empSeenFor(peer),g=empGroupOf(peer);
- if(g)return WaChat.thread(empGroupMsgs(peer).map(m=>{const mine=m.senderId===state.user.id;return {id:m.id,del:mine,mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,author:mine?'':(m.senderName||'NOVA')+(m.senderRole==='crewhead'?' · Crew Head':'')}}),'Grupo del servicio '+g.name+'. Aquí escriben el Crew Head y el equipo NOVA.');
- const items=(state.messages||[]).filter(m=>empPeerOf(m)===peer).map(m=>{const mine=m.senderId===state.user.id;return {id:m.id,del:mine&&!m.broadcastId,mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):''}});
+ if(g)return WaChat.thread(empGroupMsgs(peer).map(m=>{const mine=m.senderId===state.user.id;return {reply:m.reply,id:m.id,del:mine,mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,author:mine?'':(m.senderName||'NOVA')+(m.senderRole==='crewhead'?' · Crew Head':'')}}),'Grupo del servicio '+g.name+'. Aquí escriben el Crew Head y el equipo NOVA.');
+ const items=(state.messages||[]).filter(m=>empPeerOf(m)===peer).map(m=>{const mine=m.senderId===state.user.id;return {reply:m.reply,id:m.id,del:mine&&!m.broadcastId,mine,text:m.content,att:m.attachment,at:m.createdAt,isNew:!mine&&m.createdAt>seen,tag:m.broadcastId?'Aviso · '+(m.audience||'NOVA'):''}});
  return WaChat.thread(items,'Todavía no hay mensajes. Escribe si necesitas algo.');
 }
 function empChatVisible(){return !!empMsgPeer&&(!WaChat.mobile()||empMsgOpen)}
