@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v131
+
+- NOVA Clientes en el móvil: el menú cabe entero en la pantalla del iPhone y el botón «Cerrar sesión» (con icono) siempre queda visible debajo de guardia.
+
 ## Novedades v130
 
 - NOVA Crew: el botón de mensajes va a la derecha, junto a guardia y la campana.

@@ -311,3 +311,11 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 .cl-topmsg svg{width:21px;height:21px}
 .cl-topmsg.on{border-color:#ff7a1a;color:#ff7a1a}
 .cl-topmsg b{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#ff7a1a;color:#fff;font-size:11px;display:grid;place-items:center}
+/* v131 · menú del móvil: cabe entero en la pantalla del iPhone y «Cerrar sesión» siempre se ve */
+.cl-side{height:100vh;height:100dvh}
+.cl-logout{display:flex!important;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border:1px solid #e6e8ec!important;border-radius:14px!important;background:#fff!important;color:#c4261d!important;font-weight:700!important;flex:none}
+.cl-logout svg{width:18px;height:18px}
+@media (max-width:900px){
+ .cl-side{height:100dvh!important;max-height:100dvh;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important;gap:12px;overscroll-behavior:contain}
+ .cl-side .cl-oncall-side{flex:none}
+}
