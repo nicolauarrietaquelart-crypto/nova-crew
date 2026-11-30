@@ -1411,3 +1411,16 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 .nv-who b{white-space:normal!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden!important;text-overflow:clip!important;font-size:12px!important;line-height:1.25!important;letter-spacing:.01em}
 .nv-who small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2!important}
 .rej-panel{padding:18px 20px!important}.rej-panel h3{margin:0 0 4px}.rej-panel .footnote{margin:0 0 12px}
+
+/* v140 · «No puedo asistir» como botón de icono (con el texto al pasar el ratón) */
+#employee-content button.wd-btn.wd-icon,button.wd-btn.wd-icon{width:44px!important;height:44px!important;min-width:44px;padding:0!important;border-radius:14px!important;border:1px solid #f6caca!important;background:#fff!important;color:#c02626!important;display:grid!important;place-items:center!important;flex:none}
+#employee-content button.wd-btn.wd-icon:hover{background:#fdecec!important}
+#employee-content button.wd-btn.wd-icon svg{width:20px!important;height:20px!important;stroke-width:2.2}
+/* v140 · cabecera de NOVA Crew: guardia, mensajes y avisos a la derecha junto al cambio de modo y el avatar */
+#employee-app header.top>div:has(>#page-title){margin-right:auto!important;flex:0 1 auto}
+#employee-app header.top>*:not(div:has(>#page-title)):not(#mobile-menu){margin-left:0!important}
+#employee-app header.top{gap:8px}
+/* v140 · menú de NOVA Crew sin títulos de apartado */
+#employee-app .sidebar #employee-nav .nav-group{display:none!important}
+/* v140 · tarjeta de cuenta: nombre en una o dos líneas, etiqueta corta en una */
+.nv-who small{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
