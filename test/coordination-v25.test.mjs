@@ -56,7 +56,7 @@ test('a coordinator edits schedule, real times, absence, diets and rating of the
  const hist=await f.call('history',{kind:'services',id:f.svc.id},f.g);
  assert.equal(hist.status,200);
  const coordEntries=hist.body.entries.filter(e=>e.action==='coord-update');
- assert.equal(coordEntries.length,2);assert.equal(coordEntries[0].subject,'Hand');assert.match(coordEntries[1].detail,/horario 08:00–16:00 → 09:00–17:00/);
+ assert.equal(coordEntries.length,2);assert.equal(coordEntries[0].subject,'HAND');assert.match(coordEntries[1].detail,/horario 08:00–16:00 → 09:00–17:00/);
 });
 
 test('Gestoría marks who prepared the quote and who closed the service',async()=>{
@@ -119,7 +119,7 @@ test('a coordinator closes their day: shifts are hidden as closed, frozen, and G
 
 test('v28: weekly morning/afternoon availability, contracts, on-call, draft quotes and shared tariff categories',async()=>{
  const f=await setup();
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand'),me=st.users.find(u=>u.role==='manager');
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND'),me=st.users.find(u=>u.role==='manager');
  // weekly availability: only the worker sets it (morning 08–16, afternoon 16–24, night 00–08)
  let r=await f.call('availability-weekly',{workerId:hand.id,days:{mon:{morning:true}}},f.g);assert.equal(r.status,403);
  r=await f.call('availability-weekly',{days:{mon:{morning:true,afternoon:false},sat:{morning:true,afternoon:true},sun:{night:true},fri:{morning:false,afternoon:true}}},f.h);
@@ -165,7 +165,7 @@ test('v28: address search returns places (OpenStreetMap by default) and only for
 
 test('v29: open a slot to a group, workers answer, Gestoría decides; payment terms; manager-only activity by service',async()=>{
  const f=await setup();
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand');
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND');
  await f.save('workers',{...hand,contractType:'fixed_discontinuous',categories:['HAND B'],createAccess:false});
  const svc2=await f.save('services',{...f.svc,id:undefined,revision:undefined,name:'Servicio oferta'});
  const blk=await f.call('service-block-save',{record:{serviceId:svc2.id,serviceType:'LOAD IN',date:f.svc.date,endDate:f.svc.date,start:'18:00',end:'22:00',team:'Principal'},categories:[{categoryId:'HAND B',quantity:1}]},f.g);
@@ -194,7 +194,7 @@ test('v29: open a slot to a group, workers answer, Gestoría decides; payment te
 test('v30: delete individual position lines; blocked when there are clock-ins',async()=>{
  const f=await setup();
  const blk=await f.call('service-block-save',{record:{serviceId:f.svc.id,serviceType:'LOAD OUT',date:f.svc.date,endDate:f.svc.date,start:'20:00',end:'23:00',team:'Principal'},categories:[{categoryId:'HAND B',quantity:3}]},f.g);
- const [l1,l2,l3]=blk.body.positions;const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand');
+ const [l1,l2,l3]=blk.body.positions;const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND');
  assert.equal((await f.call('line-delete',{id:l1.id},f.g)).status,200);
  const a=await f.save('assignments',{serviceId:f.svc.id,orderLineId:l2.id,workerId:hand.id,categoryId:l2.categoryId,date:l2.date,endDate:l2.endDate,start:l2.start,end:l2.end});
  assert.equal((await f.call('line-delete',{id:l2.id},f.c)).status,403);
@@ -208,7 +208,7 @@ test('v30: delete individual position lines; blocked when there are clock-ins',a
 
 test('v31: Crew Head by category gets Crew Control for the service day; block coordinator must be assigned and is shown to staff',async()=>{
  const f=await setup();
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand'),coordW=st.workers.find(w=>w.name==='Coord');
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND'),coordW=st.workers.find(w=>w.name==='COORD');
  const coordUser=st.users.find(u=>u.workerId===coordW.id),handUser=st.users.find(u=>u.workerId===hand.id);
  const blk=(await f.call('service-block-save',{record:{serviceId:f.svc.id,serviceType:'MONTAJE',date:f.svc.date,endDate:f.svc.date,start:'18:00',end:'22:00',team:'Principal'},categories:[{categoryId:'HAND B',quantity:1}]},f.g)).body;
  const block=blk.record||st.serviceBlocks?.[0]||(await f.call('state',null,f.g)).body.serviceBlocks.find(b=>b.serviceType==='MONTAJE');
@@ -218,7 +218,7 @@ test('v31: Crew Head by category gets Crew Control for the service day; block co
  assert.equal((await f.call('block-coordinator-set',{blockId:block.id,userId:otherUser.id},f.g)).status,409,'not assigned to the service');
  const a=await f.save('assignments',{serviceId:f.svc.id,orderLineId:line.id,workerId:hand.id,categoryId:line.categoryId,date:line.date,endDate:line.endDate,start:line.start,end:line.end});
  let r=await f.call('block-coordinator-set',{blockId:block.id,userId:coordUser.id},f.g);assert.equal(r.status,200,JSON.stringify(r.body));
- const hs=(await f.call('state',null,f.h)).body.assignments.find(x=>x.id===a.id);assert.equal(hs.coordinator.name,'Coord');
+ const hs=(await f.call('state',null,f.h)).body.assignments.find(x=>x.id===a.id);assert.equal(hs.coordinator.name,'COORD');
  // Crew Head by category: assign "CREW HEAD" role to Otro on that day -> Crew Control for the whole service day
  await f.save('assignments',{serviceId:f.svc.id,workerId:other.id,role:'CREW HEAD',date:f.svc.date,endDate:f.svc.date,start:'07:00',end:'23:00',costRate:12,chargeRate:24});
  const oc=(await f.call('login',{username:'otro',password:'otro-password-123'})).cookie;
@@ -230,7 +230,7 @@ test('v31: Crew Head by category gets Crew Control for the service day; block co
 
 test('v32: internal notes, sanctions and client vetoes are manager-only and block assignment; categories delete across tariffs',async()=>{
  const f=await setup();
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand');
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND');
  const otherClient=(await f.call('save',{kind:'clients',record:{name:'Vetador SL',paymentDays:30}},f.g)).body.record;
  let r=await f.call('worker-admin',{id:hand.id,internalNotes:'Llega tarde a menudo',sanction:{active:true,until:'2099-01-01',reason:'Retrasos'},vetoedClients:[otherClient.id]},f.g);
  assert.equal(r.status,200,JSON.stringify(r.body));
@@ -288,7 +288,7 @@ test('v37: diets per tariff, line-update changes category/schedule/diets, negati
 
 test('v40: offers skip people already in the service; mass offers need the category; urgent goes to everyone; HAND and STEELHAND open by default',async()=>{
  const f=await setup();
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand');
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND');
  const svc=await f.save('services',{...f.svc,id:undefined,revision:undefined,name:'Servicio v40',date:'2027-02-10',endDate:'2027-02-10'});
  const shift=await f.save('assignments',{serviceId:svc.id,workerId:hand.id,role:'HAND B',date:svc.date,endDate:svc.date,start:'17:00',end:'23:00',costRate:9.3,chargeRate:18.6});
  const inSvc=new Set([hand.id]);
@@ -325,7 +325,7 @@ test('v43: catering/pause/uniform/EPI/notes live on each service type and worker
  const r=await f.call('service-block-save',{record:{serviceId:f.svc.id,serviceType:'SHOW CALL',date:f.svc.date,clientCatering:'true',hasPause:'true',uniform:'Ropa negra',notes:'Entrada puerta 5'},categories:[{categoryId:'steelhand',quantity:1,start:'01:00',end:'02:00'}]},f.g);
  assert.equal(r.status,200,JSON.stringify(r.body));const blk=r.body.record;
  assert.equal(blk.clientCatering,true);assert.equal(blk.uniform,'Ropa negra');assert.equal(blk.epi,'Guantes+Botas+Chaleco+Casco');
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand');
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND');
  const a=await f.save('assignments',{serviceId:f.svc.id,orderLineId:r.body.positions[0].id,workerId:hand.id,categoryId:'steelhand',date:f.svc.date,endDate:f.svc.date,start:'01:00',end:'02:00'});
  const mine=(await f.call('state',null,f.h)).body.assignments.find(x=>x.id===a.id);
  assert.deepEqual(mine.blockInfo,{serviceType:'SHOW CALL',clientCatering:true,hasPause:true,uniform:'Ropa negra',epi:'Guantes+Botas+Chaleco+Casco',notes:'Entrada puerta 5'});
@@ -351,7 +351,7 @@ test('v44: N/YYYY references shared by quotes and services, vehicles with clash-
 
 test('v45: runner assignments reserve a company vehicle under the runner name, external vehicles book nothing, clashes refused',async()=>{
  const f=await setup();
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand');
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND');
  const svc=await f.save('services',{...f.svc,id:undefined,revision:undefined,ref:undefined,name:'Runner test',date:'2027-04-01',endDate:'2027-04-01'});
  const v=(await f.call('vehicle-save',{record:{name:'Furgo 1'}},f.g)).body.record;
  const blk=(await f.call('service-block-save',{record:{serviceId:svc.id,serviceType:'RUNNERS',date:'2027-04-01'},categories:[{categoryId:'runner-sin-vehiculo',quantity:2,start:'08:00',end:'14:00'}]},f.g)).body;
@@ -359,7 +359,7 @@ test('v45: runner assignments reserve a company vehicle under the runner name, e
  const a=await f.save('assignments',{serviceId:svc.id,orderLineId:l1.id,workerId:hand.id,categoryId:l1.categoryId,date:l1.date,endDate:l1.endDate,start:l1.start,end:l1.end,vehicleId:v.id});
  assert.equal(a.vehicle,v.id);
  let bk=(await f.call('state',null,f.g)).body.vehicleBookings.filter(x=>x.vehicleId===v.id);
- assert.equal(bk.length,1);assert.equal(bk[0].driver,'Hand');assert.equal(bk[0].assignmentId,a.id);assert.equal(bk[0].start,'08:00');
+ assert.equal(bk.length,1);assert.equal(bk[0].driver,'HAND');assert.equal(bk[0].assignmentId,a.id);assert.equal(bk[0].start,'08:00');
  // the same van can't go to another runner at the same time
  const w2=await f.save('workers',{name:'Runner Dos',costRate:10,createAccess:false});
  const r=await f.call('save',{kind:'assignments',record:{serviceId:svc.id,orderLineId:l2.id,workerId:w2.id,categoryId:l2.categoryId,date:l2.date,endDate:l2.endDate,start:l2.start,end:l2.end,vehicleId:v.id}},f.g);
@@ -377,7 +377,7 @@ test('v45: runner assignments reserve a company vehicle under the runner name, e
 
 test('v52: geolocation clock only for the block coordinator, or when the block has no coordinator even if there is a Crew Head',async()=>{
  const f=await setup();
- const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='Hand'),coordW=st.workers.find(w=>w.name==='Coord'),coordUser=st.users.find(u=>u.workerId===coordW.id);
+ const st=(await f.call('state',null,f.g)).body,hand=st.workers.find(w=>w.name==='HAND'),coordW=st.workers.find(w=>w.name==='COORD'),coordUser=st.users.find(u=>u.workerId===coordW.id);
  const d=f.svc.date;
  const svc2=await f.save('services',{...f.svc,id:undefined,revision:undefined,ref:undefined,coordinatorId:'',name:'Bloques'});
  const withC=(await f.call('service-block-save',{record:{serviceId:svc2.id,serviceType:'LOAD IN',date:d},categories:[{categoryId:'steelhand',quantity:2,start:'17:00',end:'18:00'}]},f.g)).body;
@@ -401,7 +401,7 @@ test('v53 · scanning a QR returns the worker card and marks them present',async
  const f=await setup();
  const qr=await f.call('qr-issue',{id:f.aHand.id},f.h);assert.equal(qr.status,200);
  const r=await f.call('qr-redeem',{token:qr.body.token},f.c);assert.equal(r.status,200,JSON.stringify(r.body));
- assert.equal(r.body.status,'present');assert.equal(r.body.info.name,'Hand');assert.equal(r.body.info.role,'HAND B');assert.equal(r.body.info.start,'08:00');assert.equal(r.body.info.serviceName,'Show');
+ assert.equal(r.body.status,'present');assert.equal(r.body.info.name,'HAND');assert.equal(r.body.info.role,'HAND B');assert.equal(r.body.info.start,'08:00');assert.equal(r.body.info.serviceName,'Show');
  const st=(await f.call('state',null,f.c)).body;const row=st.coordinatorRoster.find(x=>x.id===f.aHand.id);assert.ok(row.checkIn);assert.equal(row.noShow,false);
 });
 
@@ -447,7 +447,7 @@ test('v57 · bulk access: username = full name joined; login accepts spaces/acce
  assert.equal(r.status,200,JSON.stringify(r.body));assert.deepEqual(r.body.results.map(x=>x.username),['angelpruebaruiz','nurianenasoler'.replace('nena','pena'),'juanperezdelarosa']);
  assert.ok(r.body.results.every(x=>x.status==='created'));
  const again=await f.call('workers-import',{password:pw,rows:[{name:'Ángel Prueba Ruiz',phone:''}]},f.g);assert.equal(again.body.results[0].status,'existing');
- const st=(await f.call('state',null,f.g)).body;const w=st.workers.find(x=>x.name==='Ángel Prueba Ruiz');assert.equal(w.phone,'600000001');
+ const st=(await f.call('state',null,f.g)).body;const w=st.workers.find(x=>x.name==='ÁNGEL PRUEBA RUIZ');assert.equal(w.phone,'600000001');
  const lg=await f.call('login',{username:'Ángel Prueba Ruiz',password:pw});assert.equal(lg.status,200,JSON.stringify(lg.body));
  assert.equal((await f.call('workers-import',{password:'x',rows:[{name:'Pepe Perez'}]},f.g)).status,400);
 });

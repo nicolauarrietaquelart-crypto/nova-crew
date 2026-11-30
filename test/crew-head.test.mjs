@@ -117,7 +117,7 @@ test('service page data: staff notes, call time, company notice and service docu
 test('Gestoría broadcasts to all, a service, fixed or temporary staff, or a category',async()=>{
  const s=await scenario();
  const st=(await s.m('state')).body;
- const fixed=st.workers.find(w=>w.name==='hand1');
+ const fixed=st.workers.find(w=>w.name==='HAND1');
  assert.equal((await s.m('save',{kind:'workers',record:{...fixed,contractType:'indefinite',specialty:'FORKLIFTER',createAccess:false}})).status,200);
  const send=audience=>s.m('message-broadcast',{content:'Aviso',audience});
  assert.equal((await send({type:'all'})).body.sent,5);
@@ -195,7 +195,7 @@ test('invoicing per closed day and for the rest of a finished service never bill
 
 test('worker categories opened by Gestoría gate assignments; Gestoría can upload the worker photo',async()=>{
  const s=await scenario();
- const st=(await s.m('state')).body,w=st.workers.find(x=>x.name==='hand3');
+ const st=(await s.m('state')).body,w=st.workers.find(x=>x.name==='HAND3');
  const saved=await s.m('save',{kind:'workers',record:{...w,categories:['HAND B','forklifter','HAND B'],createAccess:false}});
  assert.equal(saved.status,200);assert.deepEqual(saved.body.record.categories,['HAND B','forklifter']);
  const slot=(await s.m('state')).body.orderLines.find(l=>l.serviceId===s.service.id&&l.date==='2027-03-01'&&!st.assignments.some(a=>a.orderLineId===l.id));
