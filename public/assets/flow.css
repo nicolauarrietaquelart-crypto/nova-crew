@@ -1410,3 +1410,4 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 /* v139 · nombre completo en la tarjeta de cuenta del menú (hasta 2 líneas, sin cortar en «…») */
 .nv-who b{white-space:normal!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden!important;text-overflow:clip!important;font-size:12px!important;line-height:1.25!important;letter-spacing:.01em}
 .nv-who small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2!important}
+.rej-panel{padding:18px 20px!important}.rej-panel h3{margin:0 0 4px}.rej-panel .footnote{margin:0 0 12px}

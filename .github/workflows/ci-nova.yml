@@ -50,10 +50,18 @@ jobs:
               echo "::error::NOVA_SETUP_TOKEN exists but is shorter than 24 characters. Update its value in Repository secrets; the value is never printed."
               exit 1
             fi
-            printf '%s' "$NOVA_SETUP_TOKEN" | npx wrangler secret put NOVA_SETUP_TOKEN
+            ok=0
+            for i in 1 2 3; do
+              if printf '%s' "$NOVA_SETUP_TOKEN" | npx wrangler secret put NOVA_SETUP_TOKEN; then ok=1; break; fi
+              echo "Cloudflare did not accept the secret (attempt $i), retrying in 15 s"; sleep 15
+            done
+            # The key is already stored from earlier deploys: a Cloudflare hiccup here must not block publishing.
+            [ "$ok" = 1 ] || echo "::warning::Could not refresh NOVA_SETUP_TOKEN (Cloudflare error); the previous value stays in place."
           fi
       - name: Deploy NOVA Crew to Cloudflare
-        run: npm run deploy
+        run: |
+          for i in 1 2 3; do npm run deploy && exit 0; echo "Deploy attempt $i failed, retrying in 20 s"; sleep 20; done
+          exit 1
       - name: Check the Durable Object runs the new code
         run: |
           want=$(grep -o "NOVA_VERSION='v[0-9]*'" src/version.mjs | cut -d"'" -f2)
