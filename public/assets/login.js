@@ -1,0 +1,36 @@
+/* v132 · Acceso único de NOVA: un solo inicio de sesión para Office, Crew y Clientes.
+   Al entrar, cada persona va a su área (gestor → Office, trabajador → Crew, cliente → Clientes).
+   ?next=/ruta#hash vuelve a donde estaba (p. ej. un chat abierto desde un aviso) si es de su área. */
+(()=>{
+ const $=s=>document.querySelector(s);
+ const qs=new URLSearchParams(location.search);
+ const AREA={manager:'/',coordinator:'/',worker:'/empleado',client:'/cliente'};
+ const areaOf=p=>p.startsWith('/empleado')?'worker':p.startsWith('/cliente')?'client':'manager';
+ function dest(role){
+  const home=AREA[role]||'/';let next=qs.get('next')||'';
+  if(!next.startsWith('/')||next.startsWith('//')||next.startsWith('/entrar'))next='';
+  if(next){const path=next.split('#')[0].split('?')[0];const a=areaOf(path);const ok=a===role||(a==='manager'&&role==='coordinator')||(a==='worker'&&role==='manager');if(ok)return next;}
+  return home;
+ }
+ const note=$('#nl-note');
+ if(qs.get('expired')){note.textContent='Tu sesión ha caducado o se ha cerrado. Vuelve a entrar.';note.hidden=false;}
+ if(qs.get('out')){note.textContent='Has cerrado sesión.';note.hidden=false;}
+ try{const u=localStorage.getItem('nova-last-user');if(u)$('#nl-user').value=u;}catch{}
+ (async()=>{if(qs.get('out'))return;try{const r=await fetch('/api/office/whoami',{credentials:'same-origin',cache:'no-store'});if(r.ok){const d=await r.json();if(d.user?.role)location.replace(dest(d.user.role));}}catch{}})();
+ setTimeout(()=>{const u=$('#nl-user');(u.value?$('#nl-pass'):u).focus({preventScroll:true});},120);
+ $('#nl-eye').onclick=()=>{const p=$('#nl-pass'),on=p.type==='password';p.type=on?'text':'password';$('#nl-eye').setAttribute('aria-pressed',String(on));$('#nl-eye').setAttribute('aria-label',on?'Ocultar contraseña':'Mostrar contraseña');$('#nl-eye').classList.toggle('on',on);p.focus();};
+ $('#nl-user').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#nl-pass').focus();}});
+ $('#nl-form').onsubmit=async e=>{
+  e.preventDefault();const err=$('#nl-error'),btn=$('#nl-submit');err.hidden=true;
+  const username=$('#nl-user').value.trim(),password=$('#nl-pass').value;
+  if(!username||!password){err.textContent='Escribe tu usuario y tu contraseña.';err.hidden=false;return;}
+  btn.disabled=true;btn.classList.add('busy');
+  try{
+   const r=await fetch('/api/office/login',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({username,password})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||d.ok===false)throw Error(d.error||'No se ha podido entrar.');
+   try{localStorage.setItem('nova-last-user',username);}catch{}
+   location.replace(dest(d.user?.role));
+  }catch(x){err.textContent=x.message;err.hidden=false;btn.disabled=false;btn.classList.remove('busy');$('#nl-pass').select();}
+ };
+})();

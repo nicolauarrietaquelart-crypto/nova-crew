@@ -20,7 +20,7 @@ const closeModal=()=>{const d=$('#cl-modal');if(d.open)d.close();};
 
 /* ---------- acceso ---------- */
 let authTab='login';
-function authScreen(){$('#cl-app').hidden=true;$('#cl-auth').hidden=false;const reg=authTab==='register';
+function authScreen(){if(location.hash==='#registro')authTab='register';if(authTab!=='register'){location.replace('/entrar?next='+encodeURIComponent(location.pathname+location.hash));return;}$('#cl-app').hidden=true;$('#cl-auth').hidden=false;const reg=authTab==='register';
  $('#cl-auth-card').innerHTML=`<div class="cl-tabs"><button data-action="auth-tab" data-id="login" class="${reg?'':'on'}">Iniciar sesión</button><button data-action="auth-tab" data-id="register" class="${reg?'on':''}">Crear cuenta</button></div>
  <h2>${reg?'Crear cuenta':'Entrar'}</h2>
  <form id="auth-form" class="cl-form">${reg?`<label>Empresa<input name="company" required autocomplete="organization"></label><label>NIF / CIF<input name="taxId" autocomplete="off"></label><label>Persona de contacto<input name="contact" required autocomplete="name"></label><div class="cl-grid" style="grid-template-columns:1fr 1fr"><label>Correo<input name="email" type="email" required autocomplete="email"></label><label>Teléfono<input name="phone" type="tel" required autocomplete="tel"></label></div>`:''}
@@ -303,11 +303,11 @@ function profilePage(){const c=S.client;
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-action],[data-page]');if(!el)return;
  if(el.dataset.page){e.preventDefault();if(dirty&&!confirm('Tienes cambios sin guardar. ¿Salir igualmente?'))return;return go(el.dataset.page);}
  const a=el.dataset.action,id=el.dataset.id;
- if(a==='auth-tab'){authTab=id;return authScreen();}
+ if(a==='auth-tab'){if(id==='login'){location.replace('/entrar');return;}authTab=id;return authScreen();}
  if(a==='menu')return $('#cl-side').classList.toggle('open');
  if(a==='side-close')return $('#cl-side').classList.remove('open');
  if(a==='modal-close')return closeModal();
- if(a==='logout'){await api('logout',{}).catch(()=>{});S=null;return authScreen();}
+ if(a==='logout'){await api('logout',{}).catch(()=>{});S=null;location.replace('/entrar?out=1');return;}
  if(a==='tab'){tab=id;return render();}
  if(a==='back'){detailId='';if(NAV_OF[page])page='orders';return render();}
  if(a==='print'){$('#print-area').innerHTML=$('#cl-content .doc').outerHTML;window.print();return;}

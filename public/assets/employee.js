@@ -1226,7 +1226,7 @@ async function load(){
   {const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null){page='messages';if(dl){empMsgPeer=dl;empMsgOpen=true;}}}
   render();try{empNotifyTick()}catch{}
  }catch(e){
-  if(e.status===401||String(e.message).includes('sesión')){state={};$('#employee-app').hidden=true;$('#employee-login').hidden=false}else error(e);
+  if(e.status===401||String(e.message).includes('sesión')){state={};location.replace('/entrar?next='+encodeURIComponent(location.pathname+location.hash));return;}else error(e);
  }finally{isLoading=false}
 }
 async function mutation(op,body,msg){try{await api(op,body);await load();notice(msg)}catch(e){error(e)}}
@@ -1353,7 +1353,7 @@ document.addEventListener('click',async ev=>{
   catch(e){clockResult={id,ok:false,text:kind+' denegada · '+(e.message||'No se pudo fichar'),at:Date.now()};error(e)}
   if($('#employee-modal').open&&$('#employee-modal').classList.contains('clock-dialog'))renderClockModal();return}}
 
- if(action==='logout'){try{await api('logout',{})}catch{}state={};location.replace('/empleado.html');return}
+ if(action==='logout'){try{await api('logout',{})}catch{}state={};location.replace('/entrar?out=1');return}
  if(action==='detail')return detail(id);
  if(action==='coord-open'){coordKey=id;coordSel.clear();coordFilter='all';page='coordination';render();return window.scrollTo({top:0})}
  if(action==='reject')return rejectModal(id);
