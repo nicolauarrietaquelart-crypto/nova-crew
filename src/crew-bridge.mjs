@@ -80,7 +80,7 @@ export function createCrewBridge(h){
   const row={...base,id:a.id,personal:w.name||'Personal',movil:w.phone||'',especialidad:a.role||a.categoryId||'',categoria:a.role||a.categoryId||'',
    trabajo:slot?.serviceType||block?.serviceType||'SERVICIO',blockId:slot?.blockId||'',blockLabel:block?block.serviceType+' '+block.start+'-'+block.end:'',
    serviceDate:ctx.dmy,hLlam:ctx.service.callTime||'',inicio:a.start,fin:a.end,pausa:hoursToHM(a.pause),nDieta:Number(a.dietCount||0),
-   isCoordinator:ctx.coordWorkerIds.has(a.workerId)};
+   isCoordinator:ctx.coordWorkerIds.has(a.workerId),certified:Boolean(a.certifiedAt)};
   // Attendance registered elsewhere in NOVA (QR, Gestoría) is reflected with a new field version.
   const ft={...(base._fieldTimes||{})},arrival=a.checkIn?localHM(a.checkIn):'';
   const bump=field=>{ft[field]=Number(ft[field]||0)+1;};
@@ -171,6 +171,9 @@ export function createCrewBridge(h){
   if(!versionsValid(prev,snap))fail('El servicio contiene fichajes de una versión anterior. Recarga el servicio antes de volver a guardar.',422);
 
   const prevById=new Map(prev.workers.map(w=>[w.id,w])),stamp=now(),date=ctx.map.date;
+  /* v142 · las líneas certificadas por Gestoría no se tocan desde Crew Control: se queda lo que había. */
+  const certified=new Set(ctx.assignments.filter(x=>x.certifiedAt).map(x=>x.id));
+  snap.workers=snap.workers.map(w=>certified.has(w.id)?prevById.get(w.id):w);
   const teams=new Map((snap.teams||[]).map(t=>[String(t.id),t]));
   const others=(await rows(db,'assignments')).filter(x=>!x.archived);
   for(const w of snap.workers){

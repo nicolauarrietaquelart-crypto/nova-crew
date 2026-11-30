@@ -7,6 +7,13 @@
 <link rel="preload" as="image" href="https://www.grupopennywise.com/wp-content/uploads/2026/10/DSC00015-copy.jpg" fetchpriority="high">
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+<style id="crew-certified-v142">
+tr.crew-certified>td{background:#e8f7ee!important}
+tr.crew-certified>td:first-child{box-shadow:inset 4px 0 0 #16a34a}
+tr.crew-certified select{opacity:.75;cursor:not-allowed}
+.crew-cert-badge{display:inline-block;margin-right:6px;padding:2px 8px;border-radius:999px;background:#16a34a;color:#fff!important;font-size:10.5px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+html.crew-dark tr.crew-certified>td{background:rgba(22,163,74,.18)!important}
+</style>
 <style id="crew-first-paint">
 /* Primer pintado: fondo oscuro (no gris) mientras llega la foto del acceso. */
 /* El botón de tema con su aspecto final desde el primer pintado */
@@ -15257,6 +15264,12 @@ function crewCanEditWorkerIds(ids){
     alert('Este día está cerrado. Los cambios están bloqueados.');
     return false;
   }
+  /* v142 · líneas certificadas por Gestoría: bloqueadas */
+  const certified=(state.service.workers||[]).filter(w=>w.certified&&ids.some(id=>String(id)===String(w.id)));
+  if(certified.length){
+    alert((certified.length===1?certified[0].personal+' ya está certificado':'Hay '+certified.length+' trabajadores ya certificados')+' por Gestoría. Esa línea no se puede modificar.');
+    return false;
+  }
   const duplicates=new Set(crewDuplicateWorkerIds(state.service));
   const invalid=[...new Set(ids.map(String))].filter(id=>duplicates.has(id)||!(state.service.workers||[]).some(w=>String(w.id)===id));
   if(invalid.length){
@@ -19085,18 +19098,19 @@ function workerRowHtml(w){
 
   const shiftKey=shiftStateKey(w.trabajo||'SIN TIPO',workerEntryTime(w));
   const shiftCollapsed=Boolean(state.collapsedShifts[shiftKey]);
+  const rowLocked=crewDayClosed(state.service,w.serviceDate)||Boolean(w.certified);
 
   return `<tr data-worker-row="${escapeAttr(w.id)}" data-shift-key="${escapeAttr(shiftKey)}"
     aria-selected="${state.selected.has(w.id)?'true':'false'}"
     onclick="handleWorkerRowClick(event,'${escapeAttr(w.id)}')"
-    class="${w.included?'':'excluded'} ${shiftCollapsed?'shift-row-hidden':''} ${state.selected.has(w.id)?'worker-row-selected':''}">
+    class="${w.included?'':'excluded'} ${w.certified?'crew-certified':''} ${shiftCollapsed?'shift-row-hidden':''} ${state.selected.has(w.id)?'worker-row-selected':''}" ${w.certified?'title="Línea certificada por Gestoría: bloqueada"':''}>
     <td class="mobile-check"><input type="checkbox" ${state.selected.has(w.id)?'checked':''}
       tabindex="-1" aria-hidden="true"
       onchange="toggleSelected('${escapeAttr(w.id)}',this.checked)"></td>
 
     <td class="mobile-status">
       <select data-status-worker="${escapeAttr(w.id)}" class="status ${statusClass}"
-        ${crewDayClosed(state.service,w.serviceDate)?'disabled':''} onchange="changeWorkerStatus('${escapeAttr(w.id)}',this.value)">
+        ${rowLocked?'disabled':''} onchange="changeWorkerStatus('${escapeAttr(w.id)}',this.value)">
         <option value="PENDIENTE"${status==='PENDIENTE'?' selected':''}>NO CONTACTADO</option>
         <option value="CONTACTADO"${status==='CONTACTADO'?' selected':''}>CONTACTADO</option>
         <option value="PRESENTE"${status==='PRESENTE'?' selected':''}>PRESENTE</option>
@@ -19105,7 +19119,7 @@ function workerRowHtml(w){
     </td>
 
     <td class="worker-name mobile-name">
-      <div class="crew-desktop-name-line"><button class="worker-open" onclick="openWorkerModal('${escapeAttr(w.id)}')">${escapeHtml(w.personal)}</button><span class="crew-desktop-name-badges">${reserve}${w.isCoordinator?'<span class="coordinator-badge">CS · COORD.</span>':''}</span></div>
+      <div class="crew-desktop-name-line"><button class="worker-open" onclick="openWorkerModal('${escapeAttr(w.id)}')">${escapeHtml(w.personal)}</button><span class="crew-desktop-name-badges">${w.certified?'<span class="crew-cert-badge">✓ CERTIFICADO</span>':''}${reserve}${w.isCoordinator?'<span class="coordinator-badge">CS · COORD.</span>':''}</span></div>
       ${w.pdfRosterMissing?'<span class="pdf-roster-note">Fuera del último PDF</span>':''}
     </td>
 
@@ -19121,7 +19135,7 @@ function workerRowHtml(w){
     <td class="mobile-team">
       ${workHasNoTeams(w.trabajo)
         ? '<span class="no-teams-chip">SIN EQUIPOS</span>'
-        : `<select data-team-worker="${escapeAttr(w.id)}" ${crewDayClosed(state.service,w.serviceDate)?'disabled':''} onchange="changeWorkerTeam('${escapeAttr(w.id)}',this.value)">
+        : `<select data-team-worker="${escapeAttr(w.id)}" ${rowLocked?'disabled':''} onchange="changeWorkerTeam('${escapeAttr(w.id)}',this.value)">
             ${options}
           </select>
           ${scenario && (state.service?.scenarios||[]).length>1?`<div class="stage-name">${escapeHtml(scenario.name)}</div>`:''}`}

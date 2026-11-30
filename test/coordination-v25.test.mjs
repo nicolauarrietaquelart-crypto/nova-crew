@@ -532,3 +532,14 @@ test('v92 · rejecting needs a reason; counted when the worker was available; se
  sv=(await f.call('state',null,f.g)).body.services.find(z=>z.id===s2.id);assert.equal(sv.settlementStatus,'reopened');
  assert.equal((await f.call('settlement-confirm',{serviceId:s2.id,revision:sv.revision},f.g)).status,200,'can certify again');
 });
+
+test('v142 · a line certified by Gestoría is locked for coordination; uncertifying unlocks it',async()=>{
+ const f=await setup();
+ assert.equal((await f.call('line-certify',{ids:[f.aHand.id]},f.c)).status,403,'only Gestoría certifies');
+ let r=await f.call('line-certify',{ids:[f.aHand.id]},f.g);assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.records[0].certifiedAt);
+ const rev=r.body.records[0].revision;
+ r=await f.call('coord-update',{id:f.aHand.id,revision:rev,changes:{dietCount:1}},f.c);assert.equal(r.status,409);assert.match(r.body.error||JSON.stringify(r.body),/certificada/);
+ const st=(await f.call('state',null,f.c)).body;assert.equal(st.coordinatorRoster?.find?.(a=>a.id===f.aHand.id)?.certified??true,true);
+ r=await f.call('line-certify',{ids:[f.aHand.id],certified:false},f.g);assert.equal(r.status,200);
+ r=await f.call('coord-update',{id:f.aHand.id,revision:r.body.records[0].revision,changes:{dietCount:1}},f.c);assert.equal(r.status,200,JSON.stringify(r.body));
+});

@@ -1456,3 +1456,18 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 .liq-empty{padding:16px 18px;margin:0;color:var(--muted,#6d727c)}
 @media(max-width:1100px){.liq-head{grid-template-columns:minmax(0,1fr) auto}.liq-totals{grid-column:1/-1;order:3}.liq-head .row-actions{grid-column:1/-1;order:4;flex-wrap:wrap}}
 @media(max-width:600px){.liq-totals{flex-wrap:wrap}.liq-totals>div{flex:1 1 30%;min-width:0}}
+
+/* v142 · líneas certificadas por Gestoría: verde y bloqueadas */
+.cc-row2.cc-certified{background:#e8f7ee!important;border-color:#a7e3bd!important;box-shadow:inset 4px 0 0 #16a34a!important;cursor:not-allowed}
+.cc-row2.cc-certified .cc-status{opacity:.75}
+.cc-cert{display:inline-block;padding:1px 7px;border-radius:99px;background:#16a34a;color:#fff;font-size:10px;font-weight:800;letter-spacing:.03em;margin-right:4px}
+.liq-table tr.liq-cert>td{background:#e8f7ee!important}
+.liq-table tr.liq-cert>td:first-child{box-shadow:inset 4px 0 0 #16a34a}
+.liq-check{width:34px;height:34px;border-radius:10px;border:1px solid #dfe2e7;background:#fff;display:grid;place-items:center;cursor:pointer;color:#9aa0a8;padding:0}
+.liq-check svg{width:16px;height:16px}
+.liq-check:hover{border-color:#16a34a;color:#16a34a}
+.liq-check.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.liq-table td.liq-act,.liq-table th.liq-act{width:1%;text-align:center;padding-left:8px;padding-right:8px}
+.liq-head .liq-progress{font-size:11.5px;font-weight:700;color:#167a3e;background:#e6f6ec;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.liq-head{grid-template-columns:minmax(0,1fr) auto auto auto auto}
+@media(max-width:1100px){.liq-head{grid-template-columns:minmax(0,1fr) auto auto}}

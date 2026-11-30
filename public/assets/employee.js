@@ -385,9 +385,10 @@ function coordinationPage(){
  const pauseTxt=a=>a.actualPause&&a.actualPause!=='00:00'?a.actualPause.replace(/^0?(\d+):(\d\d)$/,(m,h,mm)=>(+h?h+' h ':'')+(+mm?mm+' min':'')).trim():a.actualPause==='00:00'?'Sin pausa':Number(a.pause||0)?Math.round(Number(a.pause)*60)+' min':'Sin pausa';
  const rateOf=a=>{const v=[a.ratingUniformidad,a.ratingActitud,a.ratingPuntualidad].map(Number).filter(n=>n>0);const n=v.length?v.reduce((x,y)=>x+y,0)/v.length:Number(a.rating||0);return n?(Math.round(n*10)/10).toString().replace('.',','):''};
  const row=a=>{const st=coordStatus(a),ph=coordWorkerPhone(a.workerId),sel=coordSel.has(a.id),r=rateOf(a),diets=Number(a.dietCount||0);
-  return '<div class="cc-row2 cc-r3 st-'+st+(a.checkOut?' st-done':'')+(sel?' selected':'')+'" data-coord-row="'+esc(a.id)+'" aria-selected="'+(sel?'true':'false')+'">'+
-  '<select class="cc-status st-'+st+'" data-coord-status="'+esc(a.id)+'" '+(closed?'disabled':'')+' aria-label="Estado">'+COORD_STATUS.map(([k,l])=>'<option value="'+k+'" '+(st===k?'selected':'')+'>'+l+'</option>').join('')+'</select>'+
-  '<button class="cc-name" data-action="coord-edit" data-id="'+esc(a.id)+'"><strong>'+esc(coordWorkerName(a.workerId))+'</strong><small>'+esc(a.role||'')+'</small></button>'+
+  const lk=closed||a.certified;
+  return '<div class="cc-row2 cc-r3 st-'+st+(a.checkOut?' st-done':'')+(a.certified?' cc-certified':'')+(sel?' selected':'')+'" data-coord-row="'+esc(a.id)+'" aria-selected="'+(sel?'true':'false')+'"'+(a.certified?' title="Línea certificada por Gestoría: bloqueada"':'')+'>'+
+  '<select class="cc-status st-'+st+'" data-coord-status="'+esc(a.id)+'" '+(lk?'disabled':'')+' aria-label="Estado">'+COORD_STATUS.map(([k,l])=>'<option value="'+k+'" '+(st===k?'selected':'')+'>'+l+'</option>').join('')+'</select>'+
+  '<button class="cc-name" data-action="coord-edit" data-id="'+esc(a.id)+'"><strong>'+esc(coordWorkerName(a.workerId))+'</strong><small>'+(a.certified?'<span class="cc-cert">✓ Certificado</span> ':'')+esc(a.role||'')+'</small></button>'+
   '<span class="cc-cell cc-phone">'+(ph?'<a href="tel:'+esc(ph.replace(/[^+\d]/g,''))+'">'+CI.phone+'<span>'+esc(ph)+'</span></a>':'<em>Sin teléfono</em>')+'</span>'+
   '<span class="cc-cell cc-sched"><small>Horario</small><b>'+esc(a.start+'–'+a.end)+'</b></span>'+
   '<span class="cc-cell"><small>Pausa</small><b>'+esc(pauseTxt(a))+'</b></span>'+
@@ -408,8 +409,8 @@ function coordinationPage(){
   '<button data-action="coord-bulk-status" data-id="present" class="cc-ib present" title="Presente" aria-label="Presente">'+CI.check+'</button><button data-action="coord-bulk-status" data-id="contacted" class="cc-ib contacted" title="Contactado" aria-label="Contactado">'+CI.phone+'</button><button data-action="coord-bulk-status" data-id="absent" class="cc-ib absent" title="No presentado" aria-label="No presentado">'+CI.x+'</button><button data-action="coord-bulk-edit" class="cc-ib dark" title="Edición masiva" aria-label="Edición masiva">'+CI.gear+'</button><button data-action="coord-bulk-clear" class="cc-ib ghost" title="Quitar selección" aria-label="Quitar selección">'+CI.close+'</button></div></div>':'')+
  '</div>';
  document.querySelectorAll('[data-coord-status]').forEach(el=>el.onchange=()=>coordSetStatus([el.dataset.coordStatus],el.value));
- if(!closed){document.querySelectorAll('[data-coord-row]').forEach(el=>el.onclick=ev=>{if(ev.target.closest('a,button,select,input,label,textarea'))return;const id=el.dataset.coordRow;coordSel.has(id)?coordSel.delete(id):coordSel.add(id);coordinationPage()});
- document.querySelectorAll('[data-coord-group]').forEach(el=>el.onclick=()=>{const ids=visible.filter(a=>coordShiftKey(a)===el.dataset.coordGroup).map(a=>a.id),on=ids.every(id=>coordSel.has(id));ids.forEach(id=>on?coordSel.delete(id):coordSel.add(id));coordinationPage()});}
+ if(!closed){document.querySelectorAll('[data-coord-row]').forEach(el=>el.onclick=ev=>{if(ev.target.closest('a,button,select,input,label,textarea'))return;const id=el.dataset.coordRow;if(el.classList.contains('cc-certified')){notice('Línea certificada por Gestoría: no se puede modificar.');return;}coordSel.has(id)?coordSel.delete(id):coordSel.add(id);coordinationPage()});
+ document.querySelectorAll('[data-coord-group]').forEach(el=>el.onclick=()=>{const ids=visible.filter(a=>coordShiftKey(a)===el.dataset.coordGroup&&!a.certified).map(a=>a.id),on=ids.every(id=>coordSel.has(id));ids.forEach(id=>on?coordSel.delete(id):coordSel.add(id));coordinationPage()});}
 }
 function coordCloseModal(k){
  const e=coordEntries().find(x=>x.key===k);if(!e)return;
@@ -420,7 +421,8 @@ function coordCloseModal(k){
  '<div class="ccm-actions"><span></span><div><button type="button" class="ccm-link" data-action="modal-close-x">Cancelar</button>'+(open.length?'':'<button class="primary" data-action="coord-close-confirm" data-id="'+esc(k)+'">Cerrar día</button>')+'</div></div></div>');
 }
 async function coordSend(ids,changes,msg){
- const rows=ids.map(id=>coordRoster().find(x=>x.id===id)).filter(Boolean);if(!rows.length)return;
+ const all=ids.map(id=>coordRoster().find(x=>x.id===id)).filter(Boolean),rows=all.filter(a=>!a.certified);
+ if(all.length&&!rows.length){notice('Línea certificada por Gestoría: no se puede modificar.');return;}if(!rows.length)return;
  try{
   if(rows.length===1)await api('coord-update',{id:rows[0].id,revision:rows[0].revision,changes});
   else await api('coord-bulk',{items:rows.map(a=>({id:a.id,revision:a.revision})),changes});
@@ -434,7 +436,7 @@ function starRow(k,l,v){return '<div class="cc-rate"><strong>'+l+'</strong><div 
 function bindStars(root,draft){root.querySelectorAll('.cc-starbar').forEach(bar=>bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=bar.dataset.star,v=Number(b.dataset.v);draft[k]=draft[k]===v?0:v;bar.querySelectorAll('button').forEach(x=>x.classList.toggle('on',Number(x.dataset.v)<=draft[k]));}))}
 function coordEditModal(id){
  const a=coordRoster().find(x=>x.id===id);if(!a)return;
- const e=coordEntries().find(x=>x.serviceId===a.serviceId&&x.date===a.date),closed=e?coordDayClosed(e):false;
+ const e=coordEntries().find(x=>x.serviceId===a.serviceId&&x.date===a.date),closed=(e?coordDayClosed(e):false)||Boolean(a.certified);
  const name=coordWorkerName(a.workerId),draft={};STAR_KEYS.forEach(([k])=>draft[k]=Number(a[k]||0));
  const pauseLbl=Number(a.pause||0)?(Number(a.pause)*60)+' min':'SIN PAUSA';
  modal(name,'<div class="ccm"><p class="ccm-sub">'+esc((a.role||'')+' · '+(a.serviceType||'')+' · '+human(a.date))+'</p>'+

@@ -146,6 +146,7 @@ async function requireCrewHead(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Crew Control es exclusivo del Crew Head asignado.',403);
  if(!isCrewDay(await crewHeadDays(db,actor),a))fail('Solo el Crew Head asignado a este servicio y día puede modificarlo.',403);
  if(await crewDayClosed(db,a))fail('Este día ya está cerrado por el Crew Head. Pide que se reabra.',409);
+ if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
 }
 /* v52 · fichaje por geolocalización: solo si eres el coordinador de tu bloque (o Crew Head de ese día)
    o si tu bloque no tiene coordinador, aunque haya Crew Head. */
@@ -170,6 +171,7 @@ async function coordinatesService(db,actor,serviceId){
 async function requireCoordinatorEdit(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Solo coordinadores trabajadores.',403);
  await canCoordinateAssignment(db,actor,a);
+ if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
  if(await crewDayClosed(db,a))fail('Este día ya está cerrado. Pide que se reabra.',409);
  if((await rows(db,'coordClosures')).some(c=>!c.archived&&c.closedBy===actor.id&&c.assignmentIds.includes(a.id)))fail('Ya cerraste la coordinación de este día. Pide que se reabra.',409);
 }
@@ -294,7 +296,7 @@ async function view(db,actor){
   const allUsers=await rows(db,'users'),allWorkersRaw=await rows(db,'workers');
   const crewDays=await crewHeadDays(db,actor),blockCrewDay=b=>datesBetween(b.date,b.endDate||b.date).some(d=>crewDays.has(b.serviceId+'|'+d));
   const coordinatorBlocks=actor.role==='manager'?[]:allBlocks.filter(b=>!b.archived&&(ownAssignedServices.has(b.serviceId)||ownBlockIds.has(b.id)||blockCrewDay(b))).map(b=>({id:b.id,serviceId:b.serviceId,date:b.date,endDate:b.endDate,start:b.start,end:b.end,serviceType:b.serviceType,team:b.team,placeId:b.placeId,revision:b.revision,own:ownBlockIds.has(b.id),lead:blockCrewDay(b),operators:allOperators.filter(o=>o.blockId===b.id&&!o.archived).map(o=>({id:o.id,userId:o.userId,kind:o.kind,revision:o.revision}))}));
-  const coordinatorRoster=actor.role==='manager'?[]:(await rows(db,'assignments')).filter(a=>!a.archived&&a.status!=='rejected'&&(ownAssignedServices.has(a.serviceId)||assignedSlots.has(a.orderLineId)||isCrewDay(crewDays,a))).map(a=>{const slot=allSlots.find(l=>l.id===a.orderLineId);return {id:a.id,serviceId:a.serviceId,workerId:a.workerId,role:a.role,categoryId:a.categoryId||'',crew:isCrewDay(crewDays,a),team:a.team,placeId:a.placeId,date:a.date,start:a.start,endDate:a.endDate,end:a.end,blockId:slot?.blockId||'',serviceType:slot?.serviceType||'',status:a.status,contacted:a.contacted===true,vestColor:a.vestColor||'',dietCount:a.dietCount??0,pauseScheduledHours:a.pauseScheduledHours??0,rating:a.rating??0,pauseStart:a.pauseStart||'',pauseEnd:a.pauseEnd||'',checkIn:a.checkIn,checkOut:a.checkOut,noShow:a.noShow===true,actualHours:a.actualHours??null,hours:a.hours,pause:a.pause||0,actualPause:a.actualPause||'',ratingUniformidad:a.ratingUniformidad||0,ratingActitud:a.ratingActitud||0,ratingPuntualidad:a.ratingPuntualidad||0,coordNotes:a.coordNotes||'',revision:a.revision}});
+  const coordinatorRoster=actor.role==='manager'?[]:(await rows(db,'assignments')).filter(a=>!a.archived&&a.status!=='rejected'&&(ownAssignedServices.has(a.serviceId)||assignedSlots.has(a.orderLineId)||isCrewDay(crewDays,a))).map(a=>{const slot=allSlots.find(l=>l.id===a.orderLineId);return {id:a.id,serviceId:a.serviceId,workerId:a.workerId,role:a.role,categoryId:a.categoryId||'',certified:Boolean(a.certifiedAt),crew:isCrewDay(crewDays,a),team:a.team,placeId:a.placeId,date:a.date,start:a.start,endDate:a.endDate,end:a.end,blockId:slot?.blockId||'',serviceType:slot?.serviceType||'',status:a.status,contacted:a.contacted===true,vestColor:a.vestColor||'',dietCount:a.dietCount??0,pauseScheduledHours:a.pauseScheduledHours??0,rating:a.rating??0,pauseStart:a.pauseStart||'',pauseEnd:a.pauseEnd||'',checkIn:a.checkIn,checkOut:a.checkOut,noShow:a.noShow===true,actualHours:a.actualHours??null,hours:a.hours,pause:a.pause||0,actualPause:a.actualPause||'',ratingUniformidad:a.ratingUniformidad||0,ratingActitud:a.ratingActitud||0,ratingPuntualidad:a.ratingPuntualidad||0,coordNotes:a.coordNotes||'',revision:a.revision}});
   /* v118 · puestos sin cubrir de lo que coordina (Coordinación y Crew Control): categoría y horario, sin nombre ni teléfono. */
   const takenLines=actor.role==='manager'?new Set():new Set((await rows(db,'assignments')).filter(a=>!a.archived&&a.status!=='rejected').map(a=>a.orderLineId).filter(Boolean));
   const coordinatorVacancies=actor.role==='manager'?[]:(()=>{return allSlots.filter(l=>!l.archived&&l.status!=='cancelled'&&!takenLines.has(l.id)&&(ownAssignedServices.has(l.serviceId)||assignedSlots.has(l.id)||datesBetween(l.date,l.endDate||l.date).some(d=>crewDays.has(l.serviceId+'|'+d)))).map(l=>({id:l.id,serviceId:l.serviceId,blockId:l.blockId||'',date:l.date,endDate:l.endDate,start:l.start,end:l.end,role:l.role,serviceType:l.serviceType,reserve:!!l.reserve}));})();
@@ -1722,7 +1724,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='qr-redeem'){
     if(actor.role==='worker'||actor.role==='coordinator'){const ticket=await db.get('office/qr/'+b.qrHash);if(!ticket)fail('QR no válido o caducado.',409);const assignment=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,assignment);}
     const ticket=await db.get('office/qr/'+b.qrHash);if(!ticket||ticket.expires<Date.now())fail('QR caducado, utilizado o sustituido. Genera uno nuevo.',409);
-    const a=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,a);await canService(db,actor,a.serviceId);const service=await record(db,'services',a.serviceId);
+    const a=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,a);await canService(db,actor,a.serviceId);const service=await record(db,'services',a.serviceId);if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
     if(a.archived||service.archived||['completed','cancelled'].includes(service.status))fail('Servicio no disponible.',409);
     const effectivePlace=a.placeId?await db.get(key('servicePlaces',a.placeId)):null;
     validateGeofence(effectivePlace?.lat!=null?{venueLat:effectivePlace.lat,venueLng:effectivePlace.lng,radiusMeters:effectivePlace.radiusMeters}:service,b);
@@ -1907,6 +1909,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='clock'){
     const a=await record(db,'assignments',b.id);revision(a,b);const s=await record(db,'services',a.serviceId);
     if(a.archived||s.archived||['cancelled','completed'].includes(s.status))fail('El servicio no admite fichajes.',409);
+    if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
      if(actor.role!=='manager'&&actor.workerId===a.workerId&&b.mode==='geo'){
       if(!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);
       if(b.latitude==null||b.longitude==null)fail('Activa la ubicación para fichar por geolocalización.',403);
@@ -1932,6 +1935,17 @@ export function createOfficeApi(storage,env={},ctx=null){
      const stamp=now();for(const a of (await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&a.settlementStatus==='confirmed'))await db.put(key('assignments',a.id),{...a,settlementStatus:'',reopenedAt:stamp,revision:a.revision+1,updatedAt:stamp});
      await db.put(key('services',s.id),{...s,settlementStatus:'reopened',reopenedAt:stamp,reopenedBy:actor.name,revision:s.revision+1,updatedAt:stamp});
      await audit(db,actor,'settlement-reopen','services',s.id,text(b.reason,300));return {};
+   }
+   /* v142 · certificar líneas sueltas (trabajador y turno): quedan bloqueadas para Crew Control y coordinación. */
+   if(op==='line-certify'){
+     managerOnly(actor);const ids=Array.isArray(b.ids)?b.ids.map(String):[];if(!ids.length||ids.length>300)fail('Selecciona entre 1 y 300 líneas.');
+     const on=b.certified!==false,stamp=now(),out=[];
+     for(const id of ids){const a=await record(db,'assignments',id);if(a.archived)continue;
+      if(on&&!a.certifiedAt&&a.checkIn&&!a.checkOut&&!a.noShow)fail('Hay una línea con el fichaje abierto: ciérralo antes de certificarla.',409);
+      if(on===Boolean(a.certifiedAt))continue;
+      const v={...a,certifiedAt:on?stamp:'',certifiedBy:on?actor.id:'',revision:a.revision+1,updatedAt:stamp};await db.put(key('assignments',a.id),v);out.push(v);
+      await audit(db,actor,on?'line-certify':'line-uncertify','assignments',a.id);}
+     return {records:out};
    }
    if(op==='settlement-confirm'){
      managerOnly(actor);const s=await record(db,'services',b.serviceId);revision(s,b);
