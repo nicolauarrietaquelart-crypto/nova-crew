@@ -63,13 +63,17 @@ const time = s => {if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))fail('Hora incorrecta
 const loginName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ñ/g,'n').replace(/[^a-z0-9]/g,'');
 const titleName=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase().split(' ').map((w,i)=>i>0&&['de','del','la','las','los','y','i'].includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
 const cleanUser = u => {const {passwordHash,salt,iterations,...safe}=u;return {...safe,role:safe.role==='coordinator'?'worker':safe.role};};
-const cookie = v => `__Host-nova_session=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${v?2592000:0}`;
+const cookie = v => `__Host-nova_session=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${v?34560000:0}`;
 const reply = (data,status=200,headers={}) => new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers}});
 async function passwordHash(password,salt,iterations=100000){const k=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations,hash:'SHA-256'},k,256));}
 async function passwordFields(password){if(typeof password!=='string'||password.length<12||password.length>128)fail('La contraseña debe tener entre 12 y 128 caracteres.');const salt=random();return {salt,iterations:100000,passwordHash:await passwordHash(password,salt)};}
 const managerOnly = actor => {if(actor.role!=='manager')fail('Se requiere acceso de gestor.',403);};
 const key = (kind,id) => `office/${kind}/${id}`;
-const SESSION_IDLE=12*3600000,SESSION_MAX=30*86400000;
+/* v135 · la sesión no caduca mientras se use: dura 400 días y se renueva sola; solo se sale con «Cerrar sesión», cambio de contraseña o baja. */
+/* v135 · documentación que cada trabajador sube en NOVA Crew */
+export const WORKER_DOCS=[['empresa','DOCUMENTOS DE EMPRESA',[['normativa','Aceptación Normativa Interna PW'],['banco','Certificado cuenta bancaria'],['confidencialidad','Cláusula de confidencialidad'],['gpdr','Comunicación GPDR'],['dni','Documento de Identidad'],['m145','Formulario Modelo 145']]],['prl','PRL',[['carnet','Carnet de Conducir'],['puntos','Certificado puntos Carnet de Conducir'],['dip-conduccion','DIPLOMA CONDUCCIÓN Y SEGURIDAD'],['dip-alimentos','DIPLOMA MANIPULADOR ALIMENTOS'],['dip-prl','DIPLOMA PRL EVENTOS'],['medico','Informe Aptitud Revisión Medica'],['circulacion','Permiso Circulación Vehículo'],['vs','Registro Aceptación/Renuncia VS'],['epi','Registro entrega EPI Basico'],['info-prl','Registro Entrega Información PRL'],['seg-ocupantes','Seguro de ocupantes'],['seg-vehiculo','Seguro Vehículo']]]];
+const WORKER_DOC=new Map(WORKER_DOCS.flatMap(([g,,items])=>items.map(([k,l])=>[k,{group:g,label:l}])));
+const SESSION_IDLE=400*86400000,SESSION_MAX=Infinity;
 const rows = async (db,kind) => [...(await db.list({prefix:`office/${kind}/`})).values()];
 const record = async (db,kind,id) => {const r=await db.get(key(kind,id));if(!r)fail('Registro no encontrado.',404);return r;};
 const revision = (old,input) => {if(old&&Number(input.revision)!==old.revision)fail('Otro dispositivo ha actualizado este registro. Recarga y revisa los cambios.',409);};
@@ -265,7 +269,8 @@ function publicAssignment(a,actor){
 }
 async function view(db,actor){
  const serviceScope=await scope(db,actor);const allServices=await rows(db,'services');
- const services=allServices.filter(s=>!serviceScope||serviceScope.has(s.id)).map(s=>{if(actor.role==='manager')return s;const {clientId,notes,...safe}=s;return safe;});
+ const clientNames=actor.role==='manager'?null:new Map((await rows(db,'clients')).map(c=>[c.id,c.name]));
+ const services=allServices.filter(s=>!serviceScope||serviceScope.has(s.id)).map(s=>{if(actor.role==='manager')return s;const {clientId,notes,...safe}=s;return {...safe,clientName:clientNames.get(clientId)||''};});
  let assignments=(await rows(db,'assignments')).filter(a=>(!serviceScope||serviceScope.has(a.serviceId))&&(actor.role==='manager'||a.workerId===actor.workerId));
  const workerIds=new Set(assignments.map(a=>a.workerId));
  const workers=(await rows(db,'workers')).filter(w=>actor.role==='manager'||w.id===actor.workerId).map(w=>actor.role==='manager'?w:{id:w.id,name:w.name,phone:w.phone,email:w.email,specialty:w.specialty,contractType:w.contractType||'eventual',revision:w.revision});
@@ -630,7 +635,7 @@ export function createOfficeApi(storage,env={},ctx=null){
  }
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}/* v88 · sesión deslizante: caduca tras 12 h sin uso (máximo 30 días), para no echar al gestor a mitad de trabajo. */
-  if(s.expires-Date.now()<SESSION_IDLE-3600000&&Date.now()-(s.createdAt||0)<SESSION_MAX){try{await storage.put(k,{...s,expires:Date.now()+SESSION_IDLE,createdAt:s.createdAt||Date.now()});}catch{}}
+  if(s.expires-Date.now()<SESSION_IDLE-86400000&&Date.now()-(s.createdAt||0)<SESSION_MAX){try{await storage.put(k,{...s,expires:Date.now()+SESSION_IDLE,createdAt:s.createdAt||Date.now()});}catch{}}
   return {actor:u,sessionKey:k};}
  async function session(u){const token=random();await storage.put('office/session/'+await digest(token),{userId:u.id,version:u.version,expires:Date.now()+SESSION_IDLE,createdAt:Date.now()});return reply({ok:true,user:cleanUser(u)},200,{'set-cookie':cookie(token)});}
  /* v90 · alarma del Durable Object: recordatorios de urgentes cada 2 minutos mientras sigan sin cubrir. */
@@ -757,7 +762,8 @@ export function createOfficeApi(storage,env={},ctx=null){
     if(op==='document'){
     const d=await record(storage,'documents',url.searchParams.get('id'));if(actor.role!=='manager'){const shared=d.shareWithStaff&&actor.workerId&&(await rows(storage,'assignments')).some(a=>a.serviceId===d.serviceId&&a.workerId===actor.workerId&&!a.archived&&a.status!=='rejected');if(!actor.workerId||(d.workerId!==actor.workerId&&!shared))fail('No tienes acceso a este documento.',403);}
     const chunks=[];for(let i=0;i<d.chunks;i++){const s=await storage.get(`office/file/${d.id}/${i}`);if(typeof s!=='string')fail('Documento incompleto.',500);chunks.push(s);}const bytes=Uint8Array.from(atob(chunks.join('')),c=>c.charCodeAt(0));
-    return new Response(bytes,{headers:{'content-type':'application/octet-stream','content-disposition':`attachment; filename*=UTF-8''${encodeURIComponent(d.name)}`,'cache-control':'no-store','x-content-type-options':'nosniff'}});
+    const inline=url.searchParams.get('view')==='1',ct=/\.pdf$/i.test(d.name)?'application/pdf':/\.png$/i.test(d.name)?'image/png':/\.jpe?g$/i.test(d.name)?'image/jpeg':'application/octet-stream';
+    return new Response(bytes,{headers:{'content-type':inline?ct:'application/octet-stream','content-disposition':`${inline&&ct!=='application/octet-stream'?'inline':'attachment'}; filename*=UTF-8''${encodeURIComponent(d.name)}`,'cache-control':'no-store','x-content-type-options':'nosniff'}});
    }
    if(op==='backup'){managerOnly(actor);return reply({version:1,exportedAt:now(),data:await view(storage,actor)});}
    fail('Ruta no encontrada.',404);
@@ -2034,15 +2040,16 @@ export function createOfficeApi(storage,env={},ctx=null){
    }
    if(op==='document-upload'||op==='employee-document-upload'){
     const personal=op==='employee-document-upload';
+    const dk=personal&&b.docKey?WORKER_DOC.get(String(b.docKey)):null;if(personal&&b.docKey&&!dk)fail('Tipo de documento desconocido.');if(dk)b.type=b.docKey==='dni'?'identity':b.docKey==='medico'?'medical':dk.group==='prl'?'training':'other';
     if(personal){if(!actor.workerId)fail('No tienes ficha de trabajador.',403);if(!['identity','training','medical','other','justification'].includes(b.type))fail('El trabajador no puede publicar contratos como documentos oficiales.',403);}
     else managerOnly(actor);
     const workerId=personal?actor.workerId:text(b.workerId),clientId=personal?'':text(b.clientId),serviceId=personal?'':text(b.serviceId);
     if(workerId)await record(db,'workers',workerId);if(clientId)await record(db,'clients',clientId);if(serviceId)await record(db,'services',serviceId);
     const content=String(b.content||'');if(!/^[A-Za-z0-9+/]+={0,2}$/.test(content)||content.length%4!==0)fail('Archivo incorrecto.');const size=atob(content).length;if(size>5*1024*1024||size<1)fail('El archivo debe ocupar entre 1 byte y 5 MB.');
     if(!personal&&(text(b.type)||'contract')==='contract'&&b.periodStart&&b.periodEnd&&date(b.periodEnd)<date(b.periodStart))fail('El fin del contrato es anterior al inicio.');
-    const name=required(b.name,'el nombre de archivo').replace(/[\r\n/\\]/g,'_');if(!/\.(pdf|png|jpg|jpeg)$/i.test(name))fail('Sube un PDF, PNG o JPEG.');const bytes=atob(content.slice(0,Math.min(content.length,80)));
+    let name=required(b.name,'el nombre de archivo').replace(/[\r\n/\\]/g,'_');if(dk){const ext=(name.match(/\.(pdf|png|jpe?g)$/i)||[''])[0].toLowerCase();name=dk.label.replace(/[\r\n/\\]/g,'-')+ext;}if(!/\.(pdf|png|jpg|jpeg)$/i.test(name))fail('Sube un PDF, PNG o JPEG.');const bytes=atob(content.slice(0,Math.min(content.length,80)));
     if((/\.pdf$/i.test(name)&&!bytes.startsWith('%PDF-'))||(/\.png$/i.test(name)&&!bytes.startsWith('\x89PNG'))||(/\.jpe?g$/i.test(name)&&!bytes.startsWith('\xff\xd8\xff')))fail('El contenido no corresponde al tipo de archivo.');
-    const id=uid(),chunks=Math.ceil(content.length/60000);for(let i=0;i<chunks;i++)await db.put(`office/file/${id}/${i}`,content.slice(i*60000,(i+1)*60000));const d={id,name,size,chunks,workerId,clientId,serviceId,shareWithStaff:!personal&&!!serviceId&&!workerId&&(b.shareWithStaff===true||b.shareWithStaff==='on'),type:personal?text(b.type):(text(b.type)||'contract'),expires:b.expires?date(b.expires):'',...(!personal&&(text(b.type)||'contract')==='contract'?{contractKind:text(b.contractKind,80),periodStart:b.periodStart?date(b.periodStart):'',periodEnd:b.periodEnd?date(b.periodEnd):''}:{}),notes:text(b.notes,2000),source:personal?'employee':'manager',createdAt:now(),createdBy:actor.id,revision:1};await db.put(key('documents',id),d);await audit(db,actor,'upload','documents',id);return {record:d};
+    const id=uid(),chunks=Math.ceil(content.length/60000);for(let i=0;i<chunks;i++)await db.put(`office/file/${id}/${i}`,content.slice(i*60000,(i+1)*60000));const d={id,name,size,chunks,workerId,clientId,serviceId,shareWithStaff:!personal&&!!serviceId&&!workerId&&(b.shareWithStaff===true||b.shareWithStaff==='on'),type:personal?text(b.type):(text(b.type)||'contract'),expires:b.expires?date(b.expires):'',...(!personal&&(text(b.type)||'contract')==='contract'?{contractKind:text(b.contractKind,80),periodStart:b.periodStart?date(b.periodStart):'',periodEnd:b.periodEnd?date(b.periodEnd):''}:{}),notes:text(b.notes,2000),...(dk?{docKey:String(b.docKey),docGroup:dk.group}:{}),source:personal?'employee':'manager',createdAt:now(),createdBy:actor.id,revision:1};await db.put(key('documents',id),d);await audit(db,actor,'upload','documents',id);return {record:d};
    }
    fail('Operación desconocida.',404);
   });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);return reply({ok:true,...result});
