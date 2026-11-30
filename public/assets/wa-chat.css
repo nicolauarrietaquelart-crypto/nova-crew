@@ -275,3 +275,5 @@ input::placeholder,textarea::placeholder{-webkit-text-fill-color:#9aa0a8;color:#
 .wa-rb-in b{display:block;font-size:12px;color:#d9600a}
 .wa-rb-in span{display:block;font-size:12.5px;color:#3b3f46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wa-rb-x{width:28px;height:28px;border:0;border-radius:8px;background:#f3f4f6;font-size:17px;cursor:pointer;flex:none}
+/* v138 · en la app de Android no se ofrecen instalar la web ni avisos del navegador */
+html.nova-native #nova-np,html.nova-native .install-banner,html.nova-native .nb-push{display:none!important}

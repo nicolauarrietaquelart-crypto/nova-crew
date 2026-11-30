@@ -692,7 +692,11 @@ export function createOfficeApi(storage,env={},ctx=null){
   }
   try{await oneOffAvailability();}catch(e){oneOffDone=false;}
   try{await oneOffOfficeCats();}catch(e){officeCatsDone=false;}
-  let {actor,sessionKey}=await auth(req);
+  /* v138 · enlace de un solo uso (5 min) para abrir un documento o adjunto fuera de la app (visor del móvil). */
+  if(req.method==='GET'&&op==='file'){const k=String(url.searchParams.get('k')||'');if(!/^[a-f0-9]{64}$/.test(k))fail('Enlace no válido.',404);const l=await storage.get('office/filelink/'+await digest(k));if(!l||l.exp<Date.now())fail('El enlace ha caducado. Vuelve a abrir el archivo desde la app.',410);
+   const inner=new Request(url.origin+'/api/office/'+l.target,{method:'GET'});inner.__linkUser=l.userId;return handle(inner);}
+  let {actor,sessionKey}=req.__linkUser?{actor:await (async()=>{const u=await storage.get(key('users',req.__linkUser));if(!u?.active)fail('La cuenta ya no está activa.',401);return u;})(),sessionKey:''}:await auth(req);
+  if(op==='file-link'&&req.method==='POST'){const t=String(b.target||'');if(!/^(document|chat-file)\?id=[A-Za-z0-9_-]{1,80}(&view=1)?$/.test(t))fail('Archivo no válido.');const k=random();await storage.put('office/filelink/'+await digest(k),{userId:actor.id,target:t,exp:Date.now()+300000});return reply({ok:true,url:url.origin+'/api/office/file?k='+k});}
   /* v114 · «Modo trabajador»: un usuario de oficina con ficha de trabajador usa NOVA Crew con su misma cuenta.
      NOVA Crew envía x-nova-mode: worker y aquí actúa con permisos de trabajador (nunca más permisos). */
   /* v118 · Crew Control (también la parte original, que no envía la cabecera) usa siempre la ficha de trabajador del gestor. */
