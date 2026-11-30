@@ -1,5 +1,9 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v133
+
+- Pantalla de acceso más limpia: quitados el texto de «un solo acceso» y las etiquetas Office · Crew · Clientes.
+
 ## Novedades v132
 
 - Acceso único: un solo inicio de sesión para Office, Crew y Clientes en /entrar. Cada persona entra con su usuario y va directa a su área (gestor → Office, trabajador → Crew, cliente → Clientes). Las tres apps llevan ahí cuando no hay sesión, y «Cerrar sesión» vuelve ahí.
