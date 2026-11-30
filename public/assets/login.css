@@ -1,0 +1,44 @@
+/* v132 · Acceso único de NOVA · pensado primero para el móvil */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#f6f7f9}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#15171b;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+a{color:inherit}
+.nl{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+ padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));
+ background:radial-gradient(120% 60% at 50% -10%,#ffe7d2 0%,rgba(255,231,210,0) 60%),#f6f7f9}
+.nl-brand{display:flex;align-items:center;gap:10px}
+.nl-brand b{font-size:22px;letter-spacing:.08em;font-weight:800}
+.nl-brand small{font-size:10.5px;font-weight:800;letter-spacing:.18em;color:#ff7a1a;margin-left:2px}
+.nl-logo{position:relative;width:44px;height:44px;border-radius:13px;background:#ff7a1a;color:#15171b;display:grid;place-items:center;font-weight:900;font-size:24px;box-shadow:0 8px 20px rgba(255,122,26,.35)}
+.nl-logo i{position:absolute;right:8px;bottom:9px;width:7px;height:7px;border-radius:50%;background:#fff}
+.nl-card{width:100%;max-width:420px;background:#fff;border:1px solid #eceef1;border-radius:28px;padding:28px 22px 22px;box-shadow:0 20px 50px rgba(17,19,23,.08)}
+.nl-card h1{margin:0;font-size:28px;letter-spacing:-.02em;line-height:1.1}
+.nl-sub{margin:8px 0 14px;color:#6b7078;font-size:14.5px;line-height:1.45}
+.nl-areas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.nl-areas span{font-size:11.5px;font-weight:800;letter-spacing:.04em;padding:5px 10px;border-radius:99px;background:#fff3e8;color:#d9600a}
+.nl-note{background:#f3f4f6;border-radius:14px;padding:10px 12px;font-size:13.5px;color:#3b3f46;margin-bottom:14px}
+.nl-field{display:block;margin-bottom:14px}
+.nl-field>span{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:#3b3f46}
+.nl-field input{width:100%;height:54px;border:1.5px solid #e3e5e9;border-radius:16px;background:#fbfbfc;padding:0 16px;font-size:17px;outline:none;transition:border-color .15s,box-shadow .15s,background .15s;-webkit-appearance:none;appearance:none}
+.nl-field input:focus{border-color:#ff7a1a;background:#fff;box-shadow:0 0 0 4px rgba(255,122,26,.14)}
+.nl-pass{position:relative}
+.nl-pass input{padding-right:54px}
+.nl-pass button{position:absolute;right:6px;top:6px;width:42px;height:42px;border:0;border-radius:12px;background:transparent;color:#8a8f98;display:grid;place-items:center;cursor:pointer}
+.nl-pass button svg{width:21px;height:21px}
+.nl-pass button.on{color:#ff7a1a}
+.nl-error{background:#fff1f0;border:1px solid #ffd1cc;color:#b42318;border-radius:14px;padding:10px 12px;font-size:14px;margin:2px 0 12px}
+.nl-btn{width:100%;height:56px;border:0;border-radius:18px;background:#ff7a1a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 10px 24px rgba(255,122,26,.3);display:grid;place-items:center;margin-top:4px;-webkit-tap-highlight-color:transparent}
+.nl-btn:active{transform:translateY(1px)}
+.nl-btn:disabled{opacity:.75;cursor:default}
+.nl-btn.busy span{display:none}
+.nl-btn.busy::after{content:'';width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.45);border-top-color:#fff;animation:nlspin .8s linear infinite}
+@keyframes nlspin{to{transform:rotate(360deg)}}
+.nl-foot{margin-top:18px;text-align:center;font-size:13.5px;color:#6b7078;display:grid;gap:8px}
+.nl-foot a{text-decoration:none}.nl-foot a b{color:#d9600a}
+.nl-foot p{margin:0;font-size:12.5px;color:#8a8f98}
+@media (max-width:480px){
+ .nl{justify-content:flex-start;padding-top:calc(36px + env(safe-area-inset-top,0px))}
+ .nl-card{border-radius:24px;padding:24px 18px 18px;box-shadow:0 12px 34px rgba(17,19,23,.07)}
+}
+@media (prefers-reduced-motion:reduce){.nl-btn.busy::after{animation:none}}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no,date=no,email=no,address=no">
+<meta name="theme-color" content="#f6f7f9">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<title>Entrar · NOVA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/assets/login.css?v=nova-crew-v132-20261130">
+</head>
+<body>
+<main class="nl">
+ <header class="nl-brand"><span class="nl-logo">N<i></i></span><b>NOVA</b><small>PENNY WISE</small></header>
+ <section class="nl-card" aria-labelledby="nl-title">
+  <h1 id="nl-title">Hola de nuevo</h1>
+  <p class="nl-sub">Un solo acceso para todo NOVA. Entra con tu usuario y te llevamos a tu área.</p>
+  <div class="nl-areas" aria-hidden="true"><span>Office</span><span>Crew</span><span>Clientes</span></div>
+  <div class="nl-note" id="nl-note" hidden></div>
+  <form id="nl-form" novalidate>
+   <label class="nl-field"><span>Usuario</span><input name="username" id="nl-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" required enterkeyhint="next"></label>
+   <label class="nl-field"><span>Contraseña</span><div class="nl-pass"><input name="password" id="nl-pass" type="password" autocomplete="current-password" required enterkeyhint="go"><button type="button" id="nl-eye" aria-label="Mostrar contraseña" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+   <div class="nl-error" id="nl-error" role="alert" hidden></div>
+   <button class="nl-btn" type="submit" id="nl-submit"><span>Entrar</span></button>
+  </form>
+  <div class="nl-foot">
+   <a href="/cliente#registro">¿Eres una empresa nueva? <b>Crea tu cuenta de cliente</b></a>
+   <p>¿Has olvidado la contraseña? Pídela a tu gestor de NOVA.</p>
+  </div>
+ </section>
+</main>
+<script src="/assets/login.js?v=nova-crew-v132-20261130"></script>
+</body></html>

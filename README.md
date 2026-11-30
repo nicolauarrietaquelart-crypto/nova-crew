@@ -1,5 +1,10 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v132
+
+- Acceso único: un solo inicio de sesión para Office, Crew y Clientes en /entrar. Cada persona entra con su usuario y va directa a su área (gestor → Office, trabajador → Crew, cliente → Clientes). Las tres apps llevan ahí cuando no hay sesión, y «Cerrar sesión» vuelve ahí.
+- Pantalla de acceso nueva pensada para el móvil: campos grandes, botón para ver la contraseña, recuerda el último usuario y enlace para que una empresa nueva cree su cuenta de cliente.
+
 ## Novedades v131
 
 - NOVA Clientes en el móvil: el menú cabe entero en la pantalla del iPhone y el botón «Cerrar sesión» (con icono) siempre queda visible debajo de guardia.
