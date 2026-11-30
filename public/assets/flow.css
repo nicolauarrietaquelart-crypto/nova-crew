@@ -1471,3 +1471,40 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 .liq-head .liq-progress{font-size:11.5px;font-weight:700;color:#167a3e;background:#e6f6ec;border-radius:99px;padding:3px 10px;white-space:nowrap}
 .liq-head{grid-template-columns:minmax(0,1fr) auto auto auto auto}
 @media(max-width:1100px){.liq-head{grid-template-columns:minmax(0,1fr) auto auto}}
+
+/* v143 · liquidación agrupada: día › tipo de servicio › turno */
+.liq-body{padding:14px;display:grid;gap:14px;background:#f7f8fa}
+.liq-fold>summary{cursor:pointer;list-style:none;padding:10px 18px;font-size:12.5px;font-weight:700;color:#5b616b;border-bottom:1px solid #eceef1}
+.liq-fold>summary::-webkit-details-marker{display:none}.liq-fold>summary::before{content:'▸ ';color:#ff7a1a}.liq-fold[open]>summary::before{content:'▾ '}
+.liq-day{border:1px solid #e3e6ea;border-radius:16px;background:#fff;overflow:hidden}
+.liq-day-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#15171b;color:#fff}
+.liq-day-h strong{font-size:14px}.liq-day-h>span{font-size:12px;color:#b9bec7}
+.liq-mini{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:#eef3fd;color:#2358c7;white-space:nowrap}.liq-mini em{font-style:normal;font-weight:600;opacity:.75;margin-right:3px}
+.liq-mini.c{background:#fff3e8;color:#b45200}
+.liq-day-h .liq-mini:first-of-type{margin-left:auto}
+.liq-type{margin:12px;border:1px solid #eceef1;border-radius:14px;overflow:hidden}
+.liq-type-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;background:#fff7ef;border-bottom:1px solid #f3e2d2}
+.liq-type-h b{font-size:12.5px;letter-spacing:.06em;color:#b45200}.liq-type-h>span{font-size:12px;color:#7b818b}
+.liq-type-h .liq-mini:first-of-type{margin-left:auto}
+.liq-shift+.liq-shift{border-top:6px solid #f4f5f7}
+.liq-shift-h{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#fafafb;border-bottom:1px solid #eceef1;font-size:12.5px}
+.liq-shift-h svg{width:15px;height:15px;color:#ff7a1a}.liq-shift-h span{color:#7b818b}
+.liq-shift .table-wrap{border:0!important;margin:0!important;border-radius:0!important}
+.liq-diet-sel{appearance:none;-webkit-appearance:none;border:1px solid transparent;border-radius:99px;padding:3px 22px 3px 10px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;background-repeat:no-repeat;background-position:right 7px center;background-size:9px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23666' stroke-width='1.5'/%3E%3C/svg%3E")}
+.liq-diet-sel.yes{background-color:#e6f6ec;color:#167a3e}.liq-diet-sel.no{background-color:#f1f2f4;color:#8a8f98}
+.liq-diet-sel:hover{border-color:#cfd3d9}
+.liq-acts{display:flex;gap:5px;justify-content:flex-end}
+.liq-acts .ic-btn,.liq-r{width:32px;height:32px;border-radius:10px}
+.liq-r{border:1px solid #dfe2e7;background:#fff;font:inherit;font-weight:900;font-size:14px;color:#6d28d9;cursor:pointer;padding:0;display:grid;place-items:center}
+.liq-r:hover{border-color:#a78bfa;background:#f5f3ff}.liq-r.on{background:#6d28d9;border-color:#6d28d9;color:#fff}
+.liq-regtag{color:#6d28d9!important;font-weight:800}
+.liq-table td.liq-act-r,.liq-table th.liq-act-r{width:1%;padding-right:12px}
+.liq-head-svc{grid-template-columns:minmax(0,1fr) auto auto!important}.liq-head-svc .liq-title b{font-size:15px}
+.liq-table.liq-fixed{table-layout:fixed;min-width:980px}
+.liq-table.liq-fixed td,.liq-table.liq-fixed th{white-space:normal;overflow-wrap:anywhere}
+.liq-table select.liq-diet-sel{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;line-height:1.3!important;margin:0!important;box-shadow:none!important;padding:3px 22px 3px 10px!important;border-radius:99px!important;border:1px solid transparent!important}
+.liq-table select.liq-diet-sel.yes{background-color:#e6f6ec!important;color:#167a3e!important}
+.liq-table select.liq-diet-sel.no{background-color:#f1f2f4!important;color:#8a8f98!important}
+.liq-table select.liq-diet-sel:hover{border-color:#cfd3d9!important}
+.liq-day-h .liq-mini{background:rgba(255,255,255,.12);color:#cfe0ff}.liq-day-h .liq-mini.c{background:rgba(255,122,26,.22);color:#ffd2ad}
+.liq-acts .ic-btn{border:1px solid #dfe2e7!important;box-shadow:none!important}
