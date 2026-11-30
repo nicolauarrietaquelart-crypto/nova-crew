@@ -122,7 +122,7 @@ export function createCrewBridge(h){
    const ft={...(row._fieldTimes||{})};ft.teamId=Number(ft.teamId||0)+1;ft.scenarioId=Number(ft.scenarioId||0)+1;
    return {...row,teamId:t.id,scenarioId:t.scenarioId||'',_fieldTimes:ft};
   };
-  return {...base,code:ctx.code,serviceName:ctx.service.name,serviceDate:ctx.dmy,venue:ctx.service.venue||'',
+  return {...base,code:ctx.code,serviceRef:ctx.service.ref||'',serviceName:ctx.service.name,serviceDate:ctx.dmy,venue:ctx.service.venue||'',
    closed:['completed','cancelled'].includes(ctx.service.status)||ctx.service.settlementStatus==='confirmed',
    closedAt:base.closedAt||'',closedDays:ctx.closure?{[ctx.dmy]:ctx.closure.closedAt}:{},
    workOrder:[...new Set([...(base.workOrder||[]),...types])],

@@ -11301,8 +11301,8 @@ body.crew-day-closed #initialPdfUploadPanel .file-button{pointer-events:none;opa
   <section id="appScreen" class="hidden">
     <div class="service-top">
       <div class="service-code">
-        <span>Servicio</span>
-        <span id="serviceCodeBadge" class="code-pill" role="button" tabindex="0" style="cursor:copy" onclick="copyServiceCode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyServiceCode()}" title="Toca para copiar el código" aria-label="Copiar código del servicio">000000</span>
+        <span>Ref.</span>
+        <span id="serviceCodeBadge" class="code-pill" role="button" tabindex="0" style="cursor:copy" onclick="copyServiceCode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();copyServiceCode()}" title="Toca para copiar la referencia" aria-label="Copiar referencia del servicio">—</span>
       </div>
       <div class="service-actions">
         <span id="saveState" class="save-state saved" role="status">Guardado</span>
@@ -14643,7 +14643,7 @@ function openServiceData(service){
   syncMobileOperationalToggleV11234();
   updateSidebarToggleButton();
 
-  document.getElementById('serviceCodeBadge').textContent=service.code;
+  document.getElementById('serviceCodeBadge').textContent=service.serviceRef||'—';
   document.getElementById('serviceName').value=service.serviceName||'';
   document.getElementById('serviceDate').value=service.serviceDate||'';
   document.getElementById('venue').value=service.venue||'';
@@ -14795,8 +14795,9 @@ function finalizeCloseServiceView(){
 
 function copyServiceCode(){
   if(!state.service)return;
-  navigator.clipboard.writeText(state.service.code)
-    .then(()=>setSaveState('Código copiado','saved')).catch(()=>{});
+  if(!state.service.serviceRef)return;
+  navigator.clipboard.writeText(state.service.serviceRef)
+    .then(()=>setSaveState('Referencia copiada','saved')).catch(()=>{});
 }
 
 /* AUTOGUARDADO */
@@ -23071,7 +23072,7 @@ function crewManagerCard(service){
  article.className='crew-manager-card';
  article.dataset.serviceCode=service.code;
  const title=document.createElement('h3');
- title.textContent=service.name||'Servicio '+service.code;
+ title.textContent=service.name||(service.serviceRef?'Servicio '+service.serviceRef:'Servicio');
  const heading=document.createElement('div');
  heading.className='crew-manager-card-heading';
  const stateBadge=closed=>{

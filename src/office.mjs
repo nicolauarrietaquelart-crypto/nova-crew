@@ -61,6 +61,8 @@ const date = s => {const d=text(s,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||Number.
 const time = s => {if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))fail('Hora incorrecta.');return s;};
 /* «Adrià López González» → «adrialopezgonzalez» */
 const loginName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ñ/g,'n').replace(/[^a-z0-9]/g,'');
+/* v139 · los nombres de trabajadores van siempre en MAYÚSCULAS en toda la app. */
+const upperName=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleUpperCase('es-ES');
 const titleName=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase().split(' ').map((w,i)=>i>0&&['de','del','la','las','los','y','i'].includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
 const cleanUser = u => {const {passwordHash,salt,iterations,...safe}=u;return {...safe,role:safe.role==='coordinator'?'worker':safe.role};};
 const cookie = v => `__Host-nova_session=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${v?34560000:0}`;
@@ -373,7 +375,7 @@ async function saveEntity(db,actor,kind,b){
     const addr=f.street?[f.street,[f.postalCode,f.city].filter(Boolean).join(' '),f.province&&f.province!==f.city?f.province:'',f.country&&f.country!=='España'?f.country:''].filter(Boolean).join(', '):'';
     data={...personInput(b),...f,...(addr?{address:addr}:{}),taxId:text(b.taxId,40).toUpperCase(),contact:text(b.contact),paymentDays:termDays(b.paymentDays)};}
  if(kind==='externalCompanies')data={name:required(b.name,'el nombre de la empresa').slice(0,200),taxId:text(b.taxId,40).toUpperCase(),contact:text(b.contact,120),phone:text(b.phone,40),email:text(b.email,200),costRate:b.costRate===''||b.costRate==null?null:number(b.costRate,0,1000),notes:text(b.notes,1500),active:b.active!==false&&b.active!=='false'};
- if(kind==='workers')data={...personInput(b),external:b.external===true||b.external==='true',externalCompanyId:text(b.externalCompanyId),specialty:text(b.specialty),costRate:number(b.costRate),startDate:b.startDate?date(b.startDate):'',endDate:b.endDate?date(b.endDate):'',iban:text(b.iban,60),emergency:text(b.emergency),contractType:['eventual','indefinite','fixed_discontinuous'].includes(b.contractType)?b.contractType:'eventual',employmentNotes:text(b.employmentNotes,1500),...(Array.isArray(b.categories)?{defaultCatsApplied:true}:{}),...(Array.isArray(b.categories)?{categories:[...new Map(b.categories.map(c=>text(c,100)).filter(Boolean).map(c=>[categoryKey(c),c])).values()].slice(0,150)}:{})};
+ if(kind==='workers')data={...personInput(b),name:upperName(required(b.name,'el nombre')),external:b.external===true||b.external==='true',externalCompanyId:text(b.externalCompanyId),specialty:text(b.specialty),costRate:number(b.costRate),startDate:b.startDate?date(b.startDate):'',endDate:b.endDate?date(b.endDate):'',iban:text(b.iban,60),emergency:text(b.emergency),contractType:['eventual','indefinite','fixed_discontinuous'].includes(b.contractType)?b.contractType:'eventual',employmentNotes:text(b.employmentNotes,1500),...(Array.isArray(b.categories)?{defaultCatsApplied:true}:{}),...(Array.isArray(b.categories)?{categories:[...new Map(b.categories.map(c=>text(c,100)).filter(Boolean).map(c=>[categoryKey(c),c])).values()].slice(0,150)}:{})};
  if(kind==='services'){
   const client=await record(db,'clients',required(b.clientId,'el cliente'));if(!client.active||client.archived)fail('El cliente está inactivo.');
   if(b.coordinatorId){const user=await record(db,'users',b.coordinatorId);if(!user.active||user.role!=='worker'||!user.workerId)fail('El coordinador del servicio debe ser un trabajador, no un gestor de oficina.',403);}
@@ -622,6 +624,15 @@ export function createOfficeApi(storage,env={},ctx=null){
    for(const u of await rows(db,'users')){if(u.role!=='manager'||!u.workerId)continue;const w=await db.get(key('workers',u.workerId));if(!w||w.officeCatsApplied)continue;await db.put(key('workers',w.id),{...w,categories:cats,defaultCatsApplied:true,officeCatsApplied:true,revision:(w.revision||0)+1,updatedAt:now()});n++;}
    await db.put(F,{at:now(),workers:n});});
  }
+ let upperDone=false;
+ /* v139 · una vez: nombres de trabajadores (y de sus usuarios) en MAYÚSCULAS. */
+ async function oneOffUpperNames(){
+  if(upperDone||globalThis.NOVA_SKIP_ONEOFF)return;upperDone=true;const F='office/system/oneoff/upper-names-v139';if(await storage.get(F))return;
+  await storage.transaction(async db=>{if(await db.get(F))return;let n=0;
+   for(const w of await rows(db,'workers')){const up=upperName(w.name);if(w.name&&up!==w.name){await db.put(key('workers',w.id),{...w,name:up,revision:(w.revision||0)+1,updatedAt:now()});n++;}}
+   for(const u of await rows(db,'users')){if(!u.workerId)continue;const up=upperName(u.name);if(u.name&&up!==u.name){await db.put(key('users',u.id),{...u,name:up});n++;}}
+   await db.put(F,{at:now(),changed:n});});
+ }
  let oneOffDone=false;
  async function oneOffAvailability(){
   if(oneOffDone||globalThis.NOVA_SKIP_ONEOFF)return;oneOffDone=true;const F='office/system/oneoff/avail-total-20261129';if(await storage.get(F))return;
@@ -692,6 +703,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   }
   try{await oneOffAvailability();}catch(e){oneOffDone=false;}
   try{await oneOffOfficeCats();}catch(e){officeCatsDone=false;}
+  try{await oneOffUpperNames();}catch(e){upperDone=false;}
   /* v138 · enlace de un solo uso (5 min) para abrir un documento o adjunto fuera de la app (visor del móvil). */
   if(req.method==='GET'&&op==='file'){const k=String(url.searchParams.get('k')||'');if(!/^[a-f0-9]{64}$/.test(k))fail('Enlace no válido.',404);const l=await storage.get('office/filelink/'+await digest(k));if(!l||l.exp<Date.now())fail('El enlace ha caducado. Vuelve a abrir el archivo desde la app.',410);
    const inner=new Request(url.origin+'/api/office/'+l.target,{method:'GET'});inner.__linkUser=l.userId;return handle(inner);}
@@ -783,7 +795,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   if(op==='qr-issue'){b.qrToken=random();b.qrHash=await digest(b.qrToken);}
   if(op==='qr-redeem'){if(!/^[a-f0-9]{64}$/.test(String(b.token||'')))fail('Código QR no válido.');b.qrHash=await digest(b.token);}
   if(op==='user'&&b.record?.password){managerOnly(actor);b.passwordFields=await passwordFields(b.record.password);}
-   if(op==='workers-import'){managerOnly(actor);const list=Array.isArray(b.rows)?b.rows.slice(0,25):[];if(!list.length)fail('No hay personas para importar.');b.importRows=[];for(const r of list){const name=titleName(text(r.name,120));if(name.length<3)continue;b.importRows.push({name,phone:text(r.phone,30).replace(/[^0-9+]/g,''),username:loginName(name),fields:await passwordFields(String(b.password||''))});}}
+   if(op==='workers-import'){managerOnly(actor);const list=Array.isArray(b.rows)?b.rows.slice(0,25):[];if(!list.length)fail('No hay personas para importar.');b.importRows=[];for(const r of list){const name=upperName(text(r.name,120));if(name.length<3)continue;b.importRows.push({name,phone:text(r.phone,30).replace(/[^0-9+]/g,''),username:loginName(name),fields:await passwordFields(String(b.password||''))});}}
    if(op==='save'&&b.kind==='workers'&&b.record&&(b.record.external===true||b.record.external==='true'))b.record.createAccess=false;
    if(op==='save'&&b.kind==='workers'&&b.record?.createAccess!==false){managerOnly(actor);b.onboardingPassword=random().slice(0,32);b.onboardingPasswordFields=await passwordFields(b.onboardingPassword);}
   const pushEvents=[];
@@ -1630,7 +1642,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     const active=input.active!==false;if(old?.role==='manager'&&(!active||role!=='manager')&&!all.some(u=>u.id!==old.id&&u.role==='manager'&&u.active))fail('Debe quedar al menos un gestor activo.',409);
     const fields=input.password?b.passwordFields:null;
     if(!old&&!fields)fail('Introduce la contraseña inicial.');
-    const u={...old,...fields,id:old?.id||uid(),username,name:required(input.name,'el nombre'),role,active,workerId:text(input.workerId),version:(old?.version||0)+1,revision:(old?.revision||0)+1,createdAt:old?.createdAt||now()};
+    const u={...old,...fields,id:old?.id||uid(),username,name:text(input.workerId)?upperName(required(input.name,'el nombre')):required(input.name,'el nombre'),role,active,workerId:text(input.workerId),version:(old?.version||0)+1,revision:(old?.revision||0)+1,createdAt:old?.createdAt||now()};
     if(old&&old.username!==username)await db.delete('office/username/'+old.username);await db.put('office/username/'+username,u.id);await db.put(key('users',u.id),u);await audit(db,actor,'user','users',u.id);return {record:cleanUser(u)};
    }
    if(op==='settings'){
