@@ -219,14 +219,37 @@ input::placeholder,textarea::placeholder{-webkit-text-fill-color:#9aa0a8;color:#
 .cl-split #cl-wa.wa-screen{border-radius:0!important;border:0!important;box-shadow:none!important}
 .wa-av.cl-team{background:linear-gradient(180deg,#ff8a2a,#f06a00)!important;color:#fff!important;font-weight:800}
 @media (max-width:850px){.cl-split{border:0;box-shadow:none;border-radius:16px!important}}
-/* v135 · ocultar/mostrar la barra lateral en ordenador */
-.nav-toggle{display:none}
+/* v136 · ocultar/mostrar la barra lateral en ordenador con el botón redondo del móvil */
+.nav-reopen{display:none}
 @media (min-width:901px){
- .nav-toggle{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;border:1px solid #e6e8ec;background:#fff;color:#3b3f46;cursor:pointer;margin-right:10px;padding:0}
- .nav-toggle:hover{border-color:#ffc999;color:#d9600a}
- .nav-toggle svg{width:19px;height:19px}
+ #app #sidebar .side-close,#employee-app .sidebar .side-close,.cl-side .side-close{display:grid!important;place-items:center;position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:1px solid rgba(0,0,0,.08);background:#fff;color:#17191c;z-index:5;padding:0;box-shadow:0 4px 14px rgba(17,19,23,.10);cursor:pointer}
+ #app #sidebar .side-close svg,#employee-app .sidebar .side-close svg,.cl-side .side-close svg{width:20px;height:20px}
+ #app #sidebar,#employee-app .sidebar,.cl-side{position:fixed}
+ .cl-side{position:sticky!important}
+ #app #sidebar .wordmark,#employee-app .sidebar .wordmark,.cl-side .cl-brand{padding-right:44px}
  html.nova-nav-hidden #app #sidebar,html.nova-nav-hidden #employee-app .sidebar,html.nova-nav-hidden .cl-side{display:none!important}
  html.nova-nav-hidden #app>main,html.nova-nav-hidden #app main,html.nova-nav-hidden #employee-app main{margin-left:15px!important}
  html.nova-nav-hidden .cl-app{grid-template-columns:1fr!important}
- html.nova-nav-hidden .nav-toggle{background:#fff3e8;border-color:#ffc999;color:#d9600a}
+ html.nova-nav-hidden .nav-reopen{display:grid;place-items:center;position:fixed;left:12px;top:50%;transform:translateY(-50%);z-index:60;width:38px;height:38px;border-radius:50%;border:1px solid rgba(0,0,0,.08);background:#fff;color:#17191c;box-shadow:0 6px 18px rgba(17,19,23,.14);cursor:pointer;padding:0}
+ html.nova-nav-hidden .nav-reopen svg{width:20px;height:20px}
+ html.nova-nav-hidden #app main,html.nova-nav-hidden #employee-app main,html.nova-nav-hidden .cl-main{padding-left:46px!important}
 }
+/* v136 · campana de notificaciones (Office y Clientes) */
+.nova-bell{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #e6e8ec;background:#fff;color:#15171b;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
+.nova-bell svg{width:20px;height:20px}
+.nova-bell.has{border-color:#ffb27a;color:#d9600a}
+.nova-bell .nb-n{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e5484d;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.nb-panel{position:fixed;z-index:1000;width:min(380px,calc(100vw - 16px));max-height:min(70vh,560px);overflow:auto;background:#fff;border:1px solid #e6e8ec;border-radius:18px;box-shadow:0 20px 50px rgba(17,19,23,.18);padding:10px;font-family:inherit}
+.nb-head{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 8px}
+.nb-head b{font-size:15px}
+.nb-x{width:30px;height:30px;border:0;border-radius:9px;background:#f3f4f6;font-size:18px;cursor:pointer}
+.nb-push{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:12px;background:#fff4ea;font-size:12.5px;color:#9a4300;margin-bottom:8px}
+.nb-push.on{background:#effaf3;color:#18794e}
+.nb-push button{border:1px solid currentColor;background:#fff;color:inherit;border-radius:9px;padding:5px 10px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.nb-push button.pri{background:#ff7a1a;border-color:#ff7a1a;color:#fff}
+.nb-list{display:grid;gap:4px}
+.nb-item{display:grid;gap:2px;text-align:left;border:0;background:#fff;border-radius:12px;padding:9px 10px;cursor:pointer;font:inherit;color:#15171b}
+.nb-item:hover{background:#f6f7f9}
+.nb-item.new{background:#fff7f0}
+.nb-item b{font-size:13px}.nb-item span{font-size:12.5px;color:#3b3f46}.nb-item small{font-size:11px;color:#8a8f98}
+.nb-empty{padding:18px 10px;text-align:center;color:#8a8f98;font-size:13px}

@@ -77,3 +77,28 @@
  const start=()=>{document.head.appendChild(style);watchLogin();};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
+/* v136 · Campana de notificaciones (NOVA Office y NOVA Clientes), como la de NOVA Crew:
+   lista los últimos avisos que te ha mandado NOVA (bandeja de 4 días) y, arriba, el estado de los avisos del dispositivo. */
+(()=>{
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+ const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+ let items=[],btn=null,panel=null,opts={},timer=null;
+ const seenKey=()=>'nova-bell-seen-'+(opts.user||'');
+ const seen=()=>{try{return Number(localStorage.getItem(seenKey())||0)}catch{return 0}};
+ const when=t=>{const d=new Date(t),m=Math.round((Date.now()-t)/60000);return m<1?'ahora':m<60?'hace '+m+' min':m<1440?'hace '+Math.round(m/60)+' h':d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});};
+ async function refresh(){try{const r=await fetch('/api/office/push-inbox?since=0',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json();items=(d.items||[]).slice().reverse();paint();}catch{}}
+ function paint(){if(!btn)return;const n=items.filter(x=>x.at>seen()).length;btn.innerHTML=BELL+(n?'<span class="nb-n">'+(n>9?'9+':n)+'</span>':'');btn.classList.toggle('has',n>0);if(panel&&!panel.hidden)fill();}
+ function fill(){const N=window.NovaNotify,st=N?N.state():'unsupported',on=N&&N.enabled&&N.enabled();
+  panel.innerHTML='<div class="nb-head"><b>Notificaciones</b><button type="button" class="nb-x" aria-label="Cerrar">×</button></div>'+
+  (st==='unsupported'&&!(N&&N.needsInstall&&N.needsInstall())?'':on?'<div class="nb-push on"><span>Avisos activados en este dispositivo</span><button type="button" data-nb="test">Probar</button></div>':'<div class="nb-push"><span>Activa los avisos para enterarte al momento</span><button type="button" data-nb="enable" class="pri">Activar</button></div>')+
+  (items.length?'<div class="nb-list">'+items.map(x=>'<button type="button" class="nb-item'+(x.at>seen()?' new':'')+'" data-url="'+esc(x.url||'')+'"><b>'+esc(x.title)+'</b><span>'+esc(x.body||'')+'</span><small>'+esc(when(x.at))+'</small></button>').join('')+'</div>':'<div class="nb-empty">No tienes notificaciones de los últimos días.</div>');
+  panel.querySelector('.nb-x').onclick=close;
+  panel.querySelectorAll('.nb-item').forEach(b=>b.onclick=()=>{close();const u=b.dataset.url||'';if(!u)return;const here=location.pathname.replace(/\.html$/,''),path=u.split('#')[0]||'/';if((path==='/'?'/':path.replace(/\/$/,''))===(here==='/index'?'/':here)&&u.includes('#')){location.hash=u.slice(u.indexOf('#'));}else location.href=u;});
+  const en=panel.querySelector('[data-nb=enable]');if(en)en.onclick=async()=>{try{if(N.needsInstall&&N.needsInstall()){opts.onInstall?.();return;}await N.enable();N.show('Avisos activados','Te avisaremos al momento en este dispositivo.',{tag:'nova-welcome'});fill();}catch(e){alert(e.message)}};
+  const te=panel.querySelector('[data-nb=test]');if(te)te.onclick=async()=>{te.disabled=true;try{const r=await fetch('/api/office/push-test',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:'{}'});const d=await r.json();te.textContent=d.sent?'Enviado':'Sin dispositivos';}catch{te.textContent='Error'}setTimeout(()=>{te.disabled=false;te.textContent='Probar'},2500);};}
+ function open(){if(!panel){panel=document.createElement('div');panel.className='nb-panel';panel.hidden=true;document.body.appendChild(panel);}const r=btn.getBoundingClientRect();panel.style.top=(r.bottom+8)+'px';panel.style.right=Math.max(8,innerWidth-r.right)+'px';panel.hidden=false;fill();try{localStorage.setItem(seenKey(),String(Date.now()))}catch{}setTimeout(paint,1500);refresh();}
+ function close(){if(panel)panel.hidden=true;paint();}
+ document.addEventListener('click',e=>{if(panel&&!panel.hidden&&!panel.contains(e.target)&&!btn?.contains(e.target))close();});
+ window.NovaBell={mount(anchor,o={}){opts=o;if(!anchor)return;if(!btn){btn=document.createElement('button');btn.type='button';btn.className='nova-bell '+(o.cls||'');btn.setAttribute('aria-label','Notificaciones');btn.title='Notificaciones';btn.onclick=e=>{e.stopPropagation();panel&&!panel.hidden?close():open();};}
+  if(o.before?anchor.nextElementSibling!==btn&&anchor.parentNode.insertBefore(btn,anchor):btn.parentNode!==anchor&&anchor.appendChild(btn));paint();if(!timer){refresh();timer=setInterval(()=>{if(!document.hidden)refresh();},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});}},refresh};
+})();

@@ -151,15 +151,22 @@
  let pendingChat=readHash(location.hash);
  if(pendingChat!==null)history.replaceState(null,'',location.pathname+location.search);
  function takeDeepLink(){const v=pendingChat;pendingChat=null;return v;}
+ /* v136 · #go=tipo:id → cada aviso lleva a lo suyo (servicio, oferta, presupuesto, factura, petición…). */
+ const readGo=h=>{const m=/^#go=(.+)$/.exec(h||'');return m?decodeURIComponent(m[1]):null;};
+ let pendingGo=readGo(location.hash);if(pendingGo!==null)history.replaceState(null,'',location.pathname+location.search);
+ function takeGo(){const v=pendingGo;pendingGo=null;return v;}
+ const fireGo=h=>{const g=readGo(h);if(g===null)return false;pendingGo=g;window.dispatchEvent(new CustomEvent('nova-go',{detail:g}));return true;};
+ window.addEventListener('hashchange',()=>{if(readGo(location.hash)===null)return;const h=location.hash;history.replaceState(null,'',location.pathname+location.search);fireGo(h);});
+ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='nova-open')fireGo(d.hash);});
  window.addEventListener('hashchange',()=>{const peer=readHash(location.hash);if(peer===null)return;history.replaceState(null,'',location.pathname+location.search);pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='nova-open')return;const peer=readHash(d.hash);if(peer===null)return;pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
  /* v130 · actualiza un contenedor tocando solo lo que ha cambiado (no se redibuja todo al enviar o recibir). */
  function patch(el,html){if(!el)return;const t=document.createElement('div');t.innerHTML=html;const nw=[...t.childNodes],old=[...el.childNodes];for(let i=0;i<nw.length;i++){const o=old[i],n=nw[i];if(!o){el.appendChild(n);continue;}if(o.nodeType!==n.nodeType||(o.nodeType===1?o.outerHTML!==n.outerHTML:o.nodeValue!==n.nodeValue))el.replaceChild(n,o);}for(let i=old.length-1;i>=nw.length;i--)old[i].remove();}
- window.WaChat={patch,thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
+ window.WaChat={takeGo,patch,thread,head,compose,wire,closed,esc,when,takeDeepLink,preview,mobile:()=>mq.matches};
 })();
-/* v135 · en ordenador, la barra lateral se puede ocultar y volver a mostrar (se recuerda en este navegador). */
+/* v136 · en ordenador, la barra lateral se oculta con el mismo botón redondo «‹» del móvil y vuelve con «›» (se recuerda en este navegador). */
 (()=>{const K='nova-nav-hidden',root=document.documentElement;try{if(localStorage.getItem(K)==='1')root.classList.add(K);}catch{}
- const IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
- function put(){const top=document.querySelector('#app header.topbar,#employee-app header.top,.cl-main .cl-top');if(!top||top.querySelector('.nav-toggle'))return;const b=document.createElement('button');b.type='button';b.className='nav-toggle';b.innerHTML=IC;const lab=()=>{const h=root.classList.contains(K);b.title=h?'Mostrar menú lateral':'Ocultar menú lateral';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(h));};lab();b.onclick=()=>{root.classList.toggle(K);try{localStorage.setItem(K,root.classList.contains(K)?'1':'0');}catch{}lab();window.dispatchEvent(new Event('resize'));};top.prepend(b);}
- const go=()=>{put();new MutationObserver(put).observe(document.body,{childList:true,subtree:true});};
+ const set=h=>{root.classList.toggle(K,h);try{localStorage.setItem(K,h?'1':'0');}catch{}window.dispatchEvent(new Event('resize'));};
+ document.addEventListener('click',e=>{const b=e.target.closest('.side-close');if(!b||innerWidth<901)return;e.preventDefault();e.stopImmediatePropagation();set(true);},true);
+ const go=()=>{if(document.querySelector('.nav-reopen'))return;const r=document.createElement('button');r.type='button';r.className='nav-reopen';r.setAttribute('aria-label','Mostrar menú');r.title='Mostrar menú';r.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';r.onclick=()=>set(false);document.body.appendChild(r);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();

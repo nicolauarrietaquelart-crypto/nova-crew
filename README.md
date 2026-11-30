@@ -1,5 +1,15 @@
 # NOVA Crew · Operaciones y personal
 
+## Novedades v136
+
+- Al tocar un aviso te lleva a lo suyo: un mensaje a su chat, una oferta a la oferta (resaltada), un turno o cambio de turno a ese servicio, un presupuesto o una factura a su ficha en Clientes, una petición o una baja a su sitio en Office. También desde la campana.
+- Campana de notificaciones en NOVA Office y NOVA Clientes (como la de Crew): últimos avisos de los 4 días y estado de los avisos del dispositivo. En Clientes se quita el recuadro «Avisos activados en este móvil».
+- Cuenta de Office en modo trabajador: Mensajes muestra el panel de Office dentro de NOVA Crew, sin salir ni recargar.
+- Ocultar la barra lateral en ordenador con el mismo botón redondo «‹» del móvil; vuelve con «›».
+- Botón Modo trabajador / Modo oficina a la derecha y solo con icono.
+- Inicio de Office híbrido: saludo y cifras, el flujo completo, y dos columnas (lista con pestañas Hoy · Siguientes pasos · Próximos, y Requiere atención con accesos rápidos).
+- La tarjeta de cuenta de la barra lateral ya no parte el texto en dos líneas.
+
 ## Novedades v135
 
 - La sesión ya no caduca: dura 400 días y se renueva sola con el uso; solo se sale con «Cerrar sesión» (o si cambia la contraseña o se da de baja la cuenta).

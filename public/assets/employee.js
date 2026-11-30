@@ -256,7 +256,12 @@ function empChatRefresh(){
  renderNav();
 }
 function wireEmpList(){document.querySelectorAll('#emp-chatlist [data-peer]').forEach(b=>b.onclick=()=>{empMsgPeer=b.dataset.peer;empMsgOpen=true;messagesPage();});}
+/* v136 · cuenta de Office en modo trabajador: Mensajes es el mismo panel de Office (con todas sus funciones), dentro de NOVA Crew y sin recargar. */
+function officeMessagesFrame(){const c=$('#employee-content');let f=$('#emp-office-msgs');const peer=empMsgOpen&&empMsgPeer?empMsgPeer:'';
+ if(f&&c.contains(f)){if(peer)try{f.contentWindow.location.hash='chat='+encodeURIComponent(peer);}catch{}return;}
+ c.innerHTML='<iframe id="emp-office-msgs" class="emp-office-msgs" title="Mensajes" src="/?embed=messages#chat='+encodeURIComponent(peer)+'"></iframe>';}
 function messagesPage(){
+ if(state.officeMode)return officeMessagesFrame();
  const rows=empChatRows();
  if(!empMsgPeer||!rows.some(r=>r.id===empMsgPeer))empMsgPeer=rows[0]?.id||'';
  if(empChatVisible())empMarkSeenFor(empMsgPeer);
@@ -1191,7 +1196,7 @@ function notifItems(){
 }
 function offerWhen(i){return (i.date===today()?'Hoy':human(i.date))+' · '+i.start+'–'+i.end}
 function offerCard(o,compact=false){
- const i=o.info;return '<div class="offer-card '+(o.myAnswer?'answered':'')+(o.urgent?' urgent':'')+'"><span class="eyebrow">'+(o.urgent?'URGENTE':'SERVICIO DISPONIBLE')+' · '+esc(i.category)+'</span><strong>'+esc(i.serviceName)+'</strong><small>'+esc(offerWhen(i)+(i.venue?' · '+i.venue:'')+(i.serviceType?' · '+i.serviceType:''))+'</small>'+(o.message?'<p>'+esc(o.message)+'</p>':'')+
+ const i=o.info;return '<div id="offer-'+esc(o.id)+'" class="offer-card '+(o.myAnswer?'answered':'')+(o.urgent?' urgent':'')+'"><span class="eyebrow">'+(o.urgent?'URGENTE':'SERVICIO DISPONIBLE')+' · '+esc(i.category)+'</span><strong>'+esc(i.serviceName)+'</strong><small>'+esc(offerWhen(i)+(i.venue?' · '+i.venue:'')+(i.serviceType?' · '+i.serviceType:''))+'</small>'+(o.message?'<p>'+esc(o.message)+'</p>':'')+
  (o.myAnswer==='yes'?'<div class="offer-ans yes">Has dicho que te interesa. Te avisaremos si te lo asignamos. <button class="text-link" data-action="offer-answer" data-id="'+esc(o.id)+'" data-answer="no">Ya no puedo</button></div>':o.myAnswer==='no'?'<div class="offer-ans no">Has indicado que no puedes. <button class="text-link" data-action="offer-answer" data-id="'+esc(o.id)+'" data-answer="yes">Al final sí puedo</button></div>':
  '<div class="offer-actions"><button class="primary" data-action="offer-answer" data-id="'+esc(o.id)+'" data-answer="yes">Me interesa</button><button class="secondary" data-action="offer-answer" data-id="'+esc(o.id)+'" data-answer="no">No puedo</button></div>')+'</div>';
 }
@@ -1205,7 +1210,8 @@ function renderOnCallBtn(){
 function renderBell(){
  const head=document.querySelector('header.top');if(!head)return;
  /* v114 · en «Modo trabajador», botón para volver a NOVA Office */
- if(state.officeMode&&!$('#mode-office')){const a=document.createElement('a');a.id='mode-office';a.className='mode-btn';a.href='/';a.title='Volver a NOVA Office';a.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Modo oficina</span>';head.appendChild(a);}
+ if(state.officeMode&&!$('#mode-office')){const a=document.createElement('a');a.id='mode-office';a.className='mode-btn';a.href='/';a.title='Volver a NOVA Office';a.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h12l-3.5-3.5M17 17H5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Modo oficina</span>';a.setAttribute('aria-label','Volver a NOVA Office');head.appendChild(a);}
+ {const a=$('#mode-office'),ref=$('#emp-oncall-call')||$('#emp-top-msg');if(a&&ref&&a.nextElementSibling!==ref)ref.parentNode.insertBefore(a,ref);}
  let b=$('#emp-bell');if(!b){b=document.createElement('button');b.id='emp-bell';b.type='button';b.className='emp-bell';b.setAttribute('aria-label','Notificaciones');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="emp-bell-n" hidden></span>';const pill=head.querySelector('.session-pill');head.insertBefore(b,pill);b.onclick=e=>{e.stopPropagation();toggleBellPanel();};}
  /* v129 · botón de mensajes en la barra superior */
  {let m=$('#emp-top-msg');if(!m){m=document.createElement('button');m.id='emp-top-msg';m.type='button';m.className='emp-bell emp-topmsg';m.dataset.page='messages';m.setAttribute('aria-label','Mensajes');m.title='Mensajes';}if(m.nextElementSibling!==b)head.insertBefore(m,b);{const oc=$('#emp-oncall-call');if(oc&&oc.nextElementSibling!==m)head.insertBefore(oc,m);}const u=unreadCount();m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'+(u?'<span class="emp-bell-n">'+(u>9?'9+':u)+'</span>':'');m.classList.toggle('has',u>0);m.classList.toggle('on',page==='messages');}
@@ -1246,7 +1252,15 @@ async function load(){
   $('#employee-login').hidden=true;$('#employee-app').hidden=false;
   const m=location.hash.match(/^#\/servicio\/(.+)$/);if(m&&page!=='service'&&myAssignments().some(a=>a.id===decodeURIComponent(m[1]))){serviceDetailId=decodeURIComponent(m[1]);page='service';}
   {const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null){page='messages';if(dl){empMsgPeer=dl;empMsgOpen=true;}}}
+  let goOffer='';{const g=window.WaChat&&WaChat.takeGo&&WaChat.takeGo();if(g){const [k,id]=[g.slice(0,g.indexOf(':')),g.slice(g.indexOf(':')+1)];
+   /* v136 · el aviso lleva a lo suyo */
+   const mine=myAssignments().filter(a=>a.status!=='rejected');
+   if(k==='shift'&&mine.some(a=>a.id===id)){if(page!=='service')servicePrev=page;serviceDetailId=id;page='service';}
+   else if(k==='svc'){const a=mine.filter(a=>a.serviceId===id).sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start)).find(a=>a.date>=today())||mine.find(a=>a.serviceId===id);if(a){if(page!=='service')servicePrev=page;serviceDetailId=a.id;page='service';}else page='services';}
+   else if(k==='offer'){page='dashboard';goOffer=id;}
+   else if(names[k])page=k;}}
   render();try{empNotifyTick()}catch{}
+  if(goOffer)setTimeout(()=>{const el=document.getElementById('offer-'+goOffer);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('go-flash');setTimeout(()=>el.classList.remove('go-flash'),2600);}},80);
  }catch(e){
   if(e.status===401||String(e.message).includes('sesión')){state={};location.replace('/entrar?next='+encodeURIComponent(location.pathname+location.hash));return;}else error(e);
  }finally{isLoading=false}
@@ -1293,8 +1307,6 @@ document.addEventListener('click',async ev=>{
  if(el.closest('#emp-bell-panel')&&el.dataset.action!=='offer-answer')$('#emp-bell-panel').classList.remove('open');
  const p=el.dataset.page,action=el.dataset.action,id=el.dataset.id;
  if(p==='crewControl'){location.href='/crew-control/';return}
- /* v135 · cuenta de Office en modo trabajador: los mensajes son el mismo panel de Office, con todas sus funciones */
- if(p==='messages'&&state.officeMode){location.href='/#chat='+encodeURIComponent(el.dataset.chat||'');return}
  if(p==='messages'){if(el.dataset.chat){empMsgPeer=el.dataset.chat;empMsgOpen=true;}else empMsgOpen=false;}
  if(p){stopQrCamera();const fromMobileFab=el.classList.contains('mobile-clock');$('.sidebar').classList.remove('open');if(location.hash)history.replaceState(null,'',location.pathname);if(p==='clock'){$('.sidebar').classList.remove('open');return openClockModal('');}page=p;render();window.scrollTo({top:0});return}
  if(action==='refresh')return load();
@@ -1429,7 +1441,7 @@ document.addEventListener('click',e=>{if(!e.target.closest)return;const pf=e.tar
  }
  if(e.target.closest('[data-page]'))formDirty=false;},true);
 window.addEventListener('beforeunload',e=>{if(page==='profile'&&formDirty&&$('#pf-form')){e.preventDefault();e.returnValue='';}});
-function canAutoRefresh(){const f=document.activeElement;return state.user&&!formDirty&&!document.hidden&&!$('#employee-modal').open&&!isLoading&&!(f&&f.matches('input,textarea,select'))&&!$('.sidebar').classList.contains('open')}
+function canAutoRefresh(){const f=document.activeElement;if(page==='messages'&&state.officeMode)return false;return state.user&&!formDirty&&!document.hidden&&!$('#employee-modal').open&&!isLoading&&!(f&&f.matches('input,textarea,select'))&&!$('.sidebar').classList.contains('open')}
 setInterval(()=>{if(canAutoRefresh()){const y=window.scrollY;load().then(()=>window.scrollTo({top:y}))}else if(state.user&&document.hidden&&!isLoading){api('state').then(st=>{if(st?.user?.role==='worker'){state=st;empNotifyTick();}}).catch(()=>{})}},45000);
 setInterval(()=>{try{empNotifyTick()}catch{}},60000);
 setInterval(()=>{if(page==='coordination'&&coordKey&&canAutoRefresh()&&!document.querySelector('.nqr')){const y=window.scrollY;load().then(()=>window.scrollTo({top:y}))}},12000);
@@ -1441,5 +1453,6 @@ load();
 (()=>{let rev=null,pending=false,lastHidden=0;setInterval(async()=>{if(!state.user||pending)return;if(document.hidden){if(Date.now()-lastHidden<30000)return;lastHidden=Date.now();}try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json();if(rev===null){rev=d.rev;return;}if(d.rev!==rev&&$('#clock-qr')&&qrWatch&&!isLoading){rev=d.rev;pending=true;try{await load();await checkQrAccepted();}finally{pending=false;}return;}if(d.rev!==rev&&page==='messages'&&$('#emp-chat')&&!isLoading&&!$('#employee-modal').open){rev=d.rev;pending=true;try{state=await api('state');empChatRefresh();}finally{pending=false;}return;}if(d.rev===rev||!canAutoRefresh()||document.querySelector('.nqr'))return;pending=true;rev=d.rev;const y=window.scrollY;try{await load();window.scrollTo({top:y});}finally{pending=false;}}catch{}},3000);})();
 /* v97 · aviso de mensaje pulsado con NOVA Crew ya abierta → ir a ese chat. */
 window.addEventListener('nova-open-chat',()=>{if(state.user)load();});
+window.addEventListener('nova-go',()=>{if(state.user)load();});
 })();
 

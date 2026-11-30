@@ -32,7 +32,7 @@ function authScreen(){if(location.hash==='#registro')authTab='register';if(authT
 
 async function load(){let st;try{st=await api('state');}catch(e){if(e.status===401){authScreen();return;}throw e;}
  if(st.user?.role!=='client'){location.replace(st.user?.role==='worker'?'/empleado.html':'/');return;}
- S=st;$('#cl-auth').hidden=true;$('#cl-app').hidden=false;{const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null){page='messages';clThread=dl.startsWith('m:')?dl.slice(2):'';clOpen=true;}}render();}
+ S=st;$('#cl-auth').hidden=true;$('#cl-app').hidden=false;{const g=window.WaChat&&WaChat.takeGo&&WaChat.takeGo();if(g){/* v136 · el aviso lleva a lo suyo */const i=g.indexOf(':'),k=g.slice(0,i<0?g.length:i),id=i<0?'':g.slice(i+1);if(k==='quote'){page='quotes';detailId=id;}else if(k==='invoice'){page='invoices';detailId=id;}else if(k==='svc'){page='services';detailId=id;svcTab='turnos';}}}{const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null){page='messages';clThread=dl.startsWith('m:')?dl.slice(2):'';clOpen=true;}}render();}
 
 /* ---------- utilidades de negocio ---------- */
 const ICONS={messages:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',orders:'<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',home:'<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',order:'<path d="M12 5v14M5 12h14"/>',requests:'<path d="M4 6h16M4 12h16M4 18h10"/>',quotes:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',services:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',invoices:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',profile:'<path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-6h6v6M9 10h.01M15 10h.01"/>'};
@@ -70,7 +70,7 @@ const urgentBox=()=>`<a class="urgent" href="tel:${esc(String(S.onCall).replace(
 
 /* ---------- Inicio ---------- */
 function home(){const all=orderEntries(),open=all.filter(e=>e.open),pq=pendingQuotes(),un=unpaid();
- $('#cl-content').innerHTML=`<section class="hero"><div><span class="cl-eyebrow">HOLA, ${esc((S.user.name||'').split(' ')[0].toUpperCase())}</span><h2>¿Necesitas personal?</h2></div><button class="btn primary" data-page="order">＋ Nuevo servicio</button></section>${notifyCard()}
+ $('#cl-content').innerHTML=`<section class="hero"><div><span class="cl-eyebrow">HOLA, ${esc((S.user.name||'').split(' ')[0].toUpperCase())}</span><h2>¿Necesitas personal?</h2></div><button class="btn primary" data-page="order">＋ Nuevo servicio</button></section>
  ${fiscalOk()?'':`<div class="notice"><span><b>Faltan tus datos fiscales</b></span><button class="btn small" data-page="profile">Completar ahora</button></div>`}
  ${urgentBox()}
  <div class="kpis kpis3"><button class="kpi ${pq.length?'hot':''}" data-page="orders"><small>Presupuestos por responder</small><strong>${pq.length}</strong></button><button class="kpi" data-page="orders"><small>Servicios en curso</small><strong>${open.length}</strong></button><button class="kpi" data-page="invoices"><small>Facturas pendientes</small><strong>${un.length}</strong></button></div>
@@ -230,7 +230,7 @@ function serviceDetail(id){const s=S.services.find(x=>x.id===id);if(!s){detailId
  const rf=$('#rate');if(rf)rf.onsubmit=async e=>{e.preventDefault();const scores={};rf.querySelectorAll('.stars').forEach(st=>scores[st.dataset.k]=st.querySelectorAll('.on').length);if(Object.values(scores).some(v=>!v))return toast('Puntúa todos los aspectos.',true);try{await api('client-rating',{serviceId:s.id,scores,comment:rf.comment.value});await load();toast('¡Gracias por tu valoración!');}catch(x){toast(x.message,true);}};}
 
 /* ---------- Mensajes con la oficina ---------- */
-function clTopMsg(){const top=$('.cl-top');if(!top||!S)return;let m=$('#cl-top-msg');if(!m){m=document.createElement('button');m.id='cl-top-msg';m.type='button';m.className='cl-topmsg';m.dataset.page='messages';m.setAttribute('aria-label','Mensajes');m.title='Mensajes';top.appendChild(m);}const n=navCount('messages');m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'+(n?'<b>'+(n>9?'9+':n)+'</b>':'');m.classList.toggle('on',page==='messages');}
+function clTopMsg(){const top=$('.cl-top');if(!top||!S)return;let m=$('#cl-top-msg');if(!m){m=document.createElement('button');m.id='cl-top-msg';m.type='button';m.className='cl-topmsg';m.dataset.page='messages';m.setAttribute('aria-label','Mensajes');m.title='Mensajes';top.appendChild(m);}const n=navCount('messages');m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'+(n?'<b>'+(n>9?'9+':n)+'</b>':'');m.classList.toggle('on',page==='messages');if(window.NovaBell)NovaBell.mount(m,{before:true,user:S.user?.id,onInstall:()=>installHelp()});}
 function clNav(){clTopMsg();const cn=$('#cl-nav'),h=NAV.map(([k,l])=>{const n=navCount(k);return `<button data-page="${k}" class="${(NAV_OF[page]||page)===k?'on':''}">${ic(k)}${l}${n?`<b>${n}</b>`:''}</button>`;}).join('');if(cn&&cn._h!==h){cn.innerHTML=h;cn._h=h;}}
 /* v120 · lista de chats: uno con todo el equipo y uno privado con cada gestor. clThread: '' = equipo · id del gestor = privado. */
 let clThread='',clOpen=false;
@@ -361,5 +361,6 @@ load().catch(e=>{authScreen();toast(e.message,true);});
 function addStage(){const i=$('#stage-new');const v=(i?.value||'').trim();if(!v)return;draft.stages=draft.stages||[];if(!draft.stages.some(x=>x.toLowerCase()===v.toLowerCase()))draft.stages.push(v);dirty=true;orderPage();setTimeout(()=>$('#stage-new')?.focus(),0);}
 /* v97 · aviso de mensaje pulsado con NOVA Clientes ya abierta → ir al chat. */
 window.addEventListener('nova-open-chat',()=>{if(S)load().catch(()=>{});});
+window.addEventListener('nova-go',()=>{if(S)load().catch(()=>{});});
 })();
 
