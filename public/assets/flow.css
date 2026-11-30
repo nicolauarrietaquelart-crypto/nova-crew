@@ -1424,3 +1424,35 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 #employee-app .sidebar #employee-nav .nav-group{display:none!important}
 /* v140 · tarjeta de cuenta: nombre en una o dos líneas, etiqueta corta en una */
 .nv-who small{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+
+/* v141 · Cierre y liquidación: tarjeta por servicio con todas las líneas */
+.liq-tabs{display:inline-flex;gap:4px;padding:4px;margin:4px 0 14px;border-radius:14px;background:#fff;border:1px solid #e9eaee}
+.liq-tabs button{border:0;background:none;padding:8px 14px;border-radius:10px;font:inherit;font-weight:700;font-size:13px;color:#5b616b;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.liq-tabs button b{min-width:20px;padding:1px 7px;border-radius:99px;background:#f1f2f4;color:#3b3f46;font-size:11px}
+.liq-tabs button.on{background:#fff1e3;color:#b45200}.liq-tabs button.on b{background:#ff7a1a;color:#fff}
+.liq-card{padding:0!important;margin-bottom:16px;overflow:hidden}
+.liq-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:16px;align-items:center;padding:16px 18px;border-bottom:1px solid #eceef1}
+.liq-title{min-width:0}.liq-title .service-title-link{font-size:15.5px;font-weight:800}.liq-title small{display:block;color:var(--muted,#6d727c);margin-top:2px}
+.liq-totals{display:flex;gap:6px}.liq-totals>div{background:#f6f7f9;border-radius:12px;padding:7px 12px;min-width:110px}
+.liq-totals small{display:block;font-size:10px;color:var(--muted,#6d727c)}.liq-totals strong{font-size:15px;letter-spacing:-.3px}
+.liq-head .row-actions{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+.liq-card .table-wrap{border:0!important;margin:0!important;border-radius:0!important}
+.liq-table{width:100%;border-collapse:collapse;font-size:13px}
+.liq-table th,.liq-table td{padding:10px 12px;text-align:left;vertical-align:top;white-space:nowrap}
+.liq-table td small{display:block;font-size:11px;color:var(--muted,#6d727c);margin-top:2px}
+.liq-table thead th{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:#7b818b;background:#fafafb;border-bottom:1px solid #eceef1}
+.liq-table thead tr.liq-group th{padding:7px 12px 0;border-bottom:0;font-size:10px;font-weight:800}
+.liq-table thead tr.liq-group th.liq-w{color:#2358c7}.liq-table thead tr.liq-group th.liq-c{color:#b45200}
+.liq-table tbody tr{border-bottom:1px solid #f1f2f4}.liq-table tbody tr:hover{background:#fcfcfd}
+.liq-table .liq-w{background:rgba(47,111,236,.035)}.liq-table .liq-c{background:rgba(255,122,26,.045)}
+.liq-table th.liq-w,.liq-table td.liq-w:first-of-type{}
+.liq-table td.liq-w+td.liq-c,.liq-table th.liq-w+th.liq-c{border-left:2px solid #eceef1}
+.liq-table .liq-amt{font-weight:800;text-align:right}.liq-table th.liq-amt{text-align:right}
+.liq-table tfoot td{background:#f6f7f9;font-weight:700;border-top:1px solid #e6e8ec}
+.liq-table tfoot td.liq-w{background:#eef3fd}.liq-table tfoot td.liq-c{background:#fff3e8}
+.liq-diet{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:800}
+.liq-diet.yes{background:#e6f6ec;color:#167a3e}.liq-diet.no{background:#f1f2f4;color:#8a8f98}
+.liq-noshow td{opacity:.6}.liq-noshow td:first-child{opacity:1}
+.liq-empty{padding:16px 18px;margin:0;color:var(--muted,#6d727c)}
+@media(max-width:1100px){.liq-head{grid-template-columns:minmax(0,1fr) auto}.liq-totals{grid-column:1/-1;order:3}.liq-head .row-actions{grid-column:1/-1;order:4;flex-wrap:wrap}}
+@media(max-width:600px){.liq-totals{flex-wrap:wrap}.liq-totals>div{flex:1 1 30%;min-width:0}}

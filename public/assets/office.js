@@ -769,15 +769,36 @@ function broadcastModal(){
 }
 const initials=n=>String(n||'?').split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 
+/* v141 · Cierre y liquidación: cada servicio con todas sus líneas, coste trabajador y venta cliente, y dietas de cada lado. */
+let liqFilter='pending';
+function liqRow(a){const wh=a.noShow?0:Number(a.workerUnits??a.workerHours??a.hours??0),ch=Number(a.clientUnits??a.billableHours??a.hours??0);const dw=a.noShow?0:Number(a.dietCount||0),dc=a.noShow?0:Number(a.dietClientCount??a.dietCount??0);
+ const cost=wh*(a.costRate||0)+dietPayA(a)+coordPayA(a)+regPayA(a),sale=ch*(a.chargeRate||0)+dietChargeA(a);return {a,wh,ch,dw,dc,cost,sale};}
 function closedPage(){
  /* v92 · también los servicios ya pasados aunque nadie los haya marcado como finalizados: se pueden liquidar igual. */
  const todayS=new Date().toLocaleDateString('en-CA');
- const services=list('services').filter(s=>['completed','cancelled'].includes(s.status)||((s.endDate||s.date)<=todayS&&s.settlementStatus!=='confirmed'&&list('assignments').some(a=>a.serviceId===s.id&&a.status!=='rejected'))).sort((a,b)=>b.date.localeCompare(a.date));
+ const all=list('services').filter(s=>['completed','cancelled'].includes(s.status)||((s.endDate||s.date)<=todayS&&s.settlementStatus!=='confirmed'&&list('assignments').some(a=>a.serviceId===s.id&&a.status!=='rejected'))).sort((a,b)=>b.date.localeCompare(a.date));
  const invoiceFor=id=>list('invoices').find(i=>i.serviceId===id);
- const pend=services.filter(s=>s.status!=='cancelled'&&s.settlementStatus!=='confirmed').length;
- const revenue=services.reduce((n,s)=>n+(s.settlementRevenue||0),0),cost=services.reduce((n,s)=>n+(s.settlementCost||0),0);
- $('#content').innerHTML=`<div class="stats">${stat('Servicios cerrados',services.length,'Finalizados y cancelados','check',true)+stat('Por liquidar',pend,'Finalizados sin confirmar','clock')+stat('Venta liquidada',euro(revenue),'Según horas facturables','euro')+stat('Margen bruto',euro(revenue-cost),revenue?Math.round((revenue-cost)/revenue*100)+' % sobre venta':'Sin liquidaciones','chart')}</div>`+
- (services.length?table(['Servicio','Cliente','Fecha','Liquidación','Factura',''],services.map(s=>{const inv=invoiceFor(s.id);return `<tr><td><button class="service-title-link" data-action="open-service" data-id="${esc(s.id)}">${esc(s.name)}</button><small>${esc(s.venue)}</small></td><td>${esc(name('clients',s.clientId))}</td><td>${fmt(s.date)}</td><td>${s.status==='cancelled'?badge('cancelled'):s.settlementStatus==='confirmed'?`<span class="badge completed">Confirmada</span><small>Coste ${euro(s.settlementCost)} · Venta ${euro(s.settlementRevenue)}</small>`:`<span class="badge pending">${s.settlementStatus==='reopened'?'Reabierta':'Pendiente'}</span>`}</td><td>${inv?`<button class="text-btn" data-action="view" data-kind="invoices" data-id="${esc(inv.id)}">${esc(inv.number||'Borrador')}</button>`:'—'}</td><td><div class="row-actions">${s.status!=='cancelled'&&s.settlementStatus!=='confirmed'?button('settlement-confirm','Certificar','check',`data-id="${esc(s.id)}"`,' small'):''}${s.status==='completed'&&!inv?button('invoice-service','Facturar','euro',`data-id="${esc(s.id)}"`,' small'):''}${action('open-service','Abrir servicio',s.id,'','chevron')}</div></td></tr>`})):`<div class="panel">${empty('Sin servicios cerrados','Cuando marques un servicio como finalizado aparecerá aquí para liquidarlo y facturarlo.')}</div>`);
+ const isPend=s=>s.status!=='cancelled'&&s.settlementStatus!=='confirmed';
+ const pend=all.filter(isPend).length,done=all.filter(s=>s.settlementStatus==='confirmed').length;
+ const revenue=all.reduce((n,s)=>n+(s.settlementRevenue||0),0),cost=all.reduce((n,s)=>n+(s.settlementCost||0),0);
+ const services=all.filter(s=>liqFilter==='all'?true:liqFilter==='done'?s.settlementStatus==='confirmed':isPend(s));
+ const yes=(n,amt)=>n>0?`<span class="liq-diet yes">Sí${n>1?' ×'+n:''}</span><small>${euro(amt)}</small>`:'<span class="liq-diet no">No</span>';
+ const card=s=>{const inv=invoiceFor(s.id),rows=list('assignments').filter(a=>a.serviceId===s.id&&(a.status!=='rejected'||a.noShowChargeApproved)).sort((x,y)=>(x.date+x.start+name('workers',x.workerId)).localeCompare(y.date+y.start+name('workers',y.workerId))).map(liqRow);
+  const tc=rows.reduce((n,r)=>n+r.cost,0),ts=rows.reduce((n,r)=>n+r.sale,0),tdw=rows.reduce((n,r)=>n+r.dw,0),tdc=rows.reduce((n,r)=>n+r.dc,0),m=ts-tc;
+  const state=s.status==='cancelled'?badge('cancelled'):s.settlementStatus==='confirmed'?'<span class="badge completed">Certificada</span>':`<span class="badge pending">${s.settlementStatus==='reopened'?'Reabierta':'Pendiente'}</span>`;
+  const head=`<header class="liq-head"><div class="liq-title"><button class="service-title-link" data-action="open-service" data-id="${esc(s.id)}">${esc((s.ref?s.ref+' · ':'')+s.name)}</button><small>${esc(name('clients',s.clientId))} · ${fmt(s.date)}${s.endDate&&s.endDate!==s.date?' – '+fmt(s.endDate):''}${s.venue?' · '+esc(s.venue):''}</small></div>${state}
+   <div class="liq-totals"><div><small>Coste trabajadores</small><strong>${euro(tc)}</strong></div><div><small>Venta cliente</small><strong>${euro(ts)}</strong></div><div><small>Margen</small><strong class="${m<0?'neg':''}">${euro(m)}</strong></div></div>
+   <div class="row-actions">${isPend(s)?button('settlement-confirm','Certificar','check',`data-id="${esc(s.id)}"`,' small'):''}${s.status==='completed'&&!inv?button('invoice-service','Facturar','euro',`data-id="${esc(s.id)}"`,' small'):''}${inv?`<button class="text-btn" data-action="view" data-kind="invoices" data-id="${esc(inv.id)}">${esc(inv.number||'Borrador')}</button>`:''}${action('open-service','Abrir servicio',s.id,'','chevron')}</div></header>`;
+  if(!rows.length)return `<section class="panel liq-card">${head}<p class="liq-empty">Sin líneas de personal.</p></section>`;
+  const tr=({a,wh,ch,dw,dc,cost,sale})=>`<tr class="${a.noShow?'liq-noshow':''}"><td><strong>${esc(name('workers',a.workerId))}</strong>${a.noShow?'<small class="neg">No presentado</small>':''}</td><td>${esc(a.role||'—')}</td><td>${fmt(a.date)}<small>${esc(a.start||'')}–${esc(a.end||'')}</small></td>
+   <td class="liq-w">${wh.toLocaleString('es-ES')} h<small>${euro(a.costRate)}/h</small></td><td class="liq-w">${yes(dw,dietPayA(a))}</td><td class="liq-w liq-amt">${euro(cost)}${coordPayA(a)?`<small>+ coord. ${euro(coordPayA(a))}</small>`:''}${regPayA(a)?`<small>+ regul. ${euro(regPayA(a))}</small>`:''}</td>
+   <td class="liq-c">${ch.toLocaleString('es-ES')} h<small>${euro(a.chargeRate)}/h</small></td><td class="liq-c">${yes(dc,dietChargeA(a))}</td><td class="liq-c liq-amt">${euro(sale)}</td></tr>`;
+  return `<section class="panel liq-card">${head}<div class="table-wrap"><table class="liq-table"><thead><tr class="liq-group"><th colspan="3"></th><th colspan="3" class="liq-w">Trabajador</th><th colspan="3" class="liq-c">Cliente</th></tr><tr><th>Trabajador</th><th>Categoría</th><th>Día</th><th class="liq-w">Horas</th><th class="liq-w">Dieta</th><th class="liq-w liq-amt">Coste</th><th class="liq-c">Horas</th><th class="liq-c">Dieta</th><th class="liq-c liq-amt">Venta</th></tr></thead>
+   <tbody>${rows.map(tr).join('')}</tbody><tfoot><tr><td colspan="3"><strong>${rows.length} ${rows.length===1?'línea':'líneas'}</strong></td><td class="liq-w">${rows.reduce((n,r)=>n+r.wh,0).toLocaleString('es-ES')} h</td><td class="liq-w">${tdw} ${tdw===1?'dieta':'dietas'}</td><td class="liq-w liq-amt">${euro(tc)}</td><td class="liq-c">${rows.reduce((n,r)=>n+r.ch,0).toLocaleString('es-ES')} h</td><td class="liq-c">${tdc} ${tdc===1?'dieta':'dietas'}</td><td class="liq-c liq-amt">${euro(ts)}</td></tr></tfoot></table></div></section>`;};
+ const tabs=[['pending','Por liquidar',pend],['done','Certificadas',done],['all','Todas',all.length]];
+ $('#content').innerHTML=`<div class="stats">${stat('Servicios cerrados',all.length,'Finalizados y cancelados','check',true)+stat('Por liquidar',pend,'Finalizados sin confirmar','clock')+stat('Venta liquidada',euro(revenue),'Según horas facturables','euro')+stat('Margen bruto',euro(revenue-cost),revenue?Math.round((revenue-cost)/revenue*100)+' % sobre venta':'Sin liquidaciones','chart')}</div>
+ <div class="liq-tabs">${tabs.map(([k,l,n])=>`<button class="${liqFilter===k?'on':''}" data-action="liq-filter" data-id="${k}">${l}<b>${n}</b></button>`).join('')}</div>`+
+ (services.length?services.map(card).join(''):`<div class="panel">${empty(liqFilter==='pending'?'Nada por liquidar':'Sin servicios',liqFilter==='pending'?'Todos los servicios cerrados están certificados.':'Cuando marques un servicio como finalizado aparecerá aquí para liquidarlo y facturarlo.')}</div>`);
 }
 
 function serviceClosingTab(sv){
@@ -1526,6 +1547,7 @@ async function runMutation(op,b,msg){if(busy)return;busy=true;try{await api(op,b
 /* v110 · dietas en el cierre (pago al trabajador / cobro al cliente) */
 document.addEventListener('change',async e=>{const s=e.target.closest&&e.target.closest('select[data-diet]');if(!s)return;try{await api('assignment-diets',{id:s.dataset.id,[s.dataset.diet]:Number(s.value)});toast('Dietas actualizadas');await load();}catch(x){toast(x.message,true);await load();}});
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-action],[data-page]');if(!el)return;const a=el.dataset.action,id=el.dataset.id,kind=el.dataset.kind;try{
+ if(a==='liq-filter'){liqFilter=id;closedPage();return;}
  if(el.dataset.page){if(['service-workspace','worker-page'].includes(page))history.replaceState(null,'',location.pathname+location.search);page=el.dataset.page;query='';filter='';document.body.classList.remove('nav-open');renderNav();render();if(!a||a==='navigate')return;}
  if(a==='service-home'){page='services';renderNav();return render()}
  if(a==='service-doc-new')return editor('documents','',{serviceId:id,shareWithStaff:true,type:'service'});
