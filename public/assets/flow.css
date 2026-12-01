@@ -1623,3 +1623,6 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .cal-dp-go{font-size:22px;color:#c4c7cc}
 .cal-dp-bare{margin:0}
 @media (min-width:901px){#employee-content .cal-day.sel{box-shadow:none;border-color:#e6e8ea}#employee-content .cal-day.today.sel{border-color:#f47a35}}
+/* v152 · selector de periodo sin cortar el texto (iOS) */
+.emp-liq .liq-tools select{height:auto!important;min-height:44px;padding:10px 36px 10px 14px!important;line-height:1.3!important;box-sizing:border-box}
+@media (max-width:760px){.emp-liq .liq-tools select{min-height:48px;font-size:16px}.emp-liq>p.small{display:none}}
