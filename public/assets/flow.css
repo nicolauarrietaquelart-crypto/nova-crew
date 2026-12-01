@@ -1552,3 +1552,7 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .avail-habit-fold[open] .ahf-btn{background:#fff1e3;border-color:#ffd2ad;color:#b45200}
 .avail-habit-fold>:not(summary){margin-left:18px;margin-right:18px}
 .avail-habit-fold>p:last-child{margin-bottom:16px}
+
+/* v150 · listas para elegir persona (coordinador, asignar…): el borde y la sombra de la fila elegida ya no se cortan */
+.picker-list{padding:4px!important;margin:0 -4px!important}
+.picker-search,.picker-search.searchbox{width:100%!important;max-width:none!important;box-sizing:border-box}
