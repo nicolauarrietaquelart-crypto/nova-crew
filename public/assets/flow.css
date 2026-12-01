@@ -1527,3 +1527,8 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 .liq-day-h .liq-send{margin-left:8px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff}
 .liq-day-h .liq-send.sent{background:rgba(22,163,74,.25);border-color:rgba(22,163,74,.5);color:#bdf0cf}
 .liq-shift-h .liq-send{margin-left:auto}
+
+/* v145 · filas de servicio clicables */
+tr.row-open{cursor:pointer;transition:background .15s}
+tr.row-open:hover>td{background:#fff8f2!important}
+tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
