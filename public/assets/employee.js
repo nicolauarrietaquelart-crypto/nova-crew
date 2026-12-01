@@ -195,10 +195,13 @@ function availabilityPage(){
  }
  const hasWeekly=Object.values(weekly).some(d=>d?.slots?.length||d?.available);
  $('#employee-content').innerHTML='<div class="section-title"><h2>Disponibilidad</h2><p class="muted">Indica cuándo puedes trabajar. Se tendrá en cuenta al planificar.</p></div>'+
- '<div class="panel avail-habit"><div class="emp-todo-head"><h3>Disponibilidad habitual</h3><small class="muted">'+(hasWeekly?'Se aplica sola cada semana':'Sin configurar')+'</small></div>'+weekGridHTML(weekly)+'<p class="muted compact">Mañana 08–16 h · Tarde 16–24 h · Noche 00–08 h (madrugada de ese día). Para un día concreto, tócalo en el calendario.</p></div>'+
  '<div class="panel"><div class="cal-head"><button class="secondary" data-action="prev-month" aria-label="Mes anterior">‹</button><h2>'+esc(monthLabel(month))+'</h2><button class="secondary" data-action="next-month" aria-label="Mes siguiente">›</button></div>'+
- '<div class="availability-grid">'+html+'</div><div class="cal-legend"><span class="lg available">Disponible</span><span class="lg habit">Semana habitual</span><span class="lg unavail">No disponible</span><span class="lg shift">Con turno</span></div><p class="muted compact">Pulsa un día para elegir horas concretas o marcarlo como no disponible. Los días pasados no se pueden modificar.</p></div>';
+ '<div class="availability-grid">'+html+'</div><div class="cal-legend"><span class="lg available">Disponible</span><span class="lg habit">Semana habitual</span><span class="lg unavail">No disponible</span><span class="lg shift">Con turno</span></div><p class="muted compact">Pulsa un día para elegir horas concretas o marcarlo como no disponible. Los días pasados no se pueden modificar.</p></div>'+
+ /* v149 · la semana habitual va debajo del calendario y plegada (se abre al tocarla); abierta si aún no está configurada. */
+ '<details class="panel avail-habit avail-habit-fold"'+((availHabitOpen??!hasWeekly)?' open':'')+'><summary><span class="ahf-t"><b>Disponibilidad habitual</b><small class="muted">'+(hasWeekly?'Se aplica sola cada semana':'Sin configurar · tócala para indicarla')+'</small></span><span class="ahf-btn">'+((availHabitOpen??!hasWeekly)?'Ocultar':'Editar')+'</span></summary>'+weekGridHTML(weekly)+'<p class="muted compact">Mañana 08–16 h · Tarde 16–24 h · Noche 00–08 h (madrugada de ese día). Para un día concreto, tócalo en el calendario.</p></details>';
+ const fold=$('#employee-content .avail-habit-fold');if(fold)fold.addEventListener('toggle',()=>{availHabitOpen=fold.open;const b=fold.querySelector('.ahf-btn');if(b)b.textContent=fold.open?'Ocultar':'Editar';});
 }
+let availHabitOpen=null;
 /* v135 · Liquidación como en la plataforma anterior: una fila por servicio con salario, coordinación, dietas, suplidos, otros, km y bruto por separado. */
 function settlementsPage(){
  const all=myAssignments().filter(a=>a.status!=='rejected').sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));

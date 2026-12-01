@@ -1436,19 +1436,19 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 .liq-totals small{display:block;font-size:10px;color:var(--muted,#6d727c)}.liq-totals strong{font-size:15px;letter-spacing:-.3px}
 .liq-head .row-actions{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
 .liq-card .table-wrap{border:0!important;margin:0!important;border-radius:0!important}
-.liq-table{width:100%;border-collapse:collapse;font-size:13px}
-.liq-table th,.liq-table td{padding:10px 12px;text-align:left;vertical-align:top;white-space:nowrap}
-.liq-table td small{display:block;font-size:11px;color:var(--muted,#6d727c);margin-top:2px}
-.liq-table thead th{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:#7b818b;background:#fafafb;border-bottom:1px solid #eceef1}
-.liq-table thead tr.liq-group th{padding:7px 12px 0;border-bottom:0;font-size:10px;font-weight:800}
-.liq-table thead tr.liq-group th.liq-w{color:#2358c7}.liq-table thead tr.liq-group th.liq-c{color:#b45200}
-.liq-table tbody tr{border-bottom:1px solid #f1f2f4}.liq-table tbody tr:hover{background:#fcfcfd}
-.liq-table .liq-w{background:rgba(47,111,236,.035)}.liq-table .liq-c{background:rgba(255,122,26,.045)}
-.liq-table th.liq-w,.liq-table td.liq-w:first-of-type{}
-.liq-table td.liq-w+td.liq-c,.liq-table th.liq-w+th.liq-c{border-left:2px solid #eceef1}
-.liq-table .liq-amt{font-weight:800;text-align:right}.liq-table th.liq-amt{text-align:right}
-.liq-table tfoot td{background:#f6f7f9;font-weight:700;border-top:1px solid #e6e8ec}
-.liq-table tfoot td.liq-w{background:#eef3fd}.liq-table tfoot td.liq-c{background:#fff3e8}
+.lqo-table{width:100%;border-collapse:collapse;font-size:13px}
+.lqo-table th,.lqo-table td{padding:10px 12px;text-align:left;vertical-align:top;white-space:nowrap}
+.lqo-table td small{display:block;font-size:11px;color:var(--muted,#6d727c);margin-top:2px}
+.lqo-table thead th{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:#7b818b;background:#fafafb;border-bottom:1px solid #eceef1}
+.lqo-table thead tr.liq-group th{padding:7px 12px 0;border-bottom:0;font-size:10px;font-weight:800}
+.lqo-table thead tr.liq-group th.liq-w{color:#2358c7}.lqo-table thead tr.liq-group th.liq-c{color:#b45200}
+.lqo-table tbody tr{border-bottom:1px solid #f1f2f4}.lqo-table tbody tr:hover{background:#fcfcfd}
+.lqo-table .liq-w{background:rgba(47,111,236,.035)}.lqo-table .liq-c{background:rgba(255,122,26,.045)}
+.lqo-table th.liq-w,.lqo-table td.liq-w:first-of-type{}
+.lqo-table td.liq-w+td.liq-c,.lqo-table th.liq-w+th.liq-c{border-left:2px solid #eceef1}
+.lqo-table .liq-amt{font-weight:800;text-align:right}.lqo-table th.liq-amt{text-align:right}
+.lqo-table tfoot td{background:#f6f7f9;font-weight:700;border-top:1px solid #e6e8ec}
+.lqo-table tfoot td.liq-w{background:#eef3fd}.lqo-table tfoot td.liq-c{background:#fff3e8}
 .liq-diet{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:800}
 .liq-diet.yes{background:#e6f6ec;color:#167a3e}.liq-diet.no{background:#f1f2f4;color:#8a8f98}
 .liq-noshow td{opacity:.6}.liq-noshow td:first-child{opacity:1}
@@ -1460,13 +1460,13 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 .cc-row2.cc-certified{background:#e8f7ee!important;border-color:#a7e3bd!important;box-shadow:inset 4px 0 0 #16a34a!important;cursor:not-allowed}
 .cc-row2.cc-certified .cc-status{opacity:.75}
 .cc-cert{display:inline-block;padding:1px 7px;border-radius:99px;background:#16a34a;color:#fff;font-size:10px;font-weight:800;letter-spacing:.03em;margin-right:4px}
-.liq-table tr.liq-cert>td{background:#e8f7ee!important}
-.liq-table tr.liq-cert>td:first-child{box-shadow:inset 4px 0 0 #16a34a}
+.lqo-table tr.liq-cert>td{background:#e8f7ee!important}
+.lqo-table tr.liq-cert>td:first-child{box-shadow:inset 4px 0 0 #16a34a}
 .liq-check{width:34px;height:34px;border-radius:10px;border:1px solid #dfe2e7;background:#fff;display:grid;place-items:center;cursor:pointer;color:#9aa0a8;padding:0}
 .liq-check svg{width:16px;height:16px}
 .liq-check:hover{border-color:#16a34a;color:#16a34a}
 .liq-check.on{background:#16a34a;border-color:#16a34a;color:#fff}
-.liq-table td.liq-act,.liq-table th.liq-act{width:1%;text-align:center;padding-left:8px;padding-right:8px}
+.lqo-table td.liq-act,.lqo-table th.liq-act{width:1%;text-align:center;padding-left:8px;padding-right:8px}
 .liq-head .liq-progress{font-size:11.5px;font-weight:700;color:#167a3e;background:#e6f6ec;border-radius:99px;padding:3px 10px;white-space:nowrap}
 .liq-head{grid-template-columns:minmax(0,1fr) auto auto auto auto}
 @media(max-width:1100px){.liq-head{grid-template-columns:minmax(0,1fr) auto auto}}
@@ -1497,14 +1497,14 @@ html.nova-embed #nova-np,html.nova-embed .nova-bell{display:none!important}
 .liq-r{border:1px solid #dfe2e7;background:#fff;font:inherit;font-weight:900;font-size:14px;color:#6d28d9;cursor:pointer;padding:0;display:grid;place-items:center}
 .liq-r:hover{border-color:#a78bfa;background:#f5f3ff}.liq-r.on{background:#6d28d9;border-color:#6d28d9;color:#fff}
 .liq-regtag{color:#6d28d9!important;font-weight:800}
-.liq-table td.liq-act-r,.liq-table th.liq-act-r{width:1%;padding-right:12px}
+.lqo-table td.liq-act-r,.lqo-table th.liq-act-r{width:1%;padding-right:12px}
 .liq-head-svc{grid-template-columns:minmax(0,1fr) auto auto!important}.liq-head-svc .liq-title b{font-size:15px}
-.liq-table.liq-fixed{table-layout:fixed;min-width:980px}
-.liq-table.liq-fixed td,.liq-table.liq-fixed th{white-space:normal;overflow-wrap:anywhere}
-.liq-table select.liq-diet-sel{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;line-height:1.3!important;margin:0!important;box-shadow:none!important;padding:3px 22px 3px 10px!important;border-radius:99px!important;border:1px solid transparent!important}
-.liq-table select.liq-diet-sel.yes{background-color:#e6f6ec!important;color:#167a3e!important}
-.liq-table select.liq-diet-sel.no{background-color:#f1f2f4!important;color:#8a8f98!important}
-.liq-table select.liq-diet-sel:hover{border-color:#cfd3d9!important}
+.lqo-table.liq-fixed{table-layout:fixed;min-width:980px}
+.lqo-table.liq-fixed td,.lqo-table.liq-fixed th{white-space:normal;overflow-wrap:anywhere}
+.lqo-table select.liq-diet-sel{width:auto!important;min-width:0!important;height:auto!important;min-height:0!important;line-height:1.3!important;margin:0!important;box-shadow:none!important;padding:3px 22px 3px 10px!important;border-radius:99px!important;border:1px solid transparent!important}
+.lqo-table select.liq-diet-sel.yes{background-color:#e6f6ec!important;color:#167a3e!important}
+.lqo-table select.liq-diet-sel.no{background-color:#f1f2f4!important;color:#8a8f98!important}
+.lqo-table select.liq-diet-sel:hover{border-color:#cfd3d9!important}
 .liq-day-h .liq-mini{background:rgba(255,255,255,.12);color:#cfe0ff}.liq-day-h .liq-mini.c{background:rgba(255,122,26,.22);color:#ffd2ad}
 .liq-acts .ic-btn{border:1px solid #dfe2e7!important;box-shadow:none!important}
 
@@ -1541,3 +1541,14 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 #employee-app .nv-who b{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:12.5px!important;font-weight:700!important;line-height:normal!important;color:#17191c!important;letter-spacing:0!important}
 #employee-app .nv-who small{display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-size:11px!important;font-weight:400!important;line-height:normal!important;color:#8a8f98!important;margin-top:4px!important}
 #employee-app .sidebar{padding-bottom:18px!important}
+
+/* v149 · Disponibilidad: semana habitual plegable debajo del calendario */
+.avail-habit-fold{padding:0!important;overflow:hidden}
+.avail-habit-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 18px}
+.avail-habit-fold>summary::-webkit-details-marker{display:none}
+.avail-habit-fold .ahf-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.avail-habit-fold .ahf-t b{font-size:15px}
+.avail-habit-fold .ahf-btn{flex:none;border:1px solid #e3e6ea;border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:700;background:#fff;color:#30343b}
+.avail-habit-fold[open] .ahf-btn{background:#fff1e3;border-color:#ffd2ad;color:#b45200}
+.avail-habit-fold>:not(summary){margin-left:18px;margin-right:18px}
+.avail-habit-fold>p:last-child{margin-bottom:16px}
