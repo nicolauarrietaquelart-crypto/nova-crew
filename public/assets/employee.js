@@ -166,18 +166,32 @@ function servicesPage(){
  (rows.length||(servicesTab==='upcoming'&&coordOnly.length)?'<div class="service-list">'+(servicesTab==='upcoming'?coordOnly.map(coordServiceCard).join(''):'')+rows.map(a=>serviceCard(a)).join('')+'</div>':'<div class="panel empty">'+({upcoming:'No tienes servicios próximos.',pending:'No tienes asignaciones pendientes de respuesta.',history:'Todavía no hay servicios en tu historial.'})[servicesTab]+'</div>');
 }
 function calendarPage(){
+ if(!calSel||!calSel.startsWith(month))calSel=month===today().slice(0,7)?today():'';
  const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1),last=new Date(y,m,0).getDate(),offset=(first.getDay()+6)%7;
  const as=myAssignments().filter(a=>a.status!=='rejected'),avail=list('availability');
  let cells=['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'].map(d=>'<div class="cal-weekday">'+d+'</div>').join('');
  for(let i=0;i<offset;i++)cells+='<div class="cal-day off"></div>';
  for(let i=1;i<=last;i++){
   const date=month+'-'+String(i).padStart(2,'0'),events=as.filter(a=>a.date<=date&&(a.endDate||a.date)>=date),av=avail.find(r=>r.date===date);
-  cells+='<div class="cal-day '+(date===today()?'today ':'')+(date<today()?'past ':'')+(av?.status==='unavailable'?'unavail':'')+'"><strong>'+i+'</strong>'+events.map(a=>'<button class="cal-event '+esc(a.status)+'" data-action="detail" data-id="'+esc(a.id)+'" title="'+esc(service(a.serviceId).name)+'"><b>'+esc(a.start)+'</b> '+esc(service(a.serviceId).name||'Turno')+'</button>').join('')+(av?.status==='unavailable'&&!events.length?'<small class="cal-note">No disponible</small>':'')+'</div>';
+  cells+='<div class="cal-day '+(date===today()?'today ':'')+(date<today()?'past ':'')+(av?.status==='unavailable'?'unavail ':'')+(date===calSel?'sel ':'')+(events.length?'has ':'')+'" role="button" tabindex="0" data-action="cal-day" data-id="'+date+'" aria-label="'+esc(human(date))+(events.length?' · '+events.length+' servicio(s)':'')+'"><strong>'+i+'</strong>'+events.map(a=>'<span class="cal-event '+esc(a.status)+'" title="'+esc(service(a.serviceId).name)+'"><b>'+esc(a.start)+'</b> '+esc(service(a.serviceId).name||'Turno')+'</span>').join('')+(av?.status==='unavailable'&&!events.length?'<small class="cal-note">No disponible</small>':'')+'</div>';
  }
  const monthAs=as.filter(a=>a.date.startsWith(month));
  $('#employee-content').innerHTML='<div class="panel"><div class="cal-head"><button class="secondary" data-action="prev-month" aria-label="Mes anterior">‹</button><h2>'+esc(monthLabel(month))+'</h2><button class="secondary" data-action="next-month" aria-label="Mes siguiente">›</button></div>'+
  '<div class="actions-row" style="justify-content:flex-end;margin:-4px 0 10px">'+btn('ics-all','Añadir mis servicios al calendario del móvil','')+'</div><p class="muted cal-summary">'+monthAs.length+' turno(s) · '+monthAs.reduce((n,a)=>n+Number(a.hours||0),0).toLocaleString('es-ES')+' h previstas'+(month!==today().slice(0,7)?' · <button class="text-link" data-action="this-month">Volver a hoy</button>':'')+'</p><div class="calendar-grid">'+cells+'</div>'+
- '<div class="cal-legend"><span class="lg confirmed">Confirmado</span><span class="lg pending">Por confirmar</span><span class="lg unavail">No disponible</span></div></div>';
+ '<div class="cal-legend"><span class="lg confirmed">Confirmado</span><span class="lg pending">Por confirmar</span><span class="lg unavail">No disponible</span></div></div>'+
+ '<div id="cal-daypanel">'+calDayPanel(calSel&&calSel.startsWith(month)?calSel:'',as,avail)+'</div>';
+}
+/* v152 · Al tocar un día del calendario se abre el día con sus servicios y horarios; al tocar un servicio se abre su ficha. */
+let calSel='';
+function calDayPanel(date,as,avail){
+ if(!date)return '<div class="panel cal-dp cal-dp-hint muted">Toca un día para ver sus servicios y horarios.</div>';
+ as=as||myAssignments().filter(a=>a.status!=='rejected');avail=avail||list('availability');
+ const events=as.filter(a=>a.date<=date&&(a.endDate||a.date)>=date).sort((a,b)=>String(a.start).localeCompare(String(b.start))),av=avail.find(r=>r.date===date);
+ const st={confirmed:'Confirmado',pending:'Por confirmar',completed:'Terminado',in_progress:'En curso'};
+ const d=new Date(date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+ return '<div class="panel cal-dp"><div class="cal-dp-head"><h3>'+esc(d.charAt(0).toUpperCase()+d.slice(1))+'</h3><span class="muted">'+(events.length?events.length+' servicio(s)':(av?.status==='unavailable'?'No disponible':'Sin servicios'))+'</span></div>'+
+ (events.length?'<div class="cal-dp-list">'+events.map(a=>{const sv=service(a.serviceId),sc=(a.workerSchedule||[]).length?a.workerSchedule:[{start:a.start,end:a.end}];
+  return '<button type="button" class="cal-dp-item '+esc(a.status)+'" data-action="detail" data-id="'+esc(a.id)+'"><span class="cal-dp-time"><b>'+esc(sc[0].start||a.start||'')+'</b><small>'+esc(sc.at(-1).end||a.end||'')+'</small></span><span class="cal-dp-info"><strong>'+esc(sv.name||'Servicio')+'</strong><small>'+esc([a.role,sv.venue||sv.clientName].filter(Boolean).join(' · '))+'</small><em class="cal-dp-st">'+esc(st[a.status]||a.status||'')+'</em></span><span class="cal-dp-go" aria-hidden="true">›</span></button>';}).join('')+'</div>':'<p class="muted compact">'+(av?.status==='unavailable'?'Marcaste este día como no disponible.':'No tienes servicios este día.')+'</p>')+'</div>';
 }
 function availabilityPage(){
  const [y,m]=month.split('-').map(Number),last=new Date(y,m,0).getDate(),records=list('availability'),as=myAssignments().filter(a=>a.status!=='rejected');
@@ -214,7 +228,13 @@ function settlementsPage(){
  const pause=a=>{const v=sched(a).reduce((n,x)=>n+Number(x.pause||0),0);return v>20?v/60:v;};
  const parts=a=>{const diet=Number(a.dietPayAmount||0),coord=Number(a.coordPlus||0),otros=Number(a.regularization||0),km=Number(a.kmPay||0),sup=Number(a.expensesPay||0),gross=Number(a.grossPay||0);return {diet,coord,otros,km,sup,gross,sal:Math.round((gross-diet-coord-otros-km-sup)*100)/100};};
  const tot=rows.filter(ok).reduce((t,a)=>{const p=parts(a);for(const k in p)t[k]=(t[k]||0)+p[k];t.h=(t.h||0)+hrs(a);t.pz=(t.pz||0)+pause(a);return t;},{});
- $('#employee-content').innerHTML='<div class="liq"><div class="liq-head"><div><h2>Liquidación empleado: '+esc(state.user.name)+'</h2><p>Periodo: <b>'+esc(monthLabel(current))+'</b></p></div><div class="liq-tools"><select class="field" id="payroll-month" aria-label="Periodo">'+months.map(m=>'<option value="'+esc(m)+'" '+(m===current?'selected':'')+'>'+esc(monthLabel(m))+'</option>').join('')+'</select><button type="button" class="liq-print" data-action="print-payroll">Imprimir PDF</button><button type="button" class="liq-csv" data-action="download-payroll" title="Descargar CSV">CSV</button></div></div>'+
+ $('#employee-content').innerHTML='<div class="liq emp-liq"><div class="liq-top"><div class="liq-who"><h2>Liquidación empleado: '+esc(state.user.name)+'</h2><p>Periodo: <b>'+esc(monthLabel(current))+'</b></p></div><div class="liq-tools"><select class="field" id="payroll-month" aria-label="Periodo">'+months.map(m=>'<option value="'+esc(m)+'" '+(m===current?'selected':'')+'>'+esc(monthLabel(m))+'</option>').join('')+'</select><button type="button" class="liq-print" data-action="print-payroll">Imprimir PDF</button><button type="button" class="liq-csv" data-action="download-payroll" title="Descargar CSV">CSV</button></div></div>'+
+ (rows.length?'<div class="liq-cards">'+rows.map(a=>{const sv=service(a.serviceId),p=parts(a),c=ok(a),sc=sched(a);const d=new Date(a.date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'2-digit',month:'short'});
+  const amt=(l,v)=>Number(v)?'<div><span>'+l+'</span><b>'+n2(v)+' €</b></div>':'';
+  return '<article class="liq-card-m '+(c?'ok':'pend')+'"><header><div><small>'+esc(d)+'</small><strong>'+esc(sv.name||'Servicio')+'</strong>'+(sv.clientName||sv.venue?'<small>'+esc([sv.clientName,sv.venue].filter(Boolean).join(' · '))+'</small>':'')+'</div><span class="liq-badge '+(c?'ok':'')+'">'+(c?'Certificada':'Pendiente')+'</span></header>'+
+  '<div class="liq-meta"><span>'+esc(a.role||'—')+'</span><span>'+esc((sc[0].start||'')+'–'+(sc.at(-1).end||''))+'</span><span>'+n2(hrs(a))+' h'+(pause(a)?' · '+n2(pause(a))+' h parada':'')+'</span></div>'+
+  (c?'<div class="liq-amts">'+amt('Salario',p.sal)+amt('Coordinación',p.coord)+amt('Dietas'+(Number(a.dietCount||0)?' ('+a.dietCount+')':''),p.diet)+amt('Suplidos',p.sup)+amt('Otros',p.otros)+amt('Km',p.km)+'<div class="liq-gross"><span>Bruto</span><b>'+n2(p.gross)+' €</b></div></div>':'<p class="liq-wait">Importes pendientes de certificar</p>')+'</article>';}).join('')+
+  '<div class="liq-total-m"><span>Total certificado</span><b>'+n2(tot.gross)+' €</b><small>'+n2(tot.h)+' h trabajadas</small></div></div>':'')+
  (rows.length?'<div class="liq-scroll"><table class="liq-table"><thead><tr><th>Fecha</th><th>Servicio</th><th>Cliente</th><th>Referencia</th><th title="C = certificada · P = pendiente">Estado</th><th>Categoría</th><th>Inicio</th><th>Fin</th><th class="n">Horas trabajadas</th><th class="n">Horas parada</th><th class="n">Salario</th><th class="n">Coordinación</th><th class="n">Dietas</th><th class="n">Suplidos</th><th class="n">Otros</th><th class="n">Km</th><th class="n">Bruto</th></tr></thead><tbody>'+
  rows.map(a=>{const sv=service(a.serviceId),p=parts(a),c=ok(a),sc=sched(a),dash='<span class="muted">—</span>';return '<tr class="'+(c?'':'pend')+'"><td>'+esc(new Date(a.date+'T12:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'2-digit'}))+'</td><td>'+esc(sv.name||'Servicio')+'</td><td>'+esc(sv.clientName||'')+'</td><td>'+esc(sv.venue||'')+'</td><td class="c"><b class="liq-st '+(c?'ok':'')+'">'+(c?'C':'P')+'</b></td><td>'+esc(a.role||'—')+'</td><td>'+esc(sc[0].start||'')+'</td><td>'+esc(sc.at(-1).end||'')+'</td><td class="n">'+n2(hrs(a))+'</td><td class="n">'+n2(pause(a))+'</td>'+(c?'<td class="n">'+n2(p.sal)+'</td><td class="n">'+n2(p.coord)+'</td><td class="n">'+n2(p.diet)+(Number(a.dietCount||0)?'<small> ('+a.dietCount+')</small>':'')+'</td><td class="n">'+n2(p.sup)+'</td><td class="n">'+n2(p.otros)+'</td><td class="n">'+n2(p.km)+'</td><td class="n"><b>'+n2(p.gross)+'</b></td>':'<td class="n" colspan="7">'+dash+' pendiente de certificar</td>')+'</tr>';}).join('')+
  '</tbody><tfoot><tr><td colspan="8"><b>Total certificado</b></td><td class="n">'+n2(tot.h)+'</td><td class="n">'+n2(tot.pz)+'</td><td class="n">'+n2(tot.sal)+'</td><td class="n">'+n2(tot.coord)+'</td><td class="n">'+n2(tot.diet)+'</td><td class="n">'+n2(tot.sup)+'</td><td class="n">'+n2(tot.otros)+'</td><td class="n">'+n2(tot.km)+'</td><td class="n"><b>'+n2(tot.gross)+'</b></td></tr></tfoot></table></div>':'<div class="empty">Sin servicios durante este periodo.</div>')+'<p class="muted small">C = liquidación certificada · P = pendiente de certificar (sin importes hasta que se certifique).</p></div>';
@@ -1316,6 +1336,7 @@ function passwordModal(){
  modal('Cambiar contraseña','<form id="password-form" style="display:grid;gap:12px"><label class="form-label">Contraseña actual<input class="field" name="current" type="password" required></label><label class="form-label">Nueva contraseña (12 caracteres mínimo)<input class="field" name="password" type="password" minlength="12" required></label><button class="primary">Cambiar contraseña</button></form>');
  $('#password-form').onsubmit=async ev=>{ev.preventDefault();try{await api('password',Object.fromEntries(new FormData(ev.target)));location.replace('/empleado.html')}catch(e){error(e)}};
 }
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('cal-day')&&e.target.dataset.action){e.preventDefault();e.target.click();}});
 document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-page],[data-action]');if(!el)return;
  if(el.closest('#emp-bell-panel')&&el.dataset.action!=='offer-answer')$('#emp-bell-panel').classList.remove('open');
@@ -1405,6 +1426,7 @@ document.addEventListener('click',async ev=>{
   if($('#employee-modal').open&&$('#employee-modal').classList.contains('clock-dialog'))renderClockModal();return}}
 
  if(action==='logout'){try{await api('logout',{})}catch{}state={};location.replace('/entrar?out=1');return}
+ if(action==='cal-day'){calSel=calSel===id?'':id;document.querySelectorAll('.cal-day.sel').forEach(x=>x.classList.remove('sel'));if(calSel)el.classList.add('sel');const p=$('#cal-daypanel');if(p){p.innerHTML=calDayPanel(calSel);if(calSel&&matchMedia('(max-width:900px)').matches)p.scrollIntoView({behavior:'smooth',block:'nearest'});}return;}
  if(action==='detail')return detail(id);
  if(action==='coord-open'){coordKey=id;coordSel.clear();coordFilter='all';page='coordination';render();return window.scrollTo({top:0})}
  if(action==='reject')return rejectModal(id);

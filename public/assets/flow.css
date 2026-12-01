@@ -1564,3 +1564,60 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .nb-clear:hover{background:#fff1f0}.nb-clear:disabled{opacity:.5}
 .nb-x,.ebp-head .icon-close{display:grid!important;place-items:center;width:38px!important;height:38px!important;padding:0!important;font-size:0!important;line-height:0!important;color:#30343b}
 .nb-x svg,.ebp-head .icon-close svg{width:18px;height:18px}
+/* v152 · Liquidación del empleado: cabecera propia (no la de Office) y tarjetas en el móvil */
+.emp-liq{grid-template-columns:minmax(0,1fr);min-width:0}.emp-liq>*{min-width:0}
+.emp-liq .liq-top{display:flex;justify-content:space-between;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.emp-liq .liq-who{min-width:0;flex:1 1 260px}
+.emp-liq .liq-who h2{margin:0;color:#ff7a1a;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+.emp-liq .liq-who p{margin:4px 0 0;color:#ff7a1a;font-weight:700}
+.emp-liq .liq-cards{display:none}
+@media (max-width:760px){
+ .emp-liq .liq-scroll{display:none}
+ .emp-liq .liq-who h2{font-size:17px}
+ .emp-liq .liq-tools{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .emp-liq .liq-tools select{grid-column:1/-1}
+ .emp-liq .liq-tools select{width:100%}
+ .emp-liq .liq-cards{display:grid;gap:10px}
+ .liq-card-m{background:#fff;border:1px solid #eceef1;border-radius:16px;padding:14px;display:grid;gap:10px}
+ .liq-card-m.ok{box-shadow:inset 4px 0 0 #16a34a}
+ .liq-card-m header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+ .liq-card-m header>div{display:grid;gap:2px;min-width:0}
+ .liq-card-m header small{color:#8a8f98;font-size:11.5px}
+ .liq-card-m header strong{font-size:14.5px;overflow-wrap:anywhere}
+ .liq-badge{flex:none;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#f3f4f6;color:#8a8f98}
+ .liq-badge.ok{background:#e9f8ef;color:#18794e}
+ .liq-meta{display:flex;flex-wrap:wrap;gap:6px}
+ .liq-meta span{font-size:12px;font-weight:700;background:#f6f7f9;border-radius:8px;padding:4px 8px;color:#3b3f46}
+ .liq-amts{display:grid;gap:4px;border-top:1px solid #f0f1f3;padding-top:8px}
+ .liq-amts>div{display:flex;justify-content:space-between;font-size:13px}
+ .liq-amts>div span{color:#6d727c}
+ .liq-amts .liq-gross{border-top:1px dashed #e6e8ec;margin-top:4px;padding-top:6px;font-size:15px}
+ .liq-amts .liq-gross span{color:#15171b;font-weight:800}
+ .liq-wait{margin:0;font-size:12.5px;color:#8a8f98}
+ .liq-total-m{display:grid;grid-template-columns:1fr auto;align-items:center;background:#fff3e8;border-radius:16px;padding:14px}
+ .liq-total-m span{font-weight:800}.liq-total-m b{font-size:18px;color:#b45200}.liq-total-m small{grid-column:1/-1;color:#8a8f98}
+}
+@media print{.emp-liq .liq-cards{display:none!important}.emp-liq .liq-scroll{display:block!important}}
+/* v152 · Calendario: tocar un día abre el día con sus servicios */
+#employee-content .cal-day[data-action]{cursor:pointer;transition:border-color .15s,background .15s}
+#employee-content .cal-day[data-action]:hover{border-color:#ffc79d}
+#employee-content .cal-day.sel{border-color:#ff7a1a;box-shadow:0 0 0 2px rgba(255,122,26,.25)}
+#employee-content span.cal-event{display:block;border:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;border-left:3px solid #ff8a35;pointer-events:none}
+#employee-content span.cal-event.confirmed{background:#eaf7ef;color:#1f6d47;border-left-color:#2aa465}
+#employee-content span.cal-event.pending{background:#fff3e5;color:#a35514}
+.cal-dp{margin-top:12px;display:grid;gap:10px}
+.cal-dp-hint{text-align:center;padding:16px}
+.cal-dp-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cal-dp-head h3{margin:0;font-size:16px}
+.cal-dp-list{display:grid;gap:8px}
+.cal-dp-item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid #e9eaee;border-radius:14px;padding:12px;cursor:pointer;font:inherit;color:inherit;border-left:4px solid #ff8a35}
+.cal-dp-item.confirmed{border-left-color:#2aa465}.cal-dp-item.completed{border-left-color:#9aa0a8}
+.cal-dp-item:hover{background:#fffaf5}
+.cal-dp-time{display:grid;text-align:center;background:#f6f7f9;border-radius:10px;padding:6px 4px}
+.cal-dp-time b{font-size:15px}.cal-dp-time small{color:#8a8f98;font-size:11.5px}
+.cal-dp-info{display:grid;gap:2px;min-width:0}
+.cal-dp-info strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-dp-info small{color:#6d727c;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-dp-st{font-style:normal;font-size:11px;font-weight:800;color:#a35514}
+.cal-dp-item.confirmed .cal-dp-st{color:#1f6d47}
+.cal-dp-go{font-size:22px;color:#c4c7cc}
