@@ -88,7 +88,7 @@ test('coordinator sets Crew Control statuses and bulk edits all or nothing',asyn
  assert.equal(fail.status,409);
  const after=(await f.call('state',null,f.c)).body.coordinatorRoster;assert.deepEqual(after.map(a=>a.revision),rows.map(a=>a.revision));
  r=await f.call('coord-bulk',{items:rows.map(a=>({id:a.id,revision:a.revision})),changes:{status:'present'}},f.c);
- assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.records.every(a=>a.checkIn));
+ assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.records.every(a=>a.present&&!a.checkIn),'v144: marking present is not clocking');
  r=await f.call('coord-bulk',{items:r.body.records.map(a=>({id:a.id,revision:a.revision})),changes:{realIn:'08:00',realOut:'16:30',actualPause:'00:30',dietCount:1,ratingUniformidad:5,ratingActitud:4,ratingPuntualidad:3}},f.c);
  assert.equal(r.status,200,JSON.stringify(r.body));
  for(const a of r.body.records){assert.equal(a.actualHours,8);assert.equal(a.rating,4);assert.equal(a.dietCount,1);}
@@ -508,9 +508,11 @@ test('v75 · nobody but the office can clock a shift before it starts, nor leave
   const f=await setup();const d='2031-06-02';
   const s=await f.save('services',{name:'Futuro',clientId:f.svc.clientId,venue:'X',date:d,endDate:d,start:'08:00',end:'18:00',required:1,coordinatorId:(await f.call('state',null,f.g)).body.users.find(u=>u.username==='coord').id});
   const a=await f.save('assignments',{serviceId:s.id,workerId:f.aCoord.workerId,role:'HAND B',date:d,endDate:d,start:'08:00',end:'18:00',costRate:9.3,chargeRate:18.6});
-  const r=await f.call('coord-bulk',{items:[{id:a.id,revision:a.revision}],changes:{status:'present'}},f.c);
+  let r=await f.call('coord-bulk',{items:[{id:a.id,revision:a.revision}],changes:{status:'present'}},f.c);
+  assert.equal(r.status,200,'v144: present is allowed any time, it is not a clock-in');assert.ok(r.body.records[0].present&&!r.body.records[0].checkIn);
+  r=await f.call('coord-bulk',{items:[{id:a.id,revision:r.body.records[0].revision}],changes:{realIn:'08:00'}},f.c);
   assert.equal(r.status,409,JSON.stringify(r.body));assert.match(r.body.error,/aún no ha empezado/);
-  const m=await f.call('clock',{id:a.id,revision:a.revision,action:'in'},f.g);assert.equal(m.status,200,'office can always correct');
+  const cur=(await f.call('state',null,f.g)).body.assignments.find(x=>x.id===a.id);const m=await f.call('clock',{id:a.id,revision:cur.revision,action:'in'},f.g);assert.equal(m.status,200,'office can always correct');
  }finally{globalThis.NOVA_CLOCK_WINDOW_OFF=true;}
 });
 test('v92 · rejecting needs a reason; counted when the worker was available; settlement can be reopened and worker hours fixed after certifying',async()=>{

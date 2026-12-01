@@ -89,6 +89,15 @@ test('v68 · messages both ways, provisional day closing and rating after closin
  const a=await call('save',{kind:'assignments',record:{serviceId:sv.id,workerId:w.id,role:'FORKLIFTER',categoryId:'FORKLIFTER',date:'2026-12-01',endDate:'2026-12-01',start:'08:00',end:'12:00',costRate:10,chargeRate:20}},g);assert.equal(a.status,200,JSON.stringify(a.body));
  const rep=await call('client-day-report',{serviceId:sv.id,date:'2026-12-01'},g);assert.equal(rep.status,200,JSON.stringify(rep.body));assert.ok(rep.body.record.net>0);
  let cs=(await call('state',null,c)).body.services.find(x=>x.id===sv.id);assert.equal(cs.reports.length,1);
+ // v144 · por turno: no se mezcla con el cierre del día ya enviado; enviar el día sustituye los de turno.
+ assert.equal((await call('client-day-report',{serviceId:sv.id,date:'2026-12-01',start:'08:00',end:'12:00'},g)).status,409,'day already sent');
+ const sv3=(await call('save',{kind:'services',record:{name:'PorTurno',clientId:st.client.id,venue:'X',date:'2026-12-02',endDate:'2026-12-02',start:'08:00',end:'12:00',required:1}},g)).body.record;
+ await call('save',{kind:'assignments',record:{serviceId:sv3.id,workerId:w.id,role:'FORKLIFTER',categoryId:'FORKLIFTER',date:'2026-12-02',endDate:'2026-12-02',start:'08:00',end:'12:00',costRate:10,chargeRate:20}},g);
+ const sh=await call('client-day-report',{serviceId:sv3.id,date:'2026-12-02',start:'08:00',end:'12:00'},g);assert.equal(sh.status,200,JSON.stringify(sh.body));assert.match(sh.body.record.shift,/08:00–12:00/);
+ assert.equal((await call('client-day-report',{serviceId:sv3.id,date:'2026-12-02',start:'13:00',end:'14:00'},g)).status,400);
+ let c3=(await call('state',null,c)).body.services.find(x=>x.id===sv3.id);assert.equal(c3.reports.length,1);assert.ok(c3.reports[0].shift);
+ assert.equal((await call('client-day-report',{serviceId:sv3.id,date:'2026-12-02'},g)).status,200);
+ c3=(await call('state',null,c)).body.services.find(x=>x.id===sv3.id);assert.equal(c3.reports.length,1,'day replaces its shift closes');assert.ok(!c3.reports[0].shift);
  assert.equal((await call('client-rating',{serviceId:sv.id,scores:{puntualidad:5,actitud:5,profesionalidad:4,coordinacion:4,comunicacion:5}},c)).status,409,'not closed yet');
  const s2=(await call('state',null,g)).body.services.find(x=>x.id===sv.id);await call('save',{kind:'services',record:{...s2,status:'completed'}},g);
  const rt=await call('client-rating',{serviceId:sv.id,scores:{puntualidad:5,actitud:5,profesionalidad:4,coordinacion:4,comunicacion:5},comment:'Genial'},c);assert.equal(rt.status,200,JSON.stringify(rt.body));assert.equal(rt.body.record.average,4.6);

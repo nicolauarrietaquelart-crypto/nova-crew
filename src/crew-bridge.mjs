@@ -87,7 +87,7 @@ export function createCrewBridge(h){
   if(a.checkIn){
    if(row.status!=='PRESENTE'){row.status='PRESENTE';bump('status');}
    if(row.arrivalAt!==arrival){row.arrivalAt=arrival;bump('arrivalAt');}
-  }else if(row.status==='PRESENTE'){
+  }else if(row.status==='PRESENTE'&&!a.present){
    row.status='PENDIENTE';bump('status');
    if(row.arrivalAt){row.arrivalAt='';bump('arrivalAt');}
   }
@@ -210,9 +210,9 @@ export function createCrewBridge(h){
     }
    }
    // Attendance in Crew Control becomes NOVA check-in and check-out.
-   const present=w.status==='PRESENTE'&&validHM(w.arrivalAt);
-   if(present&&!a.checkOut&&(!a.checkIn||localHM(a.checkIn)!==w.arrivalAt)){a.checkIn=localISO(date,w.arrivalAt);if(a.status==='pending')a.status='confirmed';changed=true;events.push('in');}
-   if(!present&&a.checkIn&&!a.checkOut){a.checkIn='';changed=true;events.push('undo-in');}
+   /* v144 · PRESENTE en Crew Control marca que está, no ficha: el fichaje solo se hace con el QR. */
+   const present=w.status==='PRESENTE';
+   if(present!==(a.present===true)){a.present=present;if(present){a.noShow=false;if(a.status==='pending')a.status='confirmed';}changed=true;events.push(present?'present':'undo-present');}
    if(a.checkIn&&validHM(w.actualEnd)&&w.actualEnd!==p.actualEnd){
     const reference=validHM(w.actualStart)?w.actualStart:(a.start||localHM(a.checkIn)),endDay=w.actualEnd<=reference?addDays(date,1):date;
     a.checkOut=localISO(endDay,w.actualEnd);changed=true;events.push('out');

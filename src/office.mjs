@@ -194,8 +194,9 @@ function coordApply(a,c,all){
  const next={...a},events=[],hm=v=>{const t=String(v??'');if(t&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))fail('Hora incorrecta.');return t;};
  if(c.status!=null){
   const st=c.status;if(!['pending','contacted','present','absent'].includes(st))fail('Estado incorrecto.');
-  if(st==='present'){if(!c.realIn&&!a.checkIn)c={...c,realIn:madridHM(new Date().toISOString())};c={...c,absent:false};}
-  else c={...c,realIn:'',realOut:'',absent:st==='absent',...(st==='contacted'?{contacted:true}:st==='pending'?{contacted:false}:{})};
+  /* v144 · «Presente» en coordinación no es fichar: solo marca que está. El fichaje se hace con el QR. */
+  if(st==='present')c={...c,present:true,absent:false};
+  else c={...c,present:false,absent:st==='absent',...(st==='absent'?{realIn:'',realOut:''}:{}),...(st==='contacted'?{contacted:true}:st==='pending'?{contacted:false}:{})};
  }
  if(c.start!=null||c.end!=null){
   const start=hm(c.start??a.start),end=hm(c.end??a.end);
@@ -224,6 +225,7 @@ function coordApply(a,c,all){
   if(absent&&!a.noShow){if(next.checkIn)fail('Tiene entrada registrada. Quita la entrada antes de marcar No presentado.',409);Object.assign(next,{noShow:true,workerHours:0,workerUnits:0});events.push('no presentado');}
   if(!absent&&a.noShow){const h=Math.max(Number(a.minimumHours||0),Number(a.actualHours??a.hours??0));Object.assign(next,{noShow:false,workerHours:h,workerUnits:a.rateUnit==='day'?1:h});events.push('deshace no presentado');}
  }
+ if(c.present!=null&&(c.present===true)!==(a.present===true)){next.present=c.present===true;if(next.present){next.noShow=false;if(next.status==='pending')next.status='confirmed';}events.push(next.present?'presente':'quita presente');}
  if(c.actualPause!=null){const t=hm(c.actualPause)||'00:00';if(t!==(a.actualPause||'')){next.actualPause=t;events.push('pausa '+t);}}
  if(next.checkIn&&next.checkOut&&(next.checkIn!==a.checkIn||next.checkOut!==a.checkOut||next.actualPause!==a.actualPause)){
   const p=next.actualPause?Number(next.actualPause.slice(0,2))+Number(next.actualPause.slice(3,5))/60:Number(a.pause||0);
@@ -270,7 +272,8 @@ function publicAssignment(a,actor){
  if(actor.role==='manager')return a;
  const {costRate,chargeRate,baseCostRate,baseChargeRate,clientHours,billableHours,clientUnits,workerHours,workerUnits,minimumHours,incrementPercent,settlementStatus,settledAt,noShowChargeApproved,clientSchedule,...rest}=a;
  // Worker receives only their own gross remuneration and settlement state, never customer rates.
- if(actor.role!=='manager'&&a.workerId===actor.workerId)return {...rest,dietPayAmount:a.settlementStatus==='confirmed'?dietPay(a):null,grossPay:a.settlementStatus==='confirmed'?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:a.settlementStatus==='confirmed'?regPay(a):null,coordPlus:a.settlementStatus==='confirmed'?coordPay(a):null,payStatus:a.settlementStatus==='confirmed'?'confirmed':'pending',paidHours:a.settlementStatus==='confirmed'?(a.workerUnits??a.workerHours??a.hours):null};
+ /* v144 · la línea certificada por Gestoría ya muestra al trabajador su importe, aunque el servicio siga abierto. */
+ if(actor.role!=='manager'&&a.workerId===actor.workerId){const ok=a.settlementStatus==='confirmed'||Boolean(a.certifiedAt);return {...rest,dietPayAmount:ok?dietPay(a):null,grossPay:ok?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:ok?regPay(a):null,coordPlus:ok?coordPay(a):null,payStatus:ok?'confirmed':'pending',paidHours:ok?(a.workerUnits??a.workerHours??a.hours):null};}
  return rest;
 }
 async function view(db,actor){
@@ -296,7 +299,7 @@ async function view(db,actor){
   const allUsers=await rows(db,'users'),allWorkersRaw=await rows(db,'workers');
   const crewDays=await crewHeadDays(db,actor),blockCrewDay=b=>datesBetween(b.date,b.endDate||b.date).some(d=>crewDays.has(b.serviceId+'|'+d));
   const coordinatorBlocks=actor.role==='manager'?[]:allBlocks.filter(b=>!b.archived&&(ownAssignedServices.has(b.serviceId)||ownBlockIds.has(b.id)||blockCrewDay(b))).map(b=>({id:b.id,serviceId:b.serviceId,date:b.date,endDate:b.endDate,start:b.start,end:b.end,serviceType:b.serviceType,team:b.team,placeId:b.placeId,revision:b.revision,own:ownBlockIds.has(b.id),lead:blockCrewDay(b),operators:allOperators.filter(o=>o.blockId===b.id&&!o.archived).map(o=>({id:o.id,userId:o.userId,kind:o.kind,revision:o.revision}))}));
-  const coordinatorRoster=actor.role==='manager'?[]:(await rows(db,'assignments')).filter(a=>!a.archived&&a.status!=='rejected'&&(ownAssignedServices.has(a.serviceId)||assignedSlots.has(a.orderLineId)||isCrewDay(crewDays,a))).map(a=>{const slot=allSlots.find(l=>l.id===a.orderLineId);return {id:a.id,serviceId:a.serviceId,workerId:a.workerId,role:a.role,categoryId:a.categoryId||'',certified:Boolean(a.certifiedAt),crew:isCrewDay(crewDays,a),team:a.team,placeId:a.placeId,date:a.date,start:a.start,endDate:a.endDate,end:a.end,blockId:slot?.blockId||'',serviceType:slot?.serviceType||'',status:a.status,contacted:a.contacted===true,vestColor:a.vestColor||'',dietCount:a.dietCount??0,pauseScheduledHours:a.pauseScheduledHours??0,rating:a.rating??0,pauseStart:a.pauseStart||'',pauseEnd:a.pauseEnd||'',checkIn:a.checkIn,checkOut:a.checkOut,noShow:a.noShow===true,actualHours:a.actualHours??null,hours:a.hours,pause:a.pause||0,actualPause:a.actualPause||'',ratingUniformidad:a.ratingUniformidad||0,ratingActitud:a.ratingActitud||0,ratingPuntualidad:a.ratingPuntualidad||0,coordNotes:a.coordNotes||'',revision:a.revision}});
+  const coordinatorRoster=actor.role==='manager'?[]:(await rows(db,'assignments')).filter(a=>!a.archived&&a.status!=='rejected'&&(ownAssignedServices.has(a.serviceId)||assignedSlots.has(a.orderLineId)||isCrewDay(crewDays,a))).map(a=>{const slot=allSlots.find(l=>l.id===a.orderLineId);return {id:a.id,serviceId:a.serviceId,workerId:a.workerId,role:a.role,categoryId:a.categoryId||'',certified:Boolean(a.certifiedAt),crew:isCrewDay(crewDays,a),team:a.team,placeId:a.placeId,date:a.date,start:a.start,endDate:a.endDate,end:a.end,blockId:slot?.blockId||'',serviceType:slot?.serviceType||'',status:a.status,contacted:a.contacted===true,present:a.present===true,vestColor:a.vestColor||'',dietCount:a.dietCount??0,pauseScheduledHours:a.pauseScheduledHours??0,rating:a.rating??0,pauseStart:a.pauseStart||'',pauseEnd:a.pauseEnd||'',checkIn:a.checkIn,checkOut:a.checkOut,noShow:a.noShow===true,actualHours:a.actualHours??null,hours:a.hours,pause:a.pause||0,actualPause:a.actualPause||'',ratingUniformidad:a.ratingUniformidad||0,ratingActitud:a.ratingActitud||0,ratingPuntualidad:a.ratingPuntualidad||0,coordNotes:a.coordNotes||'',revision:a.revision}});
   /* v118 · puestos sin cubrir de lo que coordina (Coordinación y Crew Control): categoría y horario, sin nombre ni teléfono. */
   const takenLines=actor.role==='manager'?new Set():new Set((await rows(db,'assignments')).filter(a=>!a.archived&&a.status!=='rejected').map(a=>a.orderLineId).filter(Boolean));
   const coordinatorVacancies=actor.role==='manager'?[]:(()=>{return allSlots.filter(l=>!l.archived&&l.status!=='cancelled'&&!takenLines.has(l.id)&&(ownAssignedServices.has(l.serviceId)||assignedSlots.has(l.id)||datesBetween(l.date,l.endDate||l.date).some(d=>crewDays.has(l.serviceId+'|'+d)))).map(l=>({id:l.id,serviceId:l.serviceId,blockId:l.blockId||'',date:l.date,endDate:l.endDate,start:l.start,end:l.end,role:l.role,serviceType:l.serviceType,reserve:!!l.reserve}));})();
@@ -835,12 +838,20 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='client-day-report'){
     /* Cierre provisional de un día para el cliente: horas facturables y dietas por turno, con lo gastado hasta ahora. */
     managerOnly(actor);const s=await record(db,'services',required(b.serviceId,'el servicio'));const d=date(b.date);
-    const as=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&a.date===d&&!a.archived&&a.status!=='rejected'&&(a.clientUnits??a.billableHours??a.hours)>0);
-    if(!as.length)fail('Ese día no tiene horas para cerrar.');
+    /* v144 · también por turno: tipo de servicio + horario (como en la liquidación). */
+    const shStart=text(b.start,5),shEnd=text(b.end,5),shType=text(b.serviceType,60).toUpperCase(),byShift=Boolean(shStart&&shEnd);
+    const olines=new Map((await rows(db,'orderLines')).filter(l=>l.serviceId===s.id).map(l=>[l.id,l])),oblocks=new Map((await rows(db,'serviceBlocks')).filter(x=>x.serviceId===s.id).map(x=>[x.id,x]));
+    const typeOf=a=>{const ln=olines.get(a.orderLineId),bk=ln?.blockId?oblocks.get(ln.blockId):null;return String(ln?.serviceType||bk?.serviceType||a.serviceType||'SERVICIO').toUpperCase();};
+    const as=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&a.date===d&&!a.archived&&a.status!=='rejected'&&(a.clientUnits??a.billableHours??a.hours)>0&&(!byShift||(a.start===shStart&&a.end===shEnd&&(!shType||typeOf(a)===shType))));
+    if(!as.length)fail(byShift?'Ese turno no tiene horas para cerrar.':'Ese día no tiene horas para cerrar.');
+    const shift=byShift?(shType?shType+' · ':'')+shStart+'–'+shEnd:'';
     const g=new Map();for(const a of as){const role=/^HAND (A|B|C1|M)$/i.test(a.role||'')?a.role:a.role;const cs=Array.isArray(a.clientSchedule)&&a.clientSchedule.length?a.clientSchedule:null,cst=cs?cs[0].start:a.start,cen=cs?cs[cs.length-1].end:a.end,lbl=cs&&cs.length>1?cs.map(x=>x.start+'–'+x.end).join(' + '):'';const k=[cst,cen,lbl,role].join('|');const x=g.get(k)||{start:cst,end:cen,label:lbl,role,people:0,hours:0,diets:0,amount:0};x.people++;const u=Number(a.clientUnits??a.billableHours??a.hours??0);x.hours=money(x.hours+u);x.diets+=a.noShow?0:Number(a.dietCount||0);x.amount=money(x.amount+u*Number(a.chargeRate||0)+dietCharge(a));g.set(k,x);}
     const rowsOut=[...g.values()].sort((a,b)=>a.start.localeCompare(b.start)),net=money(rowsOut.reduce((n,r)=>n+r.amount,0));
-    const old=(await rows(db,'clientDayReports')).find(r=>r.serviceId===s.id&&r.date===d);
-    const value={id:old?.id||uid(),serviceId:s.id,clientId:s.clientId,date:d,rows:rowsOut,net,vat:Number((await settings(db)).vat??21),sentAt:now(),sentBy:actor.name,revision:(old?.revision||0)+1};
+    const sameDay=(await rows(db,'clientDayReports')).filter(r=>r.serviceId===s.id&&r.date===d&&!r.archived);
+    if(byShift&&sameDay.some(r=>!r.shift))fail('Ya enviaste el cierre de todo este día. Vuelve a enviar el del día para actualizarlo.',409);
+    if(!byShift)for(const r of sameDay.filter(r=>r.shift))await db.put(key('clientDayReports',r.id),{...r,archived:true,replacedAt:now()});
+    const old=sameDay.find(r=>(r.shift||'')===shift);
+    const value={id:old?.id||uid(),serviceId:s.id,clientId:s.clientId,date:d,shift,rows:rowsOut,net,vat:Number((await settings(db)).vat??21),sentAt:now(),sentBy:actor.name,revision:(old?.revision||0)+1};
     await db.put(key('clientDayReports',value.id),value);await audit(db,actor,'client-day-report','services',s.id,d+' · '+net);return {record:value};
    }
    if(op==='client-change-seen'){managerOnly(actor);const s=await record(db,'services',required(b.serviceId,'el servicio'));await db.put(key('services',s.id),{...s,clientChangeUnseen:false});return {};}
