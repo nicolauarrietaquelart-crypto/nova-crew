@@ -1556,3 +1556,11 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 /* v150 · listas para elegir persona (coordinador, asignar…): el borde y la sombra de la fila elegida ya no se cortan */
 .picker-list{padding:4px!important;margin:0 -4px!important}
 .picker-search,.picker-search.searchbox{width:100%!important;max-width:none!important;box-sizing:border-box}
+
+/* v151 · campana: botón «Borrar todo» y X dibujada */
+.nb-head,.ebp-head{display:flex!important;align-items:center;gap:8px}
+.nb-head>b,.ebp-head>b{flex:1;min-width:0}
+.nb-clear{display:inline-flex;align-items:center;gap:6px;border:1px solid #f3d0cc;background:#fff;color:#b4231a;border-radius:99px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.nb-clear:hover{background:#fff1f0}.nb-clear:disabled{opacity:.5}
+.nb-x,.ebp-head .icon-close{display:grid!important;place-items:center;width:38px!important;height:38px!important;padding:0!important;font-size:0!important;line-height:0!important;color:#30343b}
+.nb-x svg,.ebp-head .icon-close svg{width:18px;height:18px}

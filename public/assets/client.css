@@ -350,3 +350,11 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 .cl-side #cl-nav button.on .nova-nav-icon{background:rgba(255,255,255,.22);color:#fff}
 .cl-side #cl-nav button.on b{background:#fff;color:#ff6a00}
 .cl-side #cl-nav button[data-page="home"]{grid-column:1/-1;grid-template-rows:none;grid-template-columns:auto 1fr;align-items:center;min-height:44px}
+
+/* v151 · campana: botón «Borrar todo» y X dibujada */
+.nb-head,.ebp-head{display:flex!important;align-items:center;gap:8px}
+.nb-head>b,.ebp-head>b{flex:1;min-width:0}
+.nb-clear{display:inline-flex;align-items:center;gap:6px;border:1px solid #f3d0cc;background:#fff;color:#b4231a;border-radius:99px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.nb-clear:hover{background:#fff1f0}.nb-clear:disabled{opacity:.5}
+.nb-x,.ebp-head .icon-close{display:grid!important;place-items:center;width:38px!important;height:38px!important;padding:0!important;font-size:0!important;line-height:0!important;color:#30343b}
+.nb-x svg,.ebp-head .icon-close svg{width:18px;height:18px}

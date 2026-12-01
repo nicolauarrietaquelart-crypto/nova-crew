@@ -1192,7 +1192,12 @@ function empNotifyTick(){
   else if(!o.urgent&&N.once('offer'+o.id))N.show('Servicio disponible',body,{tag:'offer-'+o.id,url:'/empleado.html'});}
 }
 function openOffers(){return (state.offers||[]).filter(o=>o.status==='open')}
-function notifItems(){
+/* v151 · «Borrar todo» oculta los avisos de la campana en este dispositivo (los turnos y ofertas siguen en Mis servicios). */
+const bellDismissKey=()=>'nova-bell-dismissed-'+(state.user?.id||'');
+const bellDismissed=()=>{try{return new Set(JSON.parse(localStorage.getItem(bellDismissKey())||'[]'))}catch{return new Set()}};
+const bellKeyOf=x=>x.kind==='offer'?'o:'+x.o.id+':'+(x.o.updatedAt||''):x.kind==='shift'?'s:'+x.a.id+':'+(x.a.revision||''):'m:'+x.m.id;
+function notifItems(){const d=bellDismissed();return notifItemsAll().filter(x=>!d.has(bellKeyOf(x)));}
+function notifItemsAll(){
  const items=[];
  for(const o of openOffers())items.push({kind:'offer',o,new:!o.myAnswer});
  for(const a of myAssignments().filter(a=>a.status==='pending'&&!shiftClosed(a)&&endMs(a)>Date.now()).sort((x,y)=>startMs(x)-startMs(y)))items.push({kind:'shift',a,new:true});
@@ -1229,7 +1234,7 @@ function toggleBellPanel(force){
 }
 function fillBellPanel(){
  const p=$('#emp-bell-panel');if(!p)return;const items=notifItems();
- p.innerHTML='<div class="ebp-head"><b>Notificaciones</b><button class="icon-close" data-action="bell-close" aria-label="Cerrar">×</button></div>'+(window.NovaNotify&&window.NovaNotify.enabled()?'<button class="ebp-enable ebp-test" data-action="notify-test"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;vertical-align:-3px"><path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5h-17C4.5 15.5 6 13.5 6 9zM10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg> Avisos activados · <u>Enviar aviso de prueba</u></button>':'')+(window.NovaNotify&&!window.NovaNotify.enabled()?'<button class="ebp-enable" data-action="notify-enable"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;vertical-align:-3px"><path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5h-17C4.5 15.5 6 13.5 6 9zM10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg> Activar avisos en este dispositivo<small>Mensajes, servicios nuevos y urgentes aunque no tengas la app abierta en pantalla.</small></button>':'')+(items.length?items.map(x=>{
+ p.innerHTML='<div class="ebp-head"><b>Notificaciones</b>'+(items.length?'<button type="button" class="nb-clear" data-action="bell-clear" title="Borrar todas las notificaciones"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span>Borrar todo</span></button>':'')+'<button class="icon-close" data-action="bell-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+(window.NovaNotify&&window.NovaNotify.enabled()?'<button class="ebp-enable ebp-test" data-action="notify-test"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;vertical-align:-3px"><path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5h-17C4.5 15.5 6 13.5 6 9zM10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg> Avisos activados · <u>Enviar aviso de prueba</u></button>':'')+(window.NovaNotify&&!window.NovaNotify.enabled()?'<button class="ebp-enable" data-action="notify-enable"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;vertical-align:-3px"><path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.5 6.5 2.5 7.5h-17C4.5 15.5 6 13.5 6 9zM10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg> Activar avisos en este dispositivo<small>Mensajes, servicios nuevos y urgentes aunque no tengas la app abierta en pantalla.</small></button>':'')+(items.length?items.map(x=>{
   if(x.kind==='offer')return offerCard(x.o,true);
   if(x.kind==='shift'){const s=service(x.a.serviceId);return '<button class="ebp-item" data-action="detail" data-id="'+esc(x.a.id)+'"><span class="ebp-ic shift">＋</span><span class="grow"><b>Te han asignado un turno</b><small>'+esc((s.name||'Servicio')+' · '+(x.a.date===today()?'Hoy':human(x.a.date))+' · '+x.a.start+'–'+x.a.end)+'</small><em>Pendiente de confirmar</em></span></button>';}
   return '<button class="ebp-item" data-page="messages" data-chat="'+esc(x.m.senderId)+'"><span class="ebp-ic msg">✉</span><span class="grow"><b>Nuevo mensaje</b><small>'+esc(String(x.m.content||'').slice(0,110))+'</small></span></button>';
@@ -1378,6 +1383,7 @@ document.addEventListener('click',async ev=>{
  if(action==='emp-week')return toggleEmpWeek(id);
  if(action==='offer-answer')return answerOffer(id,el.dataset.answer);
  if(action==='bell-close')return toggleBellPanel(false);
+ if(action==='bell-clear'){const all=notifItemsAll();try{localStorage.setItem(bellDismissKey(),JSON.stringify(all.map(bellKeyOf).slice(-300)))}catch{}renderBell();fillBellPanel();return;}
  if(action==='edit-profile')return extendedProfile();
  if(action==='profile-tab'){profileTab=el.dataset.tab;formDirty=false;return profilePage()}
  if(action==='pf-row-add'){const k=el.dataset.id,f=PF().fields().find(x=>x[0]===k);el.previousElementSibling.insertAdjacentHTML('beforeend',pfRow(f[2].cols,{}));return;}
