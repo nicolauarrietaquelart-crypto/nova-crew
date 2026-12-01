@@ -166,7 +166,7 @@ function servicesPage(){
  (rows.length||(servicesTab==='upcoming'&&coordOnly.length)?'<div class="service-list">'+(servicesTab==='upcoming'?coordOnly.map(coordServiceCard).join(''):'')+rows.map(a=>serviceCard(a)).join('')+'</div>':'<div class="panel empty">'+({upcoming:'No tienes servicios próximos.',pending:'No tienes asignaciones pendientes de respuesta.',history:'Todavía no hay servicios en tu historial.'})[servicesTab]+'</div>');
 }
 function calendarPage(){
- if(!calSel||!calSel.startsWith(month))calSel=month===today().slice(0,7)?today():'';
+ if(!calSel||!calSel.startsWith(month))calSel=month===today().slice(0,7)&&!calDesk()?today():'';
  const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1),last=new Date(y,m,0).getDate(),offset=(first.getDay()+6)%7;
  const as=myAssignments().filter(a=>a.status!=='rejected'),avail=list('availability');
  let cells=['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'].map(d=>'<div class="cal-weekday">'+d+'</div>').join('');
@@ -179,17 +179,18 @@ function calendarPage(){
  $('#employee-content').innerHTML='<div class="panel"><div class="cal-head"><button class="secondary" data-action="prev-month" aria-label="Mes anterior">‹</button><h2>'+esc(monthLabel(month))+'</h2><button class="secondary" data-action="next-month" aria-label="Mes siguiente">›</button></div>'+
  '<div class="actions-row" style="justify-content:flex-end;margin:-4px 0 10px">'+btn('ics-all','Añadir mis servicios al calendario del móvil','')+'</div><p class="muted cal-summary">'+monthAs.length+' turno(s) · '+monthAs.reduce((n,a)=>n+Number(a.hours||0),0).toLocaleString('es-ES')+' h previstas'+(month!==today().slice(0,7)?' · <button class="text-link" data-action="this-month">Volver a hoy</button>':'')+'</p><div class="calendar-grid">'+cells+'</div>'+
  '<div class="cal-legend"><span class="lg confirmed">Confirmado</span><span class="lg pending">Por confirmar</span><span class="lg unavail">No disponible</span></div></div>'+
- '<div id="cal-daypanel">'+calDayPanel(calSel&&calSel.startsWith(month)?calSel:'',as,avail)+'</div>';
+ '<div id="cal-daypanel">'+(calDesk()?'':calDayPanel(calSel&&calSel.startsWith(month)?calSel:'',as,avail))+'</div>';
 }
 /* v152 · Al tocar un día del calendario se abre el día con sus servicios y horarios; al tocar un servicio se abre su ficha. */
 let calSel='';
-function calDayPanel(date,as,avail){
+const calDesk=()=>matchMedia('(min-width:901px)').matches;
+function calDayPanel(date,as,avail,bare){
  if(!date)return '<div class="panel cal-dp cal-dp-hint muted">Toca un día para ver sus servicios y horarios.</div>';
  as=as||myAssignments().filter(a=>a.status!=='rejected');avail=avail||list('availability');
  const events=as.filter(a=>a.date<=date&&(a.endDate||a.date)>=date).sort((a,b)=>String(a.start).localeCompare(String(b.start))),av=avail.find(r=>r.date===date);
  const st={confirmed:'Confirmado',pending:'Por confirmar',completed:'Terminado',in_progress:'En curso'};
  const d=new Date(date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
- return '<div class="panel cal-dp"><div class="cal-dp-head"><h3>'+esc(d.charAt(0).toUpperCase()+d.slice(1))+'</h3><span class="muted">'+(events.length?events.length+' servicio(s)':(av?.status==='unavailable'?'No disponible':'Sin servicios'))+'</span></div>'+
+ return '<div class="'+(bare?'cal-dp cal-dp-bare':'panel cal-dp')+'">'+(bare?'':'<div class="cal-dp-head"><h3>'+esc(d.charAt(0).toUpperCase()+d.slice(1))+'</h3><span class="muted">'+(events.length?events.length+' servicio(s)':(av?.status==='unavailable'?'No disponible':'Sin servicios'))+'</span></div>')+
  (events.length?'<div class="cal-dp-list">'+events.map(a=>{const sv=service(a.serviceId),sc=(a.workerSchedule||[]).length?a.workerSchedule:[{start:a.start,end:a.end}];
   return '<button type="button" class="cal-dp-item '+esc(a.status)+'" data-action="detail" data-id="'+esc(a.id)+'"><span class="cal-dp-time"><b>'+esc(sc[0].start||a.start||'')+'</b><small>'+esc(sc.at(-1).end||a.end||'')+'</small></span><span class="cal-dp-info"><strong>'+esc(sv.name||'Servicio')+'</strong><small>'+esc([a.role,sv.venue||sv.clientName].filter(Boolean).join(' · '))+'</small><em class="cal-dp-st">'+esc(st[a.status]||a.status||'')+'</em></span><span class="cal-dp-go" aria-hidden="true">›</span></button>';}).join('')+'</div>':'<p class="muted compact">'+(av?.status==='unavailable'?'Marcaste este día como no disponible.':'No tienes servicios este día.')+'</p>')+'</div>';
 }
@@ -1426,6 +1427,7 @@ document.addEventListener('click',async ev=>{
   if($('#employee-modal').open&&$('#employee-modal').classList.contains('clock-dialog'))renderClockModal();return}}
 
  if(action==='logout'){try{await api('logout',{})}catch{}state={};location.replace('/entrar?out=1');return}
+ if(action==='cal-day'&&calDesk()){const d=new Date(id+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});return modal(d.charAt(0).toUpperCase()+d.slice(1),calDayPanel(id,null,null,true));}
  if(action==='cal-day'){calSel=calSel===id?'':id;document.querySelectorAll('.cal-day.sel').forEach(x=>x.classList.remove('sel'));if(calSel)el.classList.add('sel');const p=$('#cal-daypanel');if(p){p.innerHTML=calDayPanel(calSel);if(calSel&&matchMedia('(max-width:900px)').matches)p.scrollIntoView({behavior:'smooth',block:'nearest'});}return;}
  if(action==='detail')return detail(id);
  if(action==='coord-open'){coordKey=id;coordSel.clear();coordFilter='all';page='coordination';render();return window.scrollTo({top:0})}

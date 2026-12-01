@@ -1621,3 +1621,5 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .cal-dp-st{font-style:normal;font-size:11px;font-weight:800;color:#a35514}
 .cal-dp-item.confirmed .cal-dp-st{color:#1f6d47}
 .cal-dp-go{font-size:22px;color:#c4c7cc}
+.cal-dp-bare{margin:0}
+@media (min-width:901px){#employee-content .cal-day.sel{box-shadow:none;border-color:#e6e8ea}#employee-content .cal-day.today.sel{border-color:#f47a35}}
