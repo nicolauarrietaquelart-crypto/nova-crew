@@ -310,6 +310,7 @@ export default {
     else if(!isApi&&response.ok&&/\.(png|svg|ico|webmanifest|woff2?|jpg|jpeg|webp)$/.test(url.pathname))safe.headers.set('Cache-Control','public, max-age=86400, stale-while-revalidate=604800');
     else if(!isApi&&response.ok&&url.pathname.startsWith('/assets/')&&url.pathname!=='/sw.js')safe.headers.set('Cache-Control','public, max-age=300, stale-while-revalidate=86400');
     else if(!isApi&&response.ok&&url.pathname!=='/sw.js'&&(response.headers.get('content-type')||'').includes('text/html'))safe.headers.set('Cache-Control','no-cache');
+    else if(isApi&&response.ok&&url.pathname==='/api/office/employee-photo'&&/immutable/.test(response.headers.get('cache-control')||''))safe.headers.set('Cache-Control','private, max-age=31536000, immutable');
     else safe.headers.set('Cache-Control','no-store');
     if(url.pathname==='/crew-control'||url.pathname.startsWith('/crew-control/')){
       // The original Crew Control interface relies on inline handlers and CDN libraries (Excel export).

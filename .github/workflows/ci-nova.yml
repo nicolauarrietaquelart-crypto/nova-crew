@@ -58,6 +58,8 @@ jobs:
             # The key is already stored from earlier deploys: a Cloudflare hiccup here must not block publishing.
             [ "$ok" = 1 ] || echo "::warning::Could not refresh NOVA_SETUP_TOKEN (Cloudflare error); the previous value stays in place."
           fi
+      - name: Version each asset by its content (only changed files are re-downloaded)
+        run: node scripts/stamp-assets.mjs
       - name: Deploy NOVA Crew to Cloudflare
         run: |
           for i in 1 2 3; do npm run deploy && exit 0; echo "Deploy attempt $i failed, retrying in 20 s"; sleep 20; done

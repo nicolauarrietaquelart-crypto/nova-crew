@@ -989,7 +989,7 @@ const contractLabel=w=>({eventual:'Eventual',indefinite:'Indefinido',fixed_disco
 const hasPhoto=id=>(data.employeePhotoIds||[]).includes(id);
 const workerSince=w=>w.startDate||String(w.createdAt||'').slice(0,10)||'9999-12-31';
 function seniorityText(w){const from=workerSince(w);if(from.startsWith('9999'))return 'Sin fecha de alta';const m=Math.max(0,Math.floor((Date.now()-Date.parse(from+'T12:00:00'))/(30.44*864e5)));const y=Math.floor(m/12),r=m%12;return (y?y+' año'+(y>1?'s':''):'')+(y&&r?' y ':'')+(r||!y?r+' mes'+(r===1?'':'es'):'')+' · alta '+fmt(from);}
-function avatar(w,size=44){return hasPhoto(w.id)?`<img class="avatar-img" style="width:${size}px;height:${size}px" src="/api/office/employee-photo?workerId=${encodeURIComponent(w.id)}&v=${photoBust}" alt="Foto de ${esc(w.name)}" loading="lazy">`:`<span class="avatar-ph" style="width:${size}px;height:${size}px;font-size:${Math.round(size/2.8)}px">${esc(initials(w.name))}</span>`;}
+function avatar(w,size=44){return hasPhoto(w.id)?`<img class="avatar-img" style="width:${size}px;height:${size}px" src="/api/office/employee-photo?workerId=${encodeURIComponent(w.id)}&v=${esc((data.employeePhotoVers||{})[w.id]||photoBust)}" alt="Foto de ${esc(w.name)}" loading="lazy">`:`<span class="avatar-ph" style="width:${size}px;height:${size}px;font-size:${Math.round(size/2.8)}px">${esc(initials(w.name))}</span>`;}
 function categoryNames(){return [...new Map(list('tariffs').filter(t=>t.active!==false).map(t=>[normCat(t.name),{name:t.name,group:t.group||'Personalizado'}])).values()];}
 const DEFAULT_CATEGORIES=['HAND A','HAND B','HAND C1','HAND M','Steelhand'];
 function workerCategories(w){const own=Array.isArray(w.categories)?w.categories:[];if(w.defaultCatsApplied)return own;const k=new Set(own.map(normCat));return [...own,...DEFAULT_CATEGORIES.filter(c=>!k.has(normCat(c)))];}
@@ -1051,7 +1051,7 @@ function workerPage(){
 function workerPhotoUpload(id){
  const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg';
  input.onchange=async()=>{const f=input.files[0];if(!f)return;if(f.size>1024*1024)return toast('La foto debe ocupar menos de 1 MB.',true);
-  try{const content=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(new Error('No se pudo leer la foto.'));r.readAsDataURL(f);});await api('employee-photo-upload',{workerId:id,mime:f.type,content});photoBust=Date.now();await load();toast('Foto actualizada');}catch(e){toast(e.message,true);}};
+  try{/* v146 · la foto se reduce a 480 px antes de subirla (las del móvil pesan varios MB). */const content=await new Promise((res,rej)=>{const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{const k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.86).split(',')[1]);};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('No se pudo leer la foto.'));};img.src=u;});await api('employee-photo-upload',{workerId:id,mime:'image/jpeg',content});photoBust=Date.now();await load();toast('Foto actualizada');}catch(e){toast(e.message,true);}};
  input.click();
 }
 async function toggleWorkerCategoryGroup(id,group,on){
@@ -1517,7 +1517,7 @@ function detail(kind,id){const r=find(kind,id);if(!r)return;const detailItem=(l,
    '<div><small>Usuario</small><strong>'+esc(linked?.username||'Sin cuenta')+'</strong></div>'+
    '<div><small>Acceso</small><strong>'+esc(linked?.active?'Activo':'No activo')+'</strong></div>'+
    '<div><small>Disponibilidad habitual</small><strong>'+esc(weekly?Object.values(weekly.days||{}).filter(d=>d.available).length+' días':'Sin configurar')+'</strong></div></div>';
-  if(hasPhoto)html+='<img src="/api/office/employee-photo?workerId='+encodeURIComponent(id)+'" alt="Foto del trabajador" style="max-width:96px;height:96px;object-fit:cover;border-radius:17px;margin-top:12px">';
+  if(hasPhoto)html+='<img src="/api/office/employee-photo?workerId='+encodeURIComponent(id)+'&v='+encodeURIComponent((data.employeePhotoVers||{})[id]||'')+'" alt="Foto del trabajador" style="max-width:96px;height:96px;object-fit:cover;border-radius:17px;margin-top:12px">';
   if(Object.keys(profile).length)html+='<h3 style="margin-top:18px">Perfil declarado</h3><div class="detail-grid">'+Object.entries(profile).filter(([k,v])=>!['id','workerId','revision','updatedAt'].includes(k)&&v!==''&&v!=null).map(([k,v])=>'<div><small>'+esc(k)+'</small><strong>'+esc(Array.isArray(v)?v.join(', '):v)+'</strong></div>').join('')+'</div>';
   const shifts=list('assignments').filter(a=>a.workerId===id);
   if(shifts.length)html+='<h3 style="margin-top:18px">Historial de turnos</h3>'+table(['Servicio','Horario','Fichajes','Estado'],shifts.map(a=>'<tr><td>'+esc(name('services',a.serviceId))+'</td><td>'+esc(a.date)+' '+esc(a.start)+'–'+esc(a.end)+'</td><td>'+stamp(a.checkIn)+' / '+stamp(a.checkOut)+'</td><td>'+esc(a.status)+'</td></tr>'));

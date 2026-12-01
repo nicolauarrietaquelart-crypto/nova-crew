@@ -1099,10 +1099,10 @@ function employeePhotoModal(){
  cv.onwheel=e=>{if(!img)return;e.preventDefault();const z=Math.min(4,Math.max(1,zoom*(e.deltaY<0?1.06:1/1.06)));$('#pc-zoom').value=z;$('#pc-zoom').oninput({target:{value:z}});};
  $('#pc-save').onclick=async()=>{if(!img)return;const out=document.createElement('canvas');out.width=out.height=480;const o=out.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,480,480);o.drawImage(cv,0,0,480,480);
   const content=out.toDataURL('image/jpeg',0.88).split(',')[1];$('#pc-save').disabled=true;
-  try{await api('employee-photo-upload',{mime:'image/jpeg',content});photoVer=Date.now();$('#employee-modal').close();await load();notice('Fotografía guardada');}catch(err){$('#pc-save').disabled=false;error(err)}};
+  try{await api('employee-photo-upload',{mime:'image/jpeg',content});photoVer=Date.now();photoChanged=false;$('#employee-modal').close();await load();notice('Fotografía guardada');}catch(err){$('#pc-save').disabled=false;error(err)}};
 }
-let photoVer=Date.now();
-function photoUrl(){return '/api/office/employee-photo?workerId='+encodeURIComponent(state.user.workerId)+'&v='+photoVer}
+let photoVer=Date.now(),photoChanged=false;
+function photoUrl(){return '/api/office/employee-photo?workerId='+encodeURIComponent(state.user.workerId)+'&v='+(state.photoVersion&&!photoChanged?state.photoVersion:photoVer)}
 function initialsOf(n){return esc(String(n||'').split(' ').slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase())}
 function renderTopAvatar(){
  const head=document.querySelector('header.top');if(!head)return;head.querySelector('.session-pill')?.remove();
@@ -1444,9 +1444,14 @@ document.addEventListener('click',e=>{if(!e.target.closest)return;const pf=e.tar
  if(e.target.closest('[data-page]'))formDirty=false;},true);
 window.addEventListener('beforeunload',e=>{if(page==='profile'&&formDirty&&$('#pf-form')){e.preventDefault();e.returnValue='';}});
 function canAutoRefresh(){const f=document.activeElement;if(page==='messages'&&state.officeMode)return false;return state.user&&!formDirty&&!document.hidden&&!$('#employee-modal').open&&!isLoading&&!(f&&f.matches('input,textarea,select'))&&!$('.sidebar').classList.contains('open')}
-setInterval(()=>{if(canAutoRefresh()){const y=window.scrollY;load().then(()=>window.scrollTo({top:y}))}else if(state.user&&document.hidden&&!isLoading){api('state').then(st=>{if(st?.user?.role==='worker'){state=st;empNotifyTick();}}).catch(()=>{})}},45000);
+/* v146 · datos móviles: antes se descargaba todo cada 45 s (y cada 12 s en Coordinación) aunque no hubiera cambios.
+   Ahora se pregunta primero si algo ha cambiado (respuesta de unos bytes) y solo entonces se recarga. */
+let lastRev=null,revAt=0;
+async function revChanged(){try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return false;const d=await r.json();revAt=Date.now();if(lastRev===null){lastRev=d.rev;return false;}if(d.rev===lastRev)return false;lastRev=d.rev;return true;}catch{return false}}
+setInterval(async()=>{if(!state.user||isLoading)return;if(document.hidden&&Date.now()-revAt<60000)return;if(!(await revChanged()))return;
+ if(canAutoRefresh()){const y=window.scrollY;load().then(()=>window.scrollTo({top:y}))}else if(document.hidden){api('state').then(st=>{if(st?.user?.role==='worker'){state=st;empNotifyTick();}}).catch(()=>{})}},20000);
 setInterval(()=>{try{empNotifyTick()}catch{}},60000);
-setInterval(()=>{if(page==='coordination'&&coordKey&&canAutoRefresh()&&!document.querySelector('.nqr')){const y=window.scrollY;load().then(()=>window.scrollTo({top:y}))}},12000);
+setInterval(async()=>{if(page==='coordination'&&coordKey&&canAutoRefresh()&&!document.querySelector('.nqr')&&!isLoading&&await revChanged()){const y=window.scrollY;load().then(()=>window.scrollTo({top:y}))}},8000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&canAutoRefresh())load()});
 window.addEventListener('online',()=>{if(state.user)load()});
 window.addEventListener('popstate',()=>{const m=location.hash.match(/^#\/servicio\/(.+)$/);if(m&&myAssignments().some(a=>a.id===decodeURIComponent(m[1]))){serviceDetailId=decodeURIComponent(m[1]);page='service';}else if(page==='service')page=servicePrev||'services';render();});
