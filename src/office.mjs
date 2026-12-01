@@ -778,8 +778,9 @@ export function createOfficeApi(storage,env={},ctx=null){
   if(req.method==='GET'){
    if(op==='state'&&actor.role==='manager'&&!(await storage.get('office/meta/refsBackfilled')))await storage.transaction(db=>backfillRefs(db));
    if(op==='rev')return reply({ok:true,role:actor.role,user:actor.id,rev:Number(await storage.get('office/meta/rev')||0)});
-   if(op==='state'&&actor.role==='manager'&&storage.getAlarm){try{if(!(await storage.getAlarm())&&[...(await storage.list({prefix:'office/offers/'})).values()].some(o=>o.status==='open')||[...(await storage.list({prefix:'office/assignments/'})).values()].some(a=>a.status==='pending'&&!a.archived))await storage.setAlarm(Date.now()+5000);}catch{}}
-   if(op==='state')return reply(await view(readOnce(storage),actor));
+   const ro=op==='state'?readOnce(storage):storage;
+   if(op==='state'&&actor.role==='manager'&&storage.getAlarm){try{if(!(await storage.getAlarm())&&[...(await ro.list({prefix:'office/offers/'})).values()].some(o=>o.status==='open')||[...(await ro.list({prefix:'office/assignments/'})).values()].some(a=>a.status==='pending'&&!a.archived))await storage.setAlarm(Date.now()+5000);}catch{}}
+   if(op==='state')return reply(await view(ro,actor));
    if(op==='employee-photo'){
      const workerId=text(url.searchParams.get('workerId')||actor.workerId);
      if(actor.role!=='manager'&&workerId!==actor.workerId)fail('No puedes consultar fotos de otros trabajadores.',403);

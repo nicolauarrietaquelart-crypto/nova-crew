@@ -14,9 +14,12 @@ self.addEventListener('fetch',e=>{
   const u=new URL(req.url);if(u.origin!==self.location.origin)return;
   if(u.pathname==='/api'||u.pathname.startsWith('/api/')||u.pathname==='/sw.js'||u.pathname.startsWith('/crew-control'))return;
   if(req.mode==='navigate'){
-    e.respondWith((async()=>{const key=new Request(u.origin+u.pathname);const net=fetch(req);
-      try{const r=await timeout(net,4000);putShell(key,r.clone());return r;}
-      catch{const c=await caches.match(key);if(c){net.then(r=>putShell(key,r.clone())).catch(()=>{});return c;}return net;}})());
+    /* v147 · apertura instantánea: si la página ya está en el dispositivo se abre al momento y se actualiza
+       por detrás (la próxima vez se abre la nueva). Si no está, se pide a la red. */
+    e.respondWith((async()=>{const key=new Request(u.origin+u.pathname);const c=await caches.match(key);
+      const net=fetch(req).then(r=>{if(r&&r.ok&&!r.redirected)putShell(key,r.clone());return r;});
+      if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}
+      try{return await net;}catch{return new Response('Sin conexión',{status:503,headers:{'content-type':'text/plain; charset=utf-8'}});}})());
     return;
   }
   if(u.pathname.startsWith('/assets/')||/\.(png|svg|ico|webmanifest|woff2?)$/.test(u.pathname)){

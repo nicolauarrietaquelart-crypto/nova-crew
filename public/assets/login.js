@@ -1,3 +1,5 @@
+/* v147 · al pasar por la pantalla de entrada (salir, sesión caducada u otra cuenta) se borran las copias guardadas de NOVA. */
+try{['nova-snap-office','nova-snap-crew','nova-snap-cliente'].forEach(k=>localStorage.removeItem(k));}catch{}
 /* v132 · Acceso único de NOVA: un solo inicio de sesión para Office, Crew y Clientes.
    Al entrar, cada persona va a su área (gestor → Office, trabajador → Crew, cliente → Clientes).
    ?next=/ruta#hash vuelve a donde estaba (p. ej. un chat abierto desde un aviso) si es de su área. */

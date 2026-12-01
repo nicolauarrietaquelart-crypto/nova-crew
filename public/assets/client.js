@@ -30,7 +30,10 @@ function authScreen(){if(location.hash==='#registro')authTab='register';if(authT
  $('#auth-form').onsubmit=async e=>{e.preventDefault();const f=e.target,b=Object.fromEntries(new FormData(f)),err=f.querySelector('.cl-err'),btn=f.querySelector('button');err.hidden=true;btn.disabled=true;
   try{const r=await api(reg?'client-register':'login',b);if(r.user?.role!=='client'){location.replace(r.user?.role==='worker'?'/empleado.html':'/');return;}page=reg?'profile':'home';await load();if(reg)toast('Cuenta creada. Completa tus datos fiscales para poder facturar.');}catch(x){err.textContent=x.message;err.hidden=false;}finally{btn.disabled=false;}};}
 
-async function load(){let st;try{st=await api('state');}catch(e){if(e.status===401){authScreen();return;}throw e;}
+/* v147 · apertura instantánea: se pinta la última copia guardada en este dispositivo mientras llegan los datos nuevos. */
+const SNAP='nova-snap-cliente',snapRead=()=>{try{const x=JSON.parse(localStorage.getItem(SNAP)||'null');return x&&Date.now()-x.at<3*864e5?x.st:null}catch{return null}},snapWrite=st=>{try{localStorage.setItem(SNAP,JSON.stringify({at:Date.now(),st}))}catch{try{localStorage.removeItem(SNAP)}catch{}}};
+let snapBoot=true;
+async function load(){let st;const s0=snapBoot&&snapRead();snapBoot=false;if(s0&&s0.user?.role==='client'){st=s0;setTimeout(()=>load().catch(()=>{authScreen();}),30);}else{try{st=await api('state');if(st.user?.role==='client')snapWrite(st);}catch(e){if(e.status===401){authScreen();return;}throw e;}}
  if(st.user?.role!=='client'){location.replace(st.user?.role==='worker'?'/empleado.html':'/');return;}
  S=st;$('#cl-auth').hidden=true;$('#cl-app').hidden=false;{const g=window.WaChat&&WaChat.takeGo&&WaChat.takeGo();if(g){/* v136 · el aviso lleva a lo suyo */const i=g.indexOf(':'),k=g.slice(0,i<0?g.length:i),id=i<0?'':g.slice(i+1);if(k==='quote'){page='quotes';detailId=id;}else if(k==='invoice'){page='invoices';detailId=id;}else if(k==='svc'){page='services';detailId=id;svcTab='turnos';}}}{const dl=window.WaChat&&WaChat.takeDeepLink();if(dl!=null){page='messages';clThread=dl.startsWith('m:')?dl.slice(2):'';clOpen=true;}}render();}
 

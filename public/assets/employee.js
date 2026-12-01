@@ -1243,10 +1243,14 @@ function render(){
  $('#employee-avatar').innerHTML=state.hasProfilePhoto?'<img alt="Foto de perfil" src="'+photoUrl()+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">':esc(state.user.name.split(' ').slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase());
  ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,profile:profilePage})[page]();
 }
+/* v147 · apertura instantánea: se pinta la última copia guardada en este dispositivo mientras llegan los datos nuevos. */
+const SNAP='nova-snap-crew',snapRead=()=>{try{const x=JSON.parse(localStorage.getItem(SNAP)||'null');return x&&Date.now()-x.at<3*864e5?x.st:null}catch{return null}},snapWrite=st=>{try{localStorage.setItem(SNAP,JSON.stringify({at:Date.now(),st}))}catch{try{localStorage.removeItem(SNAP)}catch{}}};
+let snapBoot=true;
+let needReal=false;
 async function load(){
  if(isLoading)return;isLoading=true;
  try{
-  state=await api('state');
+  {const s0=snapBoot&&snapRead();snapBoot=false;if(s0&&s0.user?.role==='worker'){state=s0;needReal=true;}else{state=await api('state');if(state.user?.role==='worker')snapWrite(state);}}
   if(state.user.role!=='worker'){window.location.replace('/');return}
   /* v114 · usuario de oficina en «Modo trabajador»: botón para volver a NOVA Office (y Crew Control sabe que va en modo trabajador). */
   try{sessionStorage.setItem('nova-mode',state.officeMode?'worker':'');}catch{}
@@ -1265,7 +1269,7 @@ async function load(){
   if(goOffer)setTimeout(()=>{const el=document.getElementById('offer-'+goOffer);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('go-flash');setTimeout(()=>el.classList.remove('go-flash'),2600);}},80);
  }catch(e){
   if(e.status===401||String(e.message).includes('sesión')){state={};location.replace('/entrar?next='+encodeURIComponent(location.pathname+location.hash));return;}else error(e);
- }finally{isLoading=false}
+ }finally{isLoading=false;if(needReal){needReal=false;setTimeout(()=>load(),30);}}
 }
 async function mutation(op,body,msg){try{await api(op,body);await load();notice(msg)}catch(e){error(e)}}
 async function showQR(id){
