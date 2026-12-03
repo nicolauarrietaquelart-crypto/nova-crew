@@ -298,8 +298,8 @@ html.nova-native #nova-np,html.nova-native .install-banner,html.nova-native .nb-
 @keyframes waSlideOut{from{translate:0 0}to{translate:100% 0}}
 @keyframes waListBack{from{opacity:.6;transform:translateX(-24px)}to{opacity:1;transform:none}}
 @media (max-width:760px){
- body .wa-split.wa-view>.wa-screen,body.wa-open .wa-split.wa-view>.wa-screen{animation:waSlideIn .3s cubic-bezier(.2,.8,.2,1) both!important;box-shadow:-10px 0 30px rgba(0,0,0,.12)}
- body .wa-split.wa-view.wa-leaving>.wa-screen,body.wa-open .wa-split.wa-view.wa-leaving>.wa-screen{animation:waSlideOut .2s cubic-bezier(.4,0,1,1) both!important}
+ body .wa-split.wa-view>.wa-screen,body.wa-open .wa-split.wa-view>.wa-screen{animation:waSlideIn .2s cubic-bezier(.2,.8,.2,1) both!important;box-shadow:-10px 0 30px rgba(0,0,0,.12)}
+ body .wa-split.wa-view.wa-leaving>.wa-screen,body.wa-open .wa-split.wa-view.wa-leaving>.wa-screen{animation:waSlideOut .16s cubic-bezier(.4,0,1,1) both!important}
  .wa-split:not(.wa-view)>.wa-chatlist{animation:waListBack .28s cubic-bezier(.2,.8,.2,1) both}
  .wa-split:not(.wa-view)>.wa-chatlist .wa-li{animation:waPopOut .3s cubic-bezier(.2,.8,.2,1) both}
  .wa-split:not(.wa-view)>.wa-chatlist .wa-li:nth-child(2){animation-delay:30ms}
@@ -308,3 +308,12 @@ html.nova-native #nova-np,html.nova-native .install-banner,html.nova-native .nb-
  .wa-split:not(.wa-view)>.wa-chatlist .wa-li:nth-child(n+5){animation-delay:120ms}
 }
 @media (prefers-reduced-motion:reduce){body.wa-open .wa-split.wa-view>.wa-screen,body .wa-split.wa-view>.wa-screen,.wa-row.wa-enter>.wa-b,.wa-unread,.wa-split>.wa-screen,.wa-split>.wa-chatlist,.wa-split .wa-li{animation:none!important}}
+
+/* v169 · chat móvil a pantalla completa de verdad: ocupa todo, sin huecos ni contenido de detrás */
+@media (max-width:850px){
+ .wa-full.wa-screen,.wa-view .wa-screen{top:0;bottom:0;height:auto}
+ .wa-full .wa-body,.wa-view .wa-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .wa-full.wa-screen,.wa-view .wa-screen{overscroll-behavior:none}
+ body.wa-open #mobile-nav,body.wa-open .mobile-nav{display:none!important}
+ html:has(body.wa-open){overflow:hidden;overscroll-behavior:none}
+}

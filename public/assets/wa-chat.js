@@ -122,13 +122,17 @@
   /* En el móvil, con el teclado abierto, la conversación se ajusta al hueco visible (como WhatsApp). */
   if(vvFn&&window.visualViewport){visualViewport.removeEventListener('resize',vvFn);visualViewport.removeEventListener('scroll',vvFn);}
   if(window.visualViewport){
-   vvFn=()=>{if(!document.body.contains(screen)||!mq.matches){screen.style.height='';screen.style.top='';return;}screen.style.height=visualViewport.height+'px';screen.style.top=visualViewport.offsetTop+'px';toBottom();};
+   vvFn=()=>{if(!document.body.contains(screen)||!mq.matches){screen.style.height='';screen.style.top='';screen.style.bottom='';return;}const kb=window.innerHeight-visualViewport.height>120;if(kb){screen.style.height=visualViewport.height+'px';screen.style.top=visualViewport.offsetTop+'px';screen.style.bottom='auto';toBottom();}else{screen.style.height='';screen.style.top='';screen.style.bottom='';}};
    visualViewport.addEventListener('resize',vvFn);visualViewport.addEventListener('scroll',vvFn);vvFn();
   }
   document.querySelectorAll('.wa-unclip').forEach(x=>x.classList.remove('wa-unclip'));
   for(let a=screen.parentElement;a&&a!==document.body;a=a.parentElement)a.classList.add('wa-unclip');
-  document.body.classList.toggle('wa-open',mq.matches&&!!screen.closest('.wa-full,.wa-view'));
+  const open=mq.matches&&!!screen.closest('.wa-full,.wa-view');document.body.classList.toggle('wa-open',open);if(open)lockPage();else unlockPage();
  }
+ /* v169 · iOS: la página de detrás queda inmóvil mientras el chat está abierto (no se ve nada al deslizar). */
+ let lockY=null;
+ function lockPage(){if(lockY!==null)return;lockY=window.scrollY||0;const b=document.body.style;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0';b.width='100%';}
+ function unlockPage(){if(lockY===null)return;const y=lockY;lockY=null;const b=document.body.style;b.position='';b.top='';b.left='';b.right='';b.width='';window.scrollTo(0,y);}
  /* v106 · subir un adjunto (foto comprimida, archivo o audio) y enviarlo con el callback de cada app. */
  const toB64=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>ko(new Error('No se pudo leer el archivo.'));r.readAsDataURL(blob);});
  async function shrink(file){
@@ -171,7 +175,7 @@
    const tl=form.querySelector('.wa-rec-t');timer=setInterval(()=>{const s=(Date.now()-t0)/1000;tl.textContent=mmss(s);if(s>=180)rec.stop();},250);
   });
  }
- function closed(){if(document.body)document.body.classList.remove('wa-open');}
+ function closed(){if(document.body)document.body.classList.remove('wa-open');unlockPage();}
  new MutationObserver(()=>{if(document.body&&document.body.classList.contains('wa-open')&&!document.querySelector('.wa-full .wa-screen,.wa-view .wa-screen,.wa-full.wa-screen'))closed();}).observe(document.documentElement,{childList:true,subtree:true});
  /* Hora para la lista de chats: hoy → 14:25 · ayer → Ayer · antes → 21/11 */
  function when(d){const x=new Date(d),t=new Date();if(dkey(x)===dkey(t))return time(x);const y=new Date(t);y.setDate(t.getDate()-1);if(dkey(x)===dkey(y))return 'Ayer';return x.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'});}
