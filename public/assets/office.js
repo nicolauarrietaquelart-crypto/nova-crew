@@ -1110,12 +1110,12 @@ function rng(seed){let x=seed>>>0||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;retu
 function proposeFor(lines,taken,seed){
  const l=lines[0],cat=find('tariffs',l.categoryId)?.name||l.role||'',n=lines.length,r=rng(seed+n*7);
  const d0=Date.parse(l.date+'T12:00:00Z'),win=7*864e5;
- /* v154 · haber trabajado antes con este cliente da más posibilidades (hasta +1,5 sobre la nota de 0 a 10). */
+ /* v154 · pequeño bonus: haber trabajado antes con este cliente suma hasta +1 sobre la nota de 0 a 10 (no es requisito). */
  const clientId=find('services',l.serviceId)?.clientId,svcClient=new Map(list('services').map(x=>[x.id,x.clientId]));
  const withClient=w=>clientId?list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.noShow&&!a.archived&&a.date<l.date&&svcClient.get(a.serviceId)===clientId).length:0;
  const load=w=>list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.archived&&Math.abs(Date.parse(a.date+'T12:00:00Z')-d0)<=win).length;
  const pool=list('workers').filter(w=>w.active!==false&&!w.external&&!w.archived&&!taken.has(w.id)&&hasCategory(w,cat)&&workerAvailability(w,l).ok)
-  .map(w=>{const sc=scoreOf(w.id),cl=withClient(w);return {w,sc,load:load(w),cl,bonus:Math.min(cl,6)*0.25,fixed:FIXED_CT.has(w.contractType),newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
+  .map(w=>{const sc=scoreOf(w.id),cl=withClient(w);return {w,sc,load:load(w),cl,bonus:Math.min(cl,5)*0.2,fixed:FIXED_CT.has(w.contractType),newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
  const pick=[],used=new Set(),take=(arr,k,tag)=>{for(const x of arr){if(pick.length>=n||k<=0)break;if(used.has(x.w.id))continue;used.add(x.w.id);pick.push({...x,tag});k--;}};
  const jitter=x=>x.sc.avg+x.bonus-x.load*0.35+r()*1.6;
  take(pool.filter(x=>x.fixed&&!x.fail).sort((a,b)=>(b.sc.avg+b.bonus)-(a.sc.avg+a.bonus)||a.load-b.load),n,'Fijo');
