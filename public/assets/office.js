@@ -1135,9 +1135,9 @@ function proposeFor(lines,taken,seed){
  const load=w=>list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.archived&&Math.abs(Date.parse(a.date+'T12:00:00Z')-d0)<=win).length;
  const pool=list('workers').filter(w=>w.active!==false&&!w.external&&!w.archived&&!taken.has(w.id)&&hasCategory(w,cat)&&workerAvailability(w,l).ok)
   .map(w=>{const sc=scoreOf(w.id),cl=withClient(w),ind=w.contractType==='indefinite',pr=fixedProgress(w,l.date);
-   /* v161 · eventuales/discontinuos: suave penalización si con este turno se acercan o pasan del límite mensual (contrato). */
-   const shiftCost=(slotHours(l).length||Number(l.hours)||0)*(Number(w.costRate)||9.3),after=pr.projected+shiftCost,cap=ind?0:(after>pr.target?1.2:after>=pr.target*.85?0.4:0);
-   return {w,sc,load:load(w),cl,bonus:Math.min(cl,5)*0.2-cap,capNote:ind?'':(after>pr.target?'over':after>=pr.target*.85?'near':''),fixed:FIXED_CT.has(w.contractType),ind,pr:ind?pr:null,mo:pr,behind:ind?Math.max(0,pr.gapRef):0,newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
+   /* v162 · eventuales/discontinuos cerca o por encima del límite mensual: solo se marca, no resta en la propuesta. */
+   const shiftCost=(slotHours(l).length||Number(l.hours)||0)*(Number(w.costRate)||9.3),after=pr.projected+shiftCost;
+   return {w,sc,load:load(w),cl,bonus:Math.min(cl,5)*0.2,capNote:ind?'':(after>pr.target?'over':after>=pr.target*.85?'near':''),fixed:FIXED_CT.has(w.contractType),ind,pr:ind?pr:null,mo:pr,behind:ind?Math.max(0,pr.gapRef):0,newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
  const pick=[],used=new Set(),take=(arr,k,tag)=>{for(const x of arr){if(pick.length>=n||k<=0)break;if(used.has(x.w.id))continue;used.add(x.w.id);pick.push({...x,tag});k--;}};
  const jitter=x=>x.sc.avg+x.bonus-Math.max(0,x.load-4)*0.15+r()*1.6;
  const qFix=Math.round(n*.4),qTop=Math.round(n*.2),qNew=n>=4?Math.max(1,Math.round(n*.15)):(n===3?1:0);
