@@ -1719,3 +1719,11 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .mo-bar em{position:absolute;inset:0;background:#a5c3f5;border-radius:99px}
 .mo-bar span{position:absolute;left:0;top:0;bottom:0;background:#16a34a;border-radius:99px}
 .mo-cell small{white-space:nowrap}
+
+/* v161 · límite mensual */
+.mo-cell.near small{color:#b45200}.mo-cell.over small{color:#b4231a}
+.mo-cell.over .mo-bar em{background:#f5a5a5}
+.mo-bar{box-shadow:inset -2px 0 0 #15171b}
+.prop-cap{display:inline-block;margin:4px 0 0 4px;font-size:10.5px;font-weight:800;border-radius:99px;padding:2px 8px}
+.prop-cap.near{color:#b45200;background:#fff5ec}.prop-cap.over{color:#b4231a;background:#fdecec}
+.mo-bar{box-shadow:none!important}
