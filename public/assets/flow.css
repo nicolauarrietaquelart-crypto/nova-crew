@@ -1694,3 +1694,10 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .ft-table .worker-cell span strong,.ft-table .worker-cell span small{white-space:nowrap}
 .ft-table td,.ft-table th{white-space:nowrap;vertical-align:middle}
 .ft-proj{display:block!important;margin-top:2px}
+
+/* v158 · contrato editable en la cabecera de la ficha */
+.wp-contract{display:inline-flex;align-items:center;gap:6px;border:1px solid #f3d9bf;background:#fff7ef;color:#b45200;border-radius:99px;padding:2px 4px 2px 10px;font-size:12px;font-weight:800;margin:0!important;cursor:pointer}
+.wp-contract.fixed{border-color:#bfe8cc;background:#e6f6ec;color:#167a3e}
+.wp-contract>span{font-size:10px;letter-spacing:.05em;text-transform:uppercase;opacity:.8}
+.wp-contract select{border:0!important;background:transparent!important;font:inherit!important;font-weight:800!important;color:inherit!important;padding:2px 4px!important;min-height:0!important;height:auto!important;width:auto!important;box-shadow:none!important;cursor:pointer}
+.wp-badges label.wp-contract{flex-direction:row!important;display:inline-flex!important;height:auto!important;line-height:1.2!important}
