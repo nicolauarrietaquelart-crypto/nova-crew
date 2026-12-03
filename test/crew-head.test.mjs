@@ -344,3 +344,17 @@ test('v153 · Crew Control: below 3 stars needs a reason (Office only), workers 
  const mine=(await s.request('state',null,s.people.hand1.cookie)).body.assignments.find(a=>a.id===s.a1.id);
  if(mine){assert.equal(mine.ratingActitud,undefined,'worker does not see own ratings');assert.equal(mine.ratingReason,undefined);}
 });
+
+test('v167 · contacto del turno: coordinador de bloque, si no Crew Head del día, si no ninguno',async()=>{
+ const s=await scenario();
+ const mine=async who=>(await s.request('state',null,s.people[who].cookie)).body.assignments;
+ const h1=(await mine('hand1')).find(a=>a.id===s.a1.id);
+ assert.equal(h1.coordinator?.name?.toLowerCase(),'head');assert.equal(h1.coordinator?.crewHead,true,'sin coordinador de bloque → Crew Head');
+ const h2=(await mine('hand2')).find(a=>a.id===s.a2.id);
+ assert.equal(h2.coordinator?.name?.toLowerCase(),'coord');assert.ok(!h2.coordinator.crewHead,'el coordinador del bloque tiene prioridad');
+ const h3=(await mine('hand3')).find(a=>a.id===s.a3.id);
+ assert.equal(h3.coordinator,undefined,'otro día sin Crew Head ni coordinador');
+ const cur=(await s.m('state')).body.services.find(x=>x.id===s.service.id);const sv=await s.m('save',{kind:'services',record:{...cur,coordinatorId:s.people.coord.user.id}});assert.equal(sv.status,200,JSON.stringify(sv.body));
+ const h1b=(await mine('hand1')).find(a=>a.id===s.a1.id);
+ assert.equal(h1b.coordinator?.name?.toLowerCase(),'coord','coordinador del servicio antes que el Crew Head');
+});
