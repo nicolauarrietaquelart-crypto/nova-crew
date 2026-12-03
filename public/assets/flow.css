@@ -1821,3 +1821,8 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .back-link.back-ic{display:inline-grid;place-items:center;width:42px;height:42px;padding:0;border-radius:14px;background:var(--nova-glass,#fff);border:1px solid var(--line,rgba(20,22,28,.1));color:#1d2230;margin-bottom:12px}
 .back-link.back-ic svg{width:20px;height:20px}
 .back-link.back-ic:active{transform:scale(.94)}
+
+/* v170 · Fichar (QR) junto a «Cómo llegar» */
+.h-hero-act .h-maps{flex:1;border:0;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.h-hero-act .h-qr{background:var(--orange,#ff7f1f);color:#fff!important}
+.h-hero-act .h-maps:active{transform:scale(.97)}
