@@ -1110,16 +1110,19 @@ function rng(seed){let x=seed>>>0||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;retu
 function proposeFor(lines,taken,seed){
  const l=lines[0],cat=find('tariffs',l.categoryId)?.name||l.role||'',n=lines.length,r=rng(seed+n*7);
  const d0=Date.parse(l.date+'T12:00:00Z'),win=7*864e5;
+ /* v154 · haber trabajado antes con este cliente da más posibilidades (hasta +1,5 sobre la nota de 0 a 10). */
+ const clientId=find('services',l.serviceId)?.clientId,svcClient=new Map(list('services').map(x=>[x.id,x.clientId]));
+ const withClient=w=>clientId?list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.noShow&&!a.archived&&a.date<l.date&&svcClient.get(a.serviceId)===clientId).length:0;
  const load=w=>list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.archived&&Math.abs(Date.parse(a.date+'T12:00:00Z')-d0)<=win).length;
  const pool=list('workers').filter(w=>w.active!==false&&!w.external&&!w.archived&&!taken.has(w.id)&&hasCategory(w,cat)&&workerAvailability(w,l).ok)
-  .map(w=>{const sc=scoreOf(w.id);return {w,sc,load:load(w),fixed:FIXED_CT.has(w.contractType),newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
+  .map(w=>{const sc=scoreOf(w.id),cl=withClient(w);return {w,sc,load:load(w),cl,bonus:Math.min(cl,6)*0.25,fixed:FIXED_CT.has(w.contractType),newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
  const pick=[],used=new Set(),take=(arr,k,tag)=>{for(const x of arr){if(pick.length>=n||k<=0)break;if(used.has(x.w.id))continue;used.add(x.w.id);pick.push({...x,tag});k--;}};
- const jitter=x=>x.sc.avg-x.load*0.35+r()*1.6;
- take(pool.filter(x=>x.fixed&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg||a.load-b.load),n,'Fijo');
+ const jitter=x=>x.sc.avg+x.bonus-x.load*0.35+r()*1.6;
+ take(pool.filter(x=>x.fixed&&!x.fail).sort((a,b)=>(b.sc.avg+b.bonus)-(a.sc.avg+a.bonus)||a.load-b.load),n,'Fijo');
  const rest=n-pick.length;
  if(rest>0){
   const exp=pool.filter(x=>!used.has(x.w.id)&&!x.newbie&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),cut=Math.max(1,Math.ceil(exp.length/3));
-  const top=exp.slice(0,cut).sort((a,b)=>jitter(b)-jitter(a)),mid=exp.slice(cut).sort((a,b)=>jitter(b)-jitter(a)),nov=pool.filter(x=>!used.has(x.w.id)&&x.newbie).sort((a,b)=>a.load-b.load||r()-.5);
+  const top=exp.slice(0,cut).sort((a,b)=>jitter(b)-jitter(a)),mid=exp.slice(cut).sort((a,b)=>jitter(b)-jitter(a)),nov=pool.filter(x=>!used.has(x.w.id)&&x.newbie).sort((a,b)=>b.cl-a.cl||a.load-b.load||r()-.5);
   const qTop=Math.round(rest*.3),qNew=rest>=3?Math.max(1,Math.round(rest*.2)):(rest===2&&nov.length?1:0);
   take(top,qTop,'Top');take(nov,qNew,'Nuevo');take(mid,n-pick.length,'Medio');take(top,n-pick.length,'Top');take(nov,n-pick.length,'Nuevo');
   take(pool.filter(x=>!used.has(x.w.id)&&x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),n-pick.length,'Nota baja');
@@ -1134,10 +1137,10 @@ function proposeModal(blockId){
  const blockLines=new Set(positions.filter(p=>p.blockId===blockId).map(p=>p.id)),taken=new Set(assigned.filter(a=>a.status!=='rejected'&&!a.archived&&blockLines.has(a.orderLineId)).map(a=>a.workerId));
  const groups=[...byCat.values()].map(ls=>proposeFor(ls,taken,proposeSeed));
  const b=find('serviceBlocks',blockId),tagCls={Fijo:'fx',Top:'top',Medio:'mid',Nuevo:'new','Nota baja':'low'};
- const html=`<p class="footnote">Propuesta equilibrada para los huecos libres. Nada se asigna hasta que pulses «Asignar seleccionados». Fijos primero (salvo nota suspendida); el resto mezcla buenos, medios y algún nuevo, y reparte el trabajo entre quien menos lleva estos días.</p>
+ const html=`<p class="footnote">Propuesta equilibrada para los huecos libres. Nada se asigna hasta que pulses «Asignar seleccionados». Fijos primero (salvo nota suspendida); el resto mezcla buenos, medios y algún nuevo, da ventaja a quien ya ha trabajado con este cliente y reparte el trabajo entre quien menos lleva estos días.</p>
  ${groups.map((g,gi)=>{const runner=isRunnerCat(g.cat);return `<section class="prop-group"><header><b>${esc(g.cat)}</b><span>${g.lines.length} ${g.lines.length===1?'hueco':'huecos'} · ${fmt(g.lines[0].date)} ${esc(g.lines[0].start)}–${esc(g.lines[0].end)}</span><small>${g.available} disponibles con la categoría</small></header>
   ${runner?'<p class="footnote">Los runners se asignan uno a uno desde «Asignar» porque hay que elegir el vehículo.</p>':''}
-  ${g.pick.length?g.pick.map(x=>`<label class="prop-row"><input type="checkbox" name="prop" value="${esc(x.w.id)}" data-g="${gi}" ${runner?'disabled':'checked'}>${avatar(x.w,38)}<span class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(contractLabel(x.w))} · ${x.sc.rated?x.sc.points.toLocaleString('es-ES')+' pts · nota '+x.sc.avg.toLocaleString('es-ES'):'sin valoraciones'} · ${x.load} ${x.load===1?'turno':'turnos'} ±7 días</small></span><span class="prop-tag ${tagCls[x.tag]}">${x.tag}</span></label>`).join(''):'<div class="empty"><p>Nadie disponible con esta categoría en ese horario.</p></div>'}
+  ${g.pick.length?g.pick.map(x=>`<label class="prop-row"><input type="checkbox" name="prop" value="${esc(x.w.id)}" data-g="${gi}" ${runner?'disabled':'checked'}>${avatar(x.w,38)}<span class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(contractLabel(x.w))} · ${x.sc.rated?x.sc.points.toLocaleString('es-ES')+' pts · nota '+x.sc.avg.toLocaleString('es-ES'):'sin valoraciones'} · ${x.load} ${x.load===1?'turno':'turnos'} ±7 días</small>${x.cl?`<span class="prop-client">Conoce al cliente · ${x.cl} ${x.cl===1?'turno':'turnos'}</span>`:''}</span><span class="prop-tag ${tagCls[x.tag]}">${x.tag}</span></label>`).join(''):'<div class="empty"><p>Nadie disponible con esta categoría en ese horario.</p></div>'}
   ${g.pick.length<g.lines.length?`<p class="footnote warn">Faltan ${g.lines.length-g.pick.length}: no hay más gente disponible. Puedes ofrecer el hueco a un grupo desde «Asignar».</p>`:''}</section>`;}).join('')}
  <div class="form-footer"><button class="btn" data-action="propose-again" data-id="${esc(blockId)}">Otra propuesta</button><button class="btn" data-action="close">Cancelar</button><button class="btn primary" data-action="propose-assign" data-id="${esc(blockId)}">Asignar seleccionados</button></div>`;
  modal('Proponer equipo · '+(b?.serviceType||b?.name||'Bloque'),html);$('#modal').classList.add('wide-modal');

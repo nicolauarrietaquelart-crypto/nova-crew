@@ -1659,3 +1659,4 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 #modal label.prop-row{display:flex!important;flex-direction:row!important;align-items:center!important;text-align:left!important;gap:12px!important;margin:0!important;font-weight:400}
 #modal label.prop-row>.grow{flex:1;min-width:0;display:block}
 #modal label.prop-row input[type=checkbox]{margin:0!important;width:18px!important;height:18px!important;min-height:0!important;padding:0!important}
+.prop-client{display:inline-block;margin-top:4px;font-size:10.5px;font-weight:800;color:#0f766e;background:#e6f7f4;border-radius:99px;padding:2px 8px}
