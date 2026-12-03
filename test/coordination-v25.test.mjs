@@ -564,3 +564,12 @@ test('v153 · coordination: below 3 stars needs a reason; score = 20/20/60 weigh
  const g=(await f.call('state',null,f.g)).body;assert.match(g.assignments.find(a=>a.id===f.aHand.id).ratingReason,/seguridad/);assert.ok(g.workerScores,'Office receives scores');
  const roster=(await f.call('state',null,f.c)).body.coordinatorRoster||[];assert.ok(!roster.some(a=>a.ratingReason),'coordinators never get the reason back');
 });
+
+test('v156 · Gestoría sets the fixed staff monthly target; default 1400',async()=>{
+ const f=await setup();
+ assert.equal((await f.call('state',null,f.g)).body.fixedMonthlyTarget,1400);
+ assert.equal((await f.call('fixed-target',{amount:1500},f.c)).status,403);
+ assert.equal((await f.call('fixed-target',{amount:1500},f.g)).status,200);
+ assert.equal((await f.call('state',null,f.g)).body.fixedMonthlyTarget,1500);
+ assert.equal((await f.call('state',null,f.c)).body.fixedMonthlyTarget,undefined,'workers never see it');
+});

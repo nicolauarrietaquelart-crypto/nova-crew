@@ -1107,6 +1107,23 @@ function assignPicker(slotId){
 let proposeSeed=1;
 const FIXED_CT=new Set(['indefinite','fixed_discontinuous']);
 function rng(seed){let x=seed>>>0||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)%10000)/10000;};}
+/* v156 · Objetivo mensual de los fijos indefinidos (por defecto 1.400 € brutos). «Debería llevar» = objetivo × día / días del mes.
+   Hecho = turnos ya trabajados del mes; Previsto = turnos asignados del resto del mes. */
+const monthTarget=()=>Number(data.fixedMonthlyTarget??1400);
+function fixedProgress(w,refDate){
+ const ref=refDate||new Date().toLocaleDateString('en-CA'),ym=ref.slice(0,7),[y,m]=ym.split('-').map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate(),day=Number(ref.slice(8,10));
+ const today=new Date().toLocaleDateString('en-CA');
+ const mine=list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.noShow&&(a.date||'').startsWith(ym));
+ let done=0,planned=0,hours=0,toRef=0;
+ for(const a of mine){const r=liqRow(a);if(a.date<=today){done+=r.cost;hours+=r.wh;}else planned+=r.cost;if(a.date<ref)toRef+=r.cost;}
+ const target=monthTarget(),pace=target*day/days,rate=Number(w.costRate)||Number(mine.at(-1)?.costRate)||9.3;
+ const r2=x=>Math.round(x*100)/100,gapRef=r2(target*day/days-toRef),left=Math.max(0,target-done-planned);
+ const todayDay=ym===today.slice(0,7)?Number(today.slice(8,10)):day,paceToday=target*todayDay/days;
+ const status=done>=target?'ok':done>=paceToday?'good':done+planned>=paceToday?'plan':'bad';
+ return {target,pace:r2(paceToday),done:r2(done),planned:r2(planned),hours:r2(hours),gap:r2(paceToday-done),gapRef,left:r2(left),hoursLeft:Math.ceil(left/rate),status,days,day:todayDay};
+}
+/* v156 · Propuesta equilibrada: ~40 % fijos (primero los indefinidos que van por detrás de su objetivo), ~20 % experimentados top,
+   ~25 % medios, ~15 % nuevos. Trabajar mucho no penaliza salvo carga muy alta (más de 4 turnos en ±7 días). */
 function proposeFor(lines,taken,seed){
  const l=lines[0],cat=find('tariffs',l.categoryId)?.name||l.role||'',n=lines.length,r=rng(seed+n*7);
  const d0=Date.parse(l.date+'T12:00:00Z'),win=7*864e5;
@@ -1115,18 +1132,20 @@ function proposeFor(lines,taken,seed){
  const withClient=w=>clientId?list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.noShow&&!a.archived&&a.date<l.date&&svcClient.get(a.serviceId)===clientId).length:0;
  const load=w=>list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.archived&&Math.abs(Date.parse(a.date+'T12:00:00Z')-d0)<=win).length;
  const pool=list('workers').filter(w=>w.active!==false&&!w.external&&!w.archived&&!taken.has(w.id)&&hasCategory(w,cat)&&workerAvailability(w,l).ok)
-  .map(w=>{const sc=scoreOf(w.id),cl=withClient(w);return {w,sc,load:load(w),cl,bonus:Math.min(cl,5)*0.2,fixed:FIXED_CT.has(w.contractType),newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
+  .map(w=>{const sc=scoreOf(w.id),cl=withClient(w),ind=w.contractType==='indefinite',pr=ind?fixedProgress(w,l.date):null;
+   return {w,sc,load:load(w),cl,bonus:Math.min(cl,5)*0.2,fixed:FIXED_CT.has(w.contractType),ind,pr,behind:pr?Math.max(0,pr.gapRef):0,newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
  const pick=[],used=new Set(),take=(arr,k,tag)=>{for(const x of arr){if(pick.length>=n||k<=0)break;if(used.has(x.w.id))continue;used.add(x.w.id);pick.push({...x,tag});k--;}};
- const jitter=x=>x.sc.avg+x.bonus-x.load*0.35+r()*1.6;
- take(pool.filter(x=>x.fixed&&!x.fail).sort((a,b)=>(b.sc.avg+b.bonus)-(a.sc.avg+a.bonus)||a.load-b.load),n,'Fijo');
- const rest=n-pick.length;
- if(rest>0){
-  const exp=pool.filter(x=>!used.has(x.w.id)&&!x.newbie&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),cut=Math.max(1,Math.ceil(exp.length/3));
-  const top=exp.slice(0,cut).sort((a,b)=>jitter(b)-jitter(a)),mid=exp.slice(cut).sort((a,b)=>jitter(b)-jitter(a)),nov=pool.filter(x=>!used.has(x.w.id)&&x.newbie).sort((a,b)=>b.cl-a.cl||a.load-b.load||r()-.5);
-  const qTop=Math.round(rest*.3),qNew=rest>=3?Math.max(1,Math.round(rest*.2)):(rest===2&&nov.length?1:0);
-  take(top,qTop,'Top');take(nov,qNew,'Nuevo');take(mid,n-pick.length,'Medio');take(top,n-pick.length,'Top');take(nov,n-pick.length,'Nuevo');
-  take(pool.filter(x=>!used.has(x.w.id)&&x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),n-pick.length,'Nota baja');
- }
+ const jitter=x=>x.sc.avg+x.bonus-Math.max(0,x.load-4)*0.15+r()*1.6;
+ const qFix=Math.round(n*.4),qTop=Math.round(n*.2),qNew=n>=4?Math.max(1,Math.round(n*.15)):(n===3?1:0);
+ // Fijos: primero indefinidos por detrás del objetivo (más atrasado primero), después el resto de fijos por nota.
+ const fixedOk=pool.filter(x=>x.fixed&&!x.fail),behind=fixedOk.filter(x=>x.behind>0).sort((a,b)=>b.behind-a.behind),others=fixedOk.filter(x=>!(x.behind>0)).sort((a,b)=>jitter(b)-jitter(a));
+ take([...behind,...others],qFix,'Fijo');
+ const exp=pool.filter(x=>!x.fixed&&!x.newbie&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),cut=Math.max(1,Math.ceil(exp.length/3));
+ const top=exp.slice(0,cut).sort((a,b)=>jitter(b)-jitter(a)),mid=exp.slice(cut).sort((a,b)=>jitter(b)-jitter(a)),nov=pool.filter(x=>!x.fixed&&x.newbie).sort((a,b)=>b.cl-a.cl||a.load-b.load||r()-.5);
+ take(top,qTop,'Top');take(nov,qNew,'Nuevo');take(mid,n-pick.length,'Medio');
+ // Si falta gente en algún grupo, se completa: más experimentados, más fijos, más nuevos y, al final, nota baja.
+ take(top,n-pick.length,'Top');take([...behind,...others],n-pick.length,'Fijo');take(nov,n-pick.length,'Nuevo');
+ take(pool.filter(x=>x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),n-pick.length,'Nota baja');
  pick.forEach(x=>taken.add(x.w.id));
  return {cat,lines,pick,available:pool.length};
 }
@@ -1137,10 +1156,10 @@ function proposeModal(blockId){
  const blockLines=new Set(positions.filter(p=>p.blockId===blockId).map(p=>p.id)),taken=new Set(assigned.filter(a=>a.status!=='rejected'&&!a.archived&&blockLines.has(a.orderLineId)).map(a=>a.workerId));
  const groups=[...byCat.values()].map(ls=>proposeFor(ls,taken,proposeSeed));
  const b=find('serviceBlocks',blockId),tagCls={Fijo:'fx',Top:'top',Medio:'mid',Nuevo:'new','Nota baja':'low'};
- const html=`<p class="footnote">Propuesta equilibrada para los huecos libres. Nada se asigna hasta que pulses «Asignar seleccionados». Fijos primero (salvo nota suspendida); el resto mezcla buenos, medios y algún nuevo, da ventaja a quien ya ha trabajado con este cliente y reparte el trabajo entre quien menos lleva estos días.</p>
+ const html=`<p class="footnote">Propuesta equilibrada para los huecos libres. Nada se asigna hasta que pulses «Asignar seleccionados». Mezcla equilibrada: ~40 % fijos (primero los indefinidos que van por detrás de su objetivo mensual), ~20 % experimentados top, ~25 % medios y ~15 % nuevos. Da un pequeño bonus a quien ya conoce al cliente.</p>
  ${groups.map((g,gi)=>{const runner=isRunnerCat(g.cat);return `<section class="prop-group"><header><b>${esc(g.cat)}</b><span>${g.lines.length} ${g.lines.length===1?'hueco':'huecos'} · ${fmt(g.lines[0].date)} ${esc(g.lines[0].start)}–${esc(g.lines[0].end)}</span><small>${g.available} disponibles con la categoría</small></header>
   ${runner?'<p class="footnote">Los runners se asignan uno a uno desde «Asignar» porque hay que elegir el vehículo.</p>':''}
-  ${g.pick.length?g.pick.map(x=>`<label class="prop-row"><input type="checkbox" name="prop" value="${esc(x.w.id)}" data-g="${gi}" ${runner?'disabled':'checked'}>${avatar(x.w,38)}<span class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(contractLabel(x.w))} · ${x.sc.rated?x.sc.points.toLocaleString('es-ES')+' pts · nota '+x.sc.avg.toLocaleString('es-ES'):'sin valoraciones'} · ${x.load} ${x.load===1?'turno':'turnos'} ±7 días</small>${x.cl?`<span class="prop-client">Conoce al cliente · ${x.cl} ${x.cl===1?'turno':'turnos'}</span>`:''}</span><span class="prop-tag ${tagCls[x.tag]}">${x.tag}</span></label>`).join(''):'<div class="empty"><p>Nadie disponible con esta categoría en ese horario.</p></div>'}
+  ${g.pick.length?g.pick.map(x=>`<label class="prop-row"><input type="checkbox" name="prop" value="${esc(x.w.id)}" data-g="${gi}" ${runner?'disabled':'checked'}>${avatar(x.w,38)}<span class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(contractLabel(x.w))} · ${x.sc.rated?x.sc.points.toLocaleString('es-ES')+' pts · nota '+x.sc.avg.toLocaleString('es-ES'):'sin valoraciones'} · ${x.load} ${x.load===1?'turno':'turnos'} ±7 días</small>${x.cl?`<span class="prop-client">Conoce al cliente · ${x.cl} ${x.cl===1?'turno':'turnos'}</span>`:''}${x.pr?`<span class="prop-target ${x.behind>0?'behind':''}">${x.behind>0?'Le faltan '+euro(x.behind)+' para ir al día':'Va al día con su objetivo'} · lleva ${euro(x.pr.done+x.pr.planned)} de ${euro(x.pr.target)}</span>`:''}</span><span class="prop-tag ${tagCls[x.tag]}">${x.tag}</span></label>`).join(''):'<div class="empty"><p>Nadie disponible con esta categoría en ese horario.</p></div>'}
   ${g.pick.length<g.lines.length?`<p class="footnote warn">Faltan ${g.lines.length-g.pick.length}: no hay más gente disponible. Puedes ofrecer el hueco a un grupo desde «Asignar».</p>`:''}</section>`;}).join('')}
  <div class="form-footer"><button class="btn" data-action="propose-again" data-id="${esc(blockId)}">Otra propuesta</button><button class="btn" data-action="close">Cancelar</button><button class="btn primary" data-action="propose-assign" data-id="${esc(blockId)}">Asignar seleccionados</button></div>`;
  modal('Proponer equipo · '+(b?.serviceType||b?.name||'Bloque'),html);$('#modal').classList.add('wide-modal');
@@ -1490,6 +1509,23 @@ async function workerAdmin(id,patch,msg){try{await api('worker-admin',{id,...pat
 let workerTab='active';
 function workerHistoric(w){if(w.active===false||w.archived)return true;const u=list('users').find(x=>x.workerId===w.id);return !!(u&&u.active===false);}
 let workerSort='since',workerSortDir=-1;
+document.addEventListener('submit',async e=>{if(e.target.id!=='ft-form')return;e.preventDefault();try{await api('fixed-target',{amount:Number(e.target.elements.amount.value)});await load();toast('Objetivo mensual guardado');}catch(x){toast(x.message,true);}});
+/* v156 · seguimiento del objetivo mensual de los fijos indefinidos */
+const indefiniteWorkers=()=>list('workers').filter(w=>w.contractType==='indefinite'&&w.active!==false&&!w.external);
+const fixedBehindCount=()=>indefiniteWorkers().filter(w=>['bad','plan'].includes(fixedProgress(w).status)).length;
+function fixedTargetHTML(){
+ const ws=indefiniteWorkers().map(w=>({w,p:fixedProgress(w)})).sort((a,b)=>b.p.gap-a.p.gap);
+ const t=monthTarget(),today=new Date(),label=today.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+ const st={ok:['Cumplido','ok'],good:['Va al día','good'],plan:['Por debajo · lo cubre lo asignado','plan'],bad:['Por debajo','bad']};
+ const p0=ws[0]?.p;
+ return `<div class="panel ft-panel"><div class="ft-head"><div><h3>Objetivo mensual de los fijos indefinidos · ${esc(label)}</h3><p class="footnote">Cada indefinido debe hacer <b>${euro(t)}</b> brutos al mes. Hoy es el día ${p0?p0.day:today.getDate()} de ${p0?p0.days:'—'}: a estas alturas debería llevar <b>${euro(p0?p0.pace:0)}</b>. «Hecho» son turnos ya trabajados; «Previsto», los asignados que quedan este mes.</p></div>
+  <form class="ft-target" id="ft-form"><label>Objetivo mensual<input type="number" name="amount" min="0" step="50" value="${t}"> €</label><button class="btn small" type="submit">Guardar</button></form></div>
+  ${ws.length?`<div class="table-wrap"><table class="ft-table"><thead><tr><th>Trabajador</th><th>Hecho</th><th>Debería llevar hoy</th><th>Diferencia</th><th>Previsto resto del mes</th><th>Le falta para el objetivo</th><th>Estado</th></tr></thead><tbody>${ws.map(({w,p})=>`<tr class="ft-${p.status}"><td><button class="worker-cell" data-action="view" data-kind="workers" data-id="${esc(w.id)}">${avatar(w,32)}<span><strong>${esc(w.name)}</strong><small>${p.hours.toLocaleString('es-ES')} h trabajadas este mes</small></span></button></td>
+   <td><b>${euro(p.done)}</b><div class="ft-bar"><span style="width:${Math.min(100,Math.round(p.done/(p.target||1)*100))}%"></span><i style="left:${Math.min(100,Math.round(p.pace/(p.target||1)*100))}%"></i></div></td>
+   <td>${euro(p.pace)}</td><td class="${p.gap>0?'neg':'pos'}">${p.gap>0?'−'+euro(p.gap):'+'+euro(-p.gap)}</td><td>${euro(p.planned)}</td>
+   <td>${p.left>0?`${euro(p.left)}<small>≈ ${p.hoursLeft} h más</small>`:'<span class="pos">Cubierto</span>'}</td><td><span class="ft-st ${st[p.status][1]}">${st[p.status][0]}</span></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><p>No hay trabajadores con contrato indefinido.</p></div>'}
+  <p class="footnote">La barra muestra lo hecho sobre el objetivo; la marca, dónde debería ir hoy. «Proponer equipo» propone antes a los indefinidos que van por detrás.</p></div>`;}
+
 const scoreOf=id=>(data.workerScores||{})[id]||{points:0,avg:0,rated:0,fails:0,unrated:0};
 function sortWorkers(list){const k=workerSort,d=workerSortDir;return list.slice().sort((a,b)=>{
  if(k==='name')return String(a.name).localeCompare(String(b.name),'es');
@@ -1502,10 +1538,10 @@ function collection(){const rows=filtered(page);let html='';const tr=c=>`<tr>${c
  /* v145 · el servicio se abre pulsando cualquier parte de la fila */
  const trOpen=(id,c)=>`<tr class="row-open" data-action="open-service" data-id="${esc(id)}" tabindex="0" title="Abrir servicio">${c.map(s=>`<td>${s}</td>`).join('')}</tr>`;
  if(page==='tariffs')html=table(['Categoría','Grupo / Unidad','Pago bruto','Cliente','Mínimo',''],rows.map(r=>tr([`<strong>${esc(r.name)}</strong><small>${esc(r.id)}</small>`,esc(r.group)+'<small>'+esc(r.unit==='day'?'Por show/día':'Por hora')+'</small>',r.workerRate==null?'Pendiente':euro(r.workerRate),r.clientRate==null?'Pendiente':euro(r.clientRate),r.minHours+' h',action('edit','Modificar tarifa',r.id,'tariffs','edit')])));
-  let wRows=rows;if(page==='workers'){const hist=rows.filter(workerHistoric).concat((data.workers||[]).filter(w=>w.archived&&!w.external&&(!query||String(w.name).toLowerCase().includes(String(query).toLowerCase()))));wRows=workerTab==='history'?hist:rows.filter(r=>!workerHistoric(r));html+=`<div class="seg-tabs"><button class="${workerTab==='active'?'on':''}" data-action="worker-tab" data-id="active">Plantilla activa <b>${rows.length-hist.length}</b></button><button class="${workerTab==='history'?'on':''}" data-action="worker-tab" data-id="history">Históricos <b>${hist.length}</b></button><button class="${workerTab==='external'?'on':''}" data-action="worker-tab" data-id="external">Externos <b>${externalWorkers().length}</b></button></div>`+(workerTab==='external'?externalsHTML():'')+(workerTab==='history'?'<p class="footnote">Trabajadores que ya no están en la empresa: sin acceso a la app o dados de baja. No aparecen al asignar ni en las ofertas. Ábrelos para ver su historial o volver a darlos de alta.</p>':'');}
+  let wRows=rows;if(page==='workers'){const hist=rows.filter(workerHistoric).concat((data.workers||[]).filter(w=>w.archived&&!w.external&&(!query||String(w.name).toLowerCase().includes(String(query).toLowerCase()))));wRows=workerTab==='history'?hist:rows.filter(r=>!workerHistoric(r));html+=`<div class="seg-tabs"><button class="${workerTab==='active'?'on':''}" data-action="worker-tab" data-id="active">Plantilla activa <b>${rows.length-hist.length}</b></button><button class="${workerTab==='history'?'on':''}" data-action="worker-tab" data-id="history">Históricos <b>${hist.length}</b></button><button class="${workerTab==='external'?'on':''}" data-action="worker-tab" data-id="external">Externos <b>${externalWorkers().length}</b></button><button class="${workerTab==='target'?'on':''}" data-action="worker-tab" data-id="target">Objetivo fijos <b>${fixedBehindCount()}</b></button></div>`+(workerTab==='external'?externalsHTML():'')+(workerTab==='target'?fixedTargetHTML():'')+(workerTab==='history'?'<p class="footnote">Trabajadores que ya no están en la empresa: sin acceso a la app o dados de baja. No aparecen al asignar ni en las ofertas. Ábrelos para ver su historial o volver a darlos de alta.</p>':'');}
  /* v153 · ranking: puntos acumulados, nota media y turnos valorados (solo Gestoría). */
- if(page==='workers'&&workerTab!=='external')html+=`<div class="rank-bar"><span>Ordenar por</span>${[['since','Antigüedad'],['points','Puntos'],['avg','Nota media'],['rated','Turnos valorados'],['name','Nombre']].map(([k,l])=>`<button class="${workerSort===k?'on':''}" data-action="worker-sort" data-id="${k}">${l}${workerSort===k&&k!=='since'&&k!=='name'?(workerSortDir<0?' ↓':' ↑'):''}</button>`).join('')}<small>Puntos: 20 % uniformidad, 20 % puntualidad y 60 % actitud. Cada turno suma de 0 a 10; un turno suspendido resta.</small></div>`;
- if(['clients','workers'].includes(page)&&!(page==='workers'&&workerTab==='external'))html+=table(page==='workers'?['Trabajador','Puntuación','Contacto','Especialidad','Estado','']:['Cliente','Contacto','NIF','Estado',''],(page==='workers'?sortWorkers(wRows):rows).map(r=>tr([...(page==='workers'?[null]:[]),page==='workers'?`<button class="worker-cell" data-action="view" data-kind="workers" data-id="${esc(r.id)}">${avatar(r,38)}<span><strong>${esc(r.name)}</strong><small>${contractLabel(r)} · ${esc(seniorityText(r).split(' · ')[0])}</small></span></button>`:`<strong>${esc(r.name)}</strong><small>${esc(r.email)}</small>`,esc(r.phone||'—'),esc(page==='workers'?r.specialty:r.taxId),badge(r.active===false?'unavailable':'available'),rowActions(r,page)].filter(x=>x!==null).map((c,i,arr)=>page==='workers'&&i===1?[scoreCell(r),c]:[c]).flat())));
+ if(page==='workers'&&!['external','target'].includes(workerTab))html+=`<div class="rank-bar"><span>Ordenar por</span>${[['since','Antigüedad'],['points','Puntos'],['avg','Nota media'],['rated','Turnos valorados'],['name','Nombre']].map(([k,l])=>`<button class="${workerSort===k?'on':''}" data-action="worker-sort" data-id="${k}">${l}${workerSort===k&&k!=='since'&&k!=='name'?(workerSortDir<0?' ↓':' ↑'):''}</button>`).join('')}<small>Puntos: 20 % uniformidad, 20 % puntualidad y 60 % actitud. Cada turno suma de 0 a 10; un turno suspendido resta.</small></div>`;
+ if(['clients','workers'].includes(page)&&!(page==='workers'&&['external','target'].includes(workerTab)))html+=table(page==='workers'?['Trabajador','Puntuación','Contacto','Especialidad','Estado','']:['Cliente','Contacto','NIF','Estado',''],(page==='workers'?sortWorkers(wRows):rows).map(r=>tr([...(page==='workers'?[null]:[]),page==='workers'?`<button class="worker-cell" data-action="view" data-kind="workers" data-id="${esc(r.id)}">${avatar(r,38)}<span><strong>${esc(r.name)}</strong><small>${contractLabel(r)} · ${esc(seniorityText(r).split(' · ')[0])}</small></span></button>`:`<strong>${esc(r.name)}</strong><small>${esc(r.email)}</small>`,esc(r.phone||'—'),esc(page==='workers'?r.specialty:r.taxId),badge(r.active===false?'unavailable':'available'),rowActions(r,page)].filter(x=>x!==null).map((c,i,arr)=>page==='workers'&&i===1?[scoreCell(r),c]:[c]).flat())));
  if(page==='services')html=table(['Servicio','Fechas','Fase del servicio','Siguiente paso',''],rows.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).map(r=>{const ph=servicePhase(r);return trOpen(r.id,[`${r.ref?`<span class="ref-chip">${esc(r.ref)}</span>`:''}<button class="service-title-link" data-action="open-service" data-id="${esc(r.id)}">${esc(r.name)}</button>${r.clientChangeUnseen?'<span class="chg-tag">Cambios del cliente</span>':''}<small>${esc(name('clients',r.clientId))} · ${esc(r.venue)}</small>`,`${relDay(r.date)}${r.endDate!==r.date?`<small>hasta ${fmt(r.endDate)}</small>`:`<small>${r.start}–${r.end}</small>`}`,`${flowStepper(ph,true)}<small class="flow-label ${ph.tone}">${esc(ph.label)}</small>`,nextButton(ph)||'<span class="flow-ok">'+icon('check')+'Al día</span>',rowActions(r,page)]);}));
  if(page==='assignments')html=table(['Trabajador / Servicio','Horario','Equipo','Confirmación','Entrada / Salida',''],rows.map(r=>tr([`<strong>${esc(name('workers',r.workerId))}</strong><small>${esc(name('services',r.serviceId))}</small>`,`${fmt(r.date)}<small>${r.start}–${r.end} · ${r.hours} h</small>`,`${esc(r.team||'—')}<small>${esc(r.role)}</small>`,badge(r.status),`${stamp(r.checkIn)}<small>${stamp(r.checkOut)}</small>`,rowActions(r,page)])));
  if(page==='quotes')html=quotesListHTML(rows);
