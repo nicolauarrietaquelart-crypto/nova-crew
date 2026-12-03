@@ -1701,3 +1701,11 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .wp-contract>span{font-size:10px;letter-spacing:.05em;text-transform:uppercase;opacity:.8}
 .wp-contract select{border:0!important;background:transparent!important;font:inherit!important;font-weight:800!important;color:inherit!important;padding:2px 4px!important;min-height:0!important;height:auto!important;width:auto!important;box-shadow:none!important;cursor:pointer}
 .wp-badges label.wp-contract{flex-direction:row!important;display:inline-flex!important;height:auto!important;line-height:1.2!important}
+
+/* v159 · bloque «Puntuación» de la ficha con margen interior */
+.panel.score-panel{padding:20px 22px!important}
+.score-panel header{margin-bottom:14px!important}
+.score-panel h3{font-size:17px}
+.score-panel .score-cell{border:1px solid rgba(0,0,0,.05);min-width:104px}
+.score-panel .table-wrap{margin:0 -6px!important}
+.score-panel>.footnote{margin:4px 0 0!important}
