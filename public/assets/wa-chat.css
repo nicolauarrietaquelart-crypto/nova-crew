@@ -277,3 +277,34 @@ input::placeholder,textarea::placeholder{-webkit-text-fill-color:#9aa0a8;color:#
 .wa-rb-x{width:28px;height:28px;border:0;border-radius:8px;background:#f3f4f6;font-size:17px;cursor:pointer;flex:none}
 /* v138 · en la app de Android no se ofrecen instalar la web ni avisos del navegador */
 html.nova-native #nova-np,html.nova-native .install-banner,html.nova-native .nb-push{display:none!important}
+
+/* v168 · separador de no leídos y animaciones fluidas */
+.wa-unread{display:flex;justify-content:center;margin:12px -12px 10px;padding:6px 0;background:rgba(255,255,255,.55);animation:waFade .35s ease both}
+.wa-unread span{font-size:12px;font-weight:700;color:#5b6270;background:#fff;padding:5px 12px;border-radius:99px;box-shadow:0 1px 2px rgba(0,0,0,.08);letter-spacing:.2px;text-transform:uppercase}
+.wa-b.new{box-shadow:none}
+@keyframes waFade{from{opacity:0}to{opacity:1}}
+@keyframes waPopIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes waPopOut{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+.wa-row.wa-enter>.wa-b{animation:waPopIn .32s cubic-bezier(.2,.9,.3,1.15) both}
+.wa-row.out.wa-enter>.wa-b{transform-origin:bottom right}.wa-row.in.wa-enter>.wa-b{transform-origin:bottom left}
+.wa-day.wa-enter{animation:waFade .3s ease both}
+.wa-li{transition:background-color .2s ease,transform .12s ease}
+.wa-li:active{transform:scale(.985)}
+.wa-send{transition:transform .15s ease,background-color .2s ease}
+.wa-send:active{transform:scale(.88)}
+.wa-send .ic-send,.wa-send .ic-mic{transition:transform .2s ease,opacity .2s ease}
+.wa-li-meta b{animation:waFade .3s ease both}
+@keyframes waSlideIn{from{translate:100% 0}to{translate:0 0}}
+@keyframes waSlideOut{from{translate:0 0}to{translate:100% 0}}
+@keyframes waListBack{from{opacity:.6;transform:translateX(-24px)}to{opacity:1;transform:none}}
+@media (max-width:760px){
+ body .wa-split.wa-view>.wa-screen,body.wa-open .wa-split.wa-view>.wa-screen{animation:waSlideIn .3s cubic-bezier(.2,.8,.2,1) both!important;box-shadow:-10px 0 30px rgba(0,0,0,.12)}
+ body .wa-split.wa-view.wa-leaving>.wa-screen,body.wa-open .wa-split.wa-view.wa-leaving>.wa-screen{animation:waSlideOut .2s cubic-bezier(.4,0,1,1) both!important}
+ .wa-split:not(.wa-view)>.wa-chatlist{animation:waListBack .28s cubic-bezier(.2,.8,.2,1) both}
+ .wa-split:not(.wa-view)>.wa-chatlist .wa-li{animation:waPopOut .3s cubic-bezier(.2,.8,.2,1) both}
+ .wa-split:not(.wa-view)>.wa-chatlist .wa-li:nth-child(2){animation-delay:30ms}
+ .wa-split:not(.wa-view)>.wa-chatlist .wa-li:nth-child(3){animation-delay:60ms}
+ .wa-split:not(.wa-view)>.wa-chatlist .wa-li:nth-child(4){animation-delay:90ms}
+ .wa-split:not(.wa-view)>.wa-chatlist .wa-li:nth-child(n+5){animation-delay:120ms}
+}
+@media (prefers-reduced-motion:reduce){body.wa-open .wa-split.wa-view>.wa-screen,body .wa-split.wa-view>.wa-screen,.wa-row.wa-enter>.wa-b,.wa-unread,.wa-split>.wa-screen,.wa-split>.wa-chatlist,.wa-split .wa-li{animation:none!important}}

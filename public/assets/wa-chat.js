@@ -40,7 +40,10 @@
  function thread(items,empty){
   if(!items.length)return '<div class="wa-empty"><span>'+(empty||'Todavía no hay mensajes.')+'</span></div>';
   let html='',lastDay='',lastSide='',lastAuthor='';
+  /* v168 · como WhatsApp: separador «N mensajes no leídos» antes del primero sin leer. */
+  const unreadN=items.filter(m=>m.isNew&&!m.mine).length;let unreadDone=false;
   for(const m of items){
+   if(unreadN&&!unreadDone&&m.isNew&&!m.mine){html+='<div class="wa-unread"><span>'+unreadN+' mensaje'+(unreadN===1?'':'s')+' no leído'+(unreadN===1?'':'s')+'</span></div>';unreadDone=true;lastSide='';}
    const k=m.at?dkey(m.at):'';
    if(k&&k!==lastDay){html+='<div class="wa-day"><span>'+esc(dayLabel(m.at))+'</span></div>';lastDay=k;lastSide='';}
    const side=m.mine?'out':'in',cont=side===lastSide&&(m.author||'')===lastAuthor;
@@ -74,7 +77,14 @@
   if(!screen)return;
   const body=screen.querySelector('.wa-body'),form=screen.querySelector('.wa-compose'),ta=form&&form.querySelector('textarea');
   const toBottom=()=>{if(body)body.scrollTop=body.scrollHeight;};
-  toBottom();requestAnimationFrame(toBottom);
+  /* v168 · al abrir: situarse en el separador de no leídos (o al final) y mantenerlo mientras cargan fotos, sin saltos. */
+  if(body&&!body.dataset.anchored){body.dataset.anchored='1';let user=false;const stop=()=>{user=true;};
+   ['touchstart','wheel','keydown'].forEach(ev=>body.addEventListener(ev,stop,{passive:true,once:true}));
+   const place=()=>{if(user)return;const u=body.querySelector('.wa-unread');if(u)body.scrollTop=Math.max(0,u.offsetTop-body.offsetTop-12-(u.offsetParent===body?-body.offsetTop:0));else toBottom();};
+   place();requestAnimationFrame(place);
+   body.querySelectorAll('img,video').forEach(m=>{m.addEventListener('load',place,{once:true});m.addEventListener('loadedmetadata',place,{once:true});});
+   setTimeout(()=>{user=true;},2500);
+  }else{toBottom();requestAnimationFrame(toBottom);}
   const back=screen.querySelector('.wa-back');if(back&&onBack)back.onclick=onBack;
   /* v111 · borrar mensajes: en el ordenador aparece la papelera al pasar por encima; en el móvil, al tocar el mensaje. */
   if(body&&onDelete&&!body.dataset.delWired){body.dataset.delWired='1';body.addEventListener('click',async e=>{
@@ -180,7 +190,7 @@
  window.addEventListener('hashchange',()=>{const peer=readHash(location.hash);if(peer===null)return;history.replaceState(null,'',location.pathname+location.search);pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type!=='nova-open')return;const peer=readHash(d.hash);if(peer===null)return;pendingChat=peer;window.dispatchEvent(new CustomEvent('nova-open-chat',{detail:peer}));});
  /* v130 · actualiza un contenedor tocando solo lo que ha cambiado (no se redibuja todo al enviar o recibir). */
- function patch(el,html){if(!el)return;const t=document.createElement('div');t.innerHTML=html;const nw=[...t.childNodes],old=[...el.childNodes];for(let i=0;i<nw.length;i++){const o=old[i],n=nw[i];if(!o){el.appendChild(n);continue;}if(o.nodeType!==n.nodeType||(o.nodeType===1?o.outerHTML!==n.outerHTML:o.nodeValue!==n.nodeValue))el.replaceChild(n,o);}for(let i=old.length-1;i>=nw.length;i--)old[i].remove();}
+ function patch(el,html){if(!el)return;const t=document.createElement('div');t.innerHTML=html;const nw=[...t.childNodes],old=[...el.childNodes];const anim=el.classList&&el.classList.contains('wa-body');for(let i=0;i<nw.length;i++){const o=old[i],n=nw[i];if(!o){if(anim&&n.nodeType===1)n.classList.add('wa-enter');el.appendChild(n);continue;}if(o.nodeType!==n.nodeType||(o.nodeType===1?o.outerHTML!==n.outerHTML:o.nodeValue!==n.nodeValue))el.replaceChild(n,o);}for(let i=old.length-1;i>=nw.length;i--)old[i].remove();}
  const REPLY_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg>',COPY_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
  function closeMenu(){document.querySelectorAll('.wa-ctx').forEach(x=>x.remove());document.querySelectorAll('.wa-b.ctx-on').forEach(x=>x.classList.remove('ctx-on'));}
  document.addEventListener('click',e=>{if(!e.target.closest('.wa-ctx'))closeMenu();},true);document.addEventListener('scroll',closeMenu,true);window.addEventListener('resize',closeMenu);
