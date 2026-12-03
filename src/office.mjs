@@ -242,6 +242,10 @@ function coordApply(a,c,all){
  const R=['ratingUniformidad','ratingActitud','ratingPuntualidad'];
  if(R.some(k=>c[k]!=null)){
   for(const k of R)if(c[k]!=null)next[k]=number(c[k],0,5);
+  /* v153 · menos de 3 estrellas en un apartado exige motivo (solo lo ve Gestoría). */
+  const lowNow=R.filter(k=>c[k]!=null&&Number(next[k])>0&&Number(next[k])<3&&Number(next[k])!==Number(a[k]||0));
+  if(lowNow.length){const why=text(c.ratingReason,500).trim();if(why.length<4)fail('Has puesto menos de 3 estrellas: escribe el motivo (mínimo unas palabras).',400);next.ratingReason=why;next.ratingReasonAt=new Date().toISOString();}
+  else if(R.every(k=>!(Number(next[k])>0&&Number(next[k])<3))&&a.ratingReason){next.ratingReason='';}
   const vals=R.map(k=>Number(next[k]||0)).filter(n=>n>0),avg=vals.length?Math.round(vals.reduce((x,y)=>x+y,0)/vals.length):0;
   if(R.some(k=>Number(next[k]||0)!==Number(a[k]||0))){next.rating=avg;events.push('valoración '+R.map(k=>Number(next[k]||0)).join('/'));}
  } else if(c.rating!=null&&number(c.rating,0,5)!==Number(a.rating||0)){next.rating=number(c.rating,0,5);events.push('valoración '+next.rating);}
@@ -275,11 +279,35 @@ async function canCoordinateAssignment(db,actor,assignment){
 async function canService(db,actor,id){if(actor.role==='manager')return;const s=await scope(db,actor);if(!s.has(id))fail('No tienes acceso a ese servicio.',403);}
 function publicAssignment(a,actor){
  if(actor.role==='manager')return a;
- const {costRate,chargeRate,baseCostRate,baseChargeRate,clientHours,billableHours,clientUnits,workerHours,workerUnits,minimumHours,incrementPercent,settlementStatus,settledAt,noShowChargeApproved,clientSchedule,...rest}=a;
+ const {costRate,chargeRate,baseCostRate,baseChargeRate,clientHours,billableHours,clientUnits,workerHours,workerUnits,minimumHours,incrementPercent,settlementStatus,settledAt,noShowChargeApproved,clientSchedule,ratingReason,ratingReasonBy,ratingReasonAt,...rest0}=a;
+ /* v153 · el trabajador no ve sus valoraciones; un coordinador sí ve las estrellas de otros (las pone él), nunca el motivo. */
+ const rest=a.workerId===actor.workerId?(({rating,ratingUniformidad,ratingActitud,ratingPuntualidad,...x})=>x)(rest0):rest0;
  // Worker receives only their own gross remuneration and settlement state, never customer rates.
  /* v144 · la línea certificada por Gestoría ya muestra al trabajador su importe, aunque el servicio siga abierto. */
  if(actor.role!=='manager'&&a.workerId===actor.workerId){const ok=a.settlementStatus==='confirmed'||Boolean(a.certifiedAt);return {...rest,dietPayAmount:ok?dietPay(a):null,grossPay:ok?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:ok?regPay(a):null,coordPlus:ok?coordPay(a):null,payStatus:ok?'confirmed':'pending',paidHours:ok?(a.workerUnits??a.workerHours??a.hours):null};}
  return rest;
+}
+/* v153 · Puntuación de NOVA Crew.
+   Nota de un turno (0–5): 20 % uniformidad, 20 % puntualidad, 60 % actitud (si falta un apartado se reparte entre los puestos).
+   Puntos del turno (0–10) = nota × 2. Un turno suspendido (nota < 3) resta lo que le faltó para el 10.
+   Turnos sin valorar no suman ni restan. Solo Gestoría ve las puntuaciones. */
+const SCORE_W={ratingUniformidad:.2,ratingPuntualidad:.2,ratingActitud:.6};
+export function shiftGrade(a){
+ let sum=0,wt=0;for(const [k,w] of Object.entries(SCORE_W)){const v=Number(a?.[k]||0);if(v>0&&v<=5){sum+=v*w;wt+=w;}}
+ if(wt)return sum/wt;const legacy=Number(a?.rating||0);return legacy>0&&legacy<=5?legacy:null;
+}
+export function shiftPoints(a){const g=shiftGrade(a);if(g==null)return null;const n=g*2;return g>=3?n:-(10-n);}
+export function workerScores(assignments,todayIso){
+ const out={};
+ for(const a of assignments){
+  if(a.archived||a.status==='rejected'||!a.workerId||(a.date||'')>todayIso)continue;
+  const s=out[a.workerId]||(out[a.workerId]={points:0,avg:0,rated:0,fails:0,unrated:0,_sum:0,last:''});
+  const g=shiftGrade(a);
+  if(g==null){if(!a.noShow)s.unrated++;continue;}
+  const pts=shiftPoints(a);s.points+=pts;s._sum+=g*2;s.rated++;if(g<3)s.fails++;if((a.date||'')>s.last)s.last=a.date;
+ }
+ for(const s of Object.values(out)){s.points=Math.round(s.points*10)/10;s.avg=s.rated?Math.round(s._sum/s.rated*10)/10:0;delete s._sum;}
+ return out;
 }
 async function view(db,actor){
  const serviceScope=await scope(db,actor);const allServices=await rows(db,'services');
@@ -334,7 +362,7 @@ async function view(db,actor){
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
  if(actor.role==='manager'){result.dietRates=await rows(db,'dietRates');result.vehicles=(await rows(db,'vehicles')).filter(v=>!v.archived);result.vehicleBookings=(await rows(db,'vehicleBookings')).filter(v=>!v.archived);}
- if(actor.role==='manager')Object.assign(result,{externalCompanies:(await rows(db,'externalCompanies')).filter(c=>!c.archived),staffAlerts:await rows(db,'staffAlerts'),clientMessages:(await rows(db,'clientMessages')).filter(m=>!m.managerId||m.managerId===actor.id),serviceRatings:await rows(db,'serviceRatings'),clientDayReports:await rows(db,'clientDayReports'),clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),employeePhotoVers:Object.fromEntries([...(await db.list({prefix:'office/employeePhotos/'})).values()].filter(p=>p.workerId).map(p=>[p.workerId,String(Date.parse(p.updatedAt||'')||1)])),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
+ if(actor.role==='manager')Object.assign(result,{workerScores:workerScores(assignments,new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Madrid'})),externalCompanies:(await rows(db,'externalCompanies')).filter(c=>!c.archived),staffAlerts:await rows(db,'staffAlerts'),clientMessages:(await rows(db,'clientMessages')).filter(m=>!m.managerId||m.managerId===actor.id),serviceRatings:await rows(db,'serviceRatings'),clientDayReports:await rows(db,'clientDayReports'),clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),employeePhotoVers:Object.fromEntries([...(await db.list({prefix:'office/employeePhotos/'})).values()].filter(p=>p.workerId).map(p=>[p.workerId,String(Date.parse(p.updatedAt||'')||1)])),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
  return result;
 }
 function invoiceLines(input){if(!Array.isArray(input)||input.length<1||input.length>800)fail('Añade entre 1 y 800 líneas.');return input.map(l=>{const quantity=number(l.quantity,0.01,1e5),price=number(l.price,0,1e6),vat=number(l.vat,0,100);const net=money(quantity*price);return {description:required(l.description,'el concepto'),quantity,price,vat,net,tax:money(net*vat/100),...(l.sub===true||l.sub==='true'||l.sub==='1'?{sub:true}:{}),...(['day','diet'].includes(l.unit)?{unit:l.unit}:{})};});}

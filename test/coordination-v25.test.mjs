@@ -91,7 +91,8 @@ test('coordinator sets Crew Control statuses and bulk edits all or nothing',asyn
  assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.records.every(a=>a.present&&!a.checkIn),'v144: marking present is not clocking');
  r=await f.call('coord-bulk',{items:r.body.records.map(a=>({id:a.id,revision:a.revision})),changes:{realIn:'08:00',realOut:'16:30',actualPause:'00:30',dietCount:1,ratingUniformidad:5,ratingActitud:4,ratingPuntualidad:3}},f.c);
  assert.equal(r.status,200,JSON.stringify(r.body));
- for(const a of r.body.records){assert.equal(a.actualHours,8);assert.equal(a.rating,4);assert.equal(a.dietCount,1);}
+ for(const a of r.body.records){assert.equal(a.actualHours,8);assert.equal(a.dietCount,1);}
+ {const all=(await f.call('state',null,f.g)).body.assignments;for(const a of r.body.records)assert.equal(all.find(x=>x.id===a.id).rating,4,'v153: ratings checked in Office (a coordinator never sees his own stars)');}
  r=await f.call('coord-update',{id:r.body.records[0].id,revision:r.body.records[0].revision,changes:{status:'absent'}},f.c);
  assert.equal(r.status,200);assert.equal(r.body.record.noShow,true);assert.ok(!r.body.record.checkIn);
  assert.equal((await f.call('coord-bulk',{items:[{id:f.aHand.id,revision:99}],changes:{status:'present'}},f.h)).status,409);
@@ -544,4 +545,22 @@ test('v142 · a line certified by Gestoría is locked for coordination; uncertif
  const st=(await f.call('state',null,f.c)).body;assert.equal(st.coordinatorRoster?.find?.(a=>a.id===f.aHand.id)?.certified??true,true);
  r=await f.call('line-certify',{ids:[f.aHand.id],certified:false},f.g);assert.equal(r.status,200);
  r=await f.call('coord-update',{id:f.aHand.id,revision:r.body.records[0].revision,changes:{dietCount:1}},f.c);assert.equal(r.status,200,JSON.stringify(r.body));
+});
+
+test('v153 · coordination: below 3 stars needs a reason; score = 20/20/60 weighted, fails subtract',async()=>{
+ const {shiftPoints,shiftGrade,workerScores}=await import('../src/office.mjs');
+ assert.equal(shiftGrade({ratingUniformidad:5,ratingPuntualidad:5,ratingActitud:5}),5);
+ assert.equal(Math.round(shiftGrade({ratingUniformidad:1,ratingPuntualidad:1,ratingActitud:5})*100)/100,3.4,'actitud weighs 60 %');
+ assert.equal(shiftPoints({ratingUniformidad:3,ratingPuntualidad:3,ratingActitud:3}),6);
+ assert.equal(shiftPoints({ratingActitud:2}),-6,'a fail subtracts what it lacked to reach 10');
+ assert.equal(shiftPoints({}),null,'unrated counts nothing');
+ const sc=workerScores([{workerId:'w',date:'2026-01-01',ratingActitud:5},{workerId:'w',date:'2026-01-02',ratingActitud:3},{workerId:'w',date:'2026-01-03',ratingActitud:2},{workerId:'w',date:'2026-01-04'},{workerId:'w',date:'2099-01-01',ratingActitud:5}],'2026-06-01');
+ assert.deepEqual({p:sc.w.points,r:sc.w.rated,f:sc.w.fails,u:sc.w.unrated},{p:10,r:3,f:1,u:1});
+ const f=await setup();
+ let r=await f.call('coord-update',{id:f.aHand.id,revision:f.aHand.revision,changes:{ratingActitud:2}},f.c);
+ assert.equal(r.status,400);assert.match(r.body.error,/motivo/);
+ r=await f.call('coord-update',{id:f.aHand.id,revision:f.aHand.revision,changes:{ratingActitud:2,ratingReason:'No siguió las indicaciones de seguridad'}},f.c);
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ const g=(await f.call('state',null,f.g)).body;assert.match(g.assignments.find(a=>a.id===f.aHand.id).ratingReason,/seguridad/);assert.ok(g.workerScores,'Office receives scores');
+ const roster=(await f.call('state',null,f.c)).body.coordinatorRoster||[];assert.ok(!roster.some(a=>a.ratingReason),'coordinators never get the reason back');
 });

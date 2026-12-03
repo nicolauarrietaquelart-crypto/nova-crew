@@ -12778,7 +12778,7 @@ async function firebaseSaveWorkerChanges(code,updates){
     [
       'status','arrivalAt','notes','included','isReserve','especialidad',
       'actualStart','actualEnd','actualPause','actualDiet',
-      'ratingUniformidad','ratingActitud','ratingPuntualidad'
+      'ratingUniformidad','ratingActitud','ratingPuntualidad','ratingReason'
     ].forEach(key=>{
       if(Object.prototype.hasOwnProperty.call(update,key)){
         patch[key]=update[key];
@@ -21465,6 +21465,14 @@ function setBulkRating(field,value){
   renderBulkRatingStars();
 }
 
+function crewLowRatingReason(before,draft,who){
+  const names={ratingUniformidad:'uniformidad',ratingActitud:'actitud',ratingPuntualidad:'puntualidad'};
+  const low=Object.keys(names).filter(k=>{const v=Number(draft[k]||0);return v>0&&v<3&&v!==Number(before[k]||0);});
+  if(!low.length)return '';
+  const why=(window.prompt('Has puesto menos de 3 estrellas en '+low.map(k=>names[k]).join(', ')+' a '+(who||'este trabajador')+'.\n\nEscribe el motivo (lo verá solo la oficina):','')||'').trim();
+  if(why.length<4){alert('Sin motivo no se puede guardar una valoración de menos de 3 estrellas.');return null;}
+  return why.slice(0,500);
+}
 function applyBulkRatings(){
   if(!state.selected.size){closeBulkRatingModal();return;}
 
@@ -21477,10 +21485,12 @@ function applyBulkRatings(){
   }
 
   const updates=[];
+  const bulkWhy=crewLowRatingReason({},draft,state.selected.size+' trabajadores');if(bulkWhy===null)return;
 
   state.service.workers.forEach(w=>{
     if(!state.selected.has(w.id))return;
     const u={workerId:w.id};
+    if(bulkWhy){w.ratingReason=bulkWhy;u.ratingReason=bulkWhy;}
 
     if(draft.ratingUniformidad!==null){
       w.ratingUniformidad=Number(draft.ratingUniformidad);
@@ -21751,6 +21761,8 @@ function saveWorkerModal(){
   w.actualDiet=dietValue==='__PDF__'?null:Number(dietValue);
 
   w.notes=document.getElementById('modalNotes').value||'';
+  /* v153 · menos de 3 estrellas: motivo obligatorio (lo ve solo la oficina) */
+  {const why=crewLowRatingReason(before,state.modalDraft,w.personal);if(why===null)return;if(why)w.ratingReason=why;}
   w.ratingUniformidad=Number(state.modalDraft.ratingUniformidad||0);
   w.ratingActitud=Number(state.modalDraft.ratingActitud||0);
   w.ratingPuntualidad=Number(state.modalDraft.ratingPuntualidad||0);
@@ -21764,7 +21776,8 @@ function saveWorkerModal(){
     notes:w.notes,
     ratingUniformidad:w.ratingUniformidad,
     ratingActitud:w.ratingActitud,
-    ratingPuntualidad:w.ratingPuntualidad
+    ratingPuntualidad:w.ratingPuntualidad,
+    ...(w.ratingReason&&w.ratingReason!==before.ratingReason?{ratingReason:w.ratingReason}:{})
   };
   for(const [key,value] of Object.entries(candidate)){
     if(JSON.stringify(before[key])!==JSON.stringify(value))update[key]=value;

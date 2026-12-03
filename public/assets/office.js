@@ -58,6 +58,12 @@ async function pushDiagModal(){const N=window.NovaNotify;let d={};try{d=await N.
  $('#push-off-btn').onclick=()=>{N.disable();$('#modal').close();renderNotifyBtn();toast('Avisos desactivados en este dispositivo');};
 }
 /* v92 · servicios rechazados estando disponible (no cuentan urgentes ni ofertas a grupos) */
+/* v153 · ficha: puntuación y valoraciones bajas con el motivo del coordinador (solo Gestoría). */
+function scoreList(w){const sc=(data.workerScores||{})[w.id];if(!sc||!(sc.rated||sc.unrated))return '';
+ const st=x=>Number(x||0)?Number(x)+'★':'—';
+ const low=data.assignments.filter(a=>a.workerId===w.id&&!a.archived&&[a.ratingUniformidad,a.ratingPuntualidad,a.ratingActitud].some(v=>Number(v)>0&&Number(v)<3)).sort((x,y)=>y.date.localeCompare(x.date));
+ return `<section class="panel score-panel"><header><h3>Puntuación</h3><div class="score-sum"><span class="score-cell ${sc.avg>=8?'top':sc.avg>=6?'mid':sc.rated?'low':'none'}"><b>${sc.points.toLocaleString('es-ES')} pts</b><small>acumulados</small></span><span class="score-cell none"><b>${sc.avg.toLocaleString('es-ES')}/10</b><small>nota media</small></span><span class="score-cell none"><b>${sc.rated}</b><small>turnos valorados</small></span>${sc.fails?`<span class="score-cell low"><b>${sc.fails}</b><small>suspendidos</small></span>`:''}${sc.unrated?`<span class="score-cell none"><b>${sc.unrated}</b><small>sin valorar</small></span>`:''}</div></header>
+ ${low.length?`<div class="table-wrap"><table><thead><tr><th>Servicio</th><th>Día</th><th>Uniformidad</th><th>Puntualidad</th><th>Actitud</th><th>Motivo del coordinador</th></tr></thead><tbody>${low.map(a=>`<tr><td><button class="text-btn" data-action="open-service" data-id="${esc(a.serviceId)}">${esc(name('services',a.serviceId))}</button></td><td>${fmt(a.date)}<small>${esc(a.start)}–${esc(a.end)}</small></td><td>${st(a.ratingUniformidad)}</td><td>${st(a.ratingPuntualidad)}</td><td>${st(a.ratingActitud)}</td><td>${a.ratingReason?esc(a.ratingReason):'<span class="muted">Sin motivo (valoración anterior a la v153)</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="footnote">Ninguna valoración por debajo de 3 estrellas.</p>'}</section>`;}
 function rejectedList(w){const rj=data.assignments.filter(x=>x.workerId===w.id&&!x.archived&&x.status==='rejected'&&x.rejectReason).sort((a,b)=>String(b.rejectedAt||b.date).localeCompare(String(a.rejectedAt||a.date)));if(!rj.length)return '';
  return `<section class="panel rej-panel"><h3>Servicios rechazados</h3><p class="footnote">Turnos asignados que ha rechazado. Cuentan en la ficha los que rechazó habiendo marcado disponibilidad (no cuentan urgentes ni ofertas a grupos).</p>${table(['Servicio','Día','Motivo','Justificante','Cuenta'],rj.slice(0,30).map(x=>`<tr><td>${esc(name('services',x.serviceId))}</td><td>${fmt(x.date)} ${esc(x.start)}–${esc(x.end)}</td><td><b>${esc(x.rejectCategory||'')}</b><small>${esc(x.rejectReason||'')}</small></td><td>${x.rejectProofId?`<a class="text-btn" href="/api/office/document?id=${encodeURIComponent(x.rejectProofId)}">Ver justificante</a>`:'<span class="badge cancelled">Sin justificante</span>'}</td><td>${x.rejectedWhileAvailable?'<span class="badge pending">Sí · estaba disponible</span>':'<span class="muted">No</span>'}</td></tr>`))}</section>`;}
 /* v91 · Horario del trabajador (liquidación) y horario del cliente (factura) por separado. */
@@ -426,6 +432,7 @@ function serviceWorkspacePage(){
      return '<article class="service-block"><div class="service-block-heading"><div><span class="eyebrow">'+posts.length+' puesto'+(posts.length===1?'':'s')+(hrs.length>1?' · '+hrs.length+' horarios':'')+'</span><h4>'+esc(block.serviceType)+'</h4>'+
      '<p>'+esc(block.team||'Sin equipo')+' · '+esc(servicePlaceName(block.placeId))+'</p><p class="blk-tags">'+[block.clientCatering?'Cátering cliente':'Sin cátering',block.hasPause?'Con pausa':'Sin pausa',block.uniform||'Uniformidad PW','EPI: '+((block.epi||'Guantes+Botas+Chaleco+Casco')==='Guantes+Botas+Chaleco+Casco'?'completo':String(block.epi).replace(/\+/g,' + '))].map(t=>'<span>'+esc(t)+'</span>').join('')+'</p>'+(block.notes?'<p class="blk-notes">'+esc(block.notes)+'</p>':'')+'<p><strong>Coordinador:</strong> '+(coordinatorLabel(block)?esc(coordinatorLabel(block)):'<span class="muted">Sin asignar</span>')+'</p>'+(blockCrewHeads(block).length?'<p><strong>Crew Head:</strong> '+esc(blockCrewHeads(block).map(id=>name('workers',id)).join(', '))+'</p>':'')+'</div>'+
      '<div class="service-block-tools">'+button('service-block-add-positions','Añadir puestos','plus','data-id="'+esc(block.id)+'"','')+
+     (posts.some(p=>!p.reserve&&!assigned.some(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected'))?button('block-propose','Proponer equipo','users','data-id="'+esc(block.id)+'"',' primary'):'')+
      button('block-coordinator','Coordinador','users','data-id="'+esc(block.id)+'"','')+
      button('service-block-edit','Editar bloque','edit','data-id="'+esc(block.id)+'"','')+
      button('service-block-remove','Eliminar bloque','trash','data-id="'+esc(block.id)+'"','')+'</div></div>'+
@@ -1039,7 +1046,7 @@ function workerPage(){
  <div class="wp-hero-main"><span class="eyebrow">${esc((w.specialty||'Sin especialidad').toUpperCase())}</span><h2>${esc(w.name)}</h2><div class="wp-badges"><span class="badge ${isFixed(w)?'confirmed':'pending'}">${contractLabel(w)}</span>${badge(w.active===false?'unavailable':'available')}<span class="badge issued">${user?.active?'Acceso activo · '+esc(user.username):'Sin acceso al área de empleado'}</span></div>
  <p class="muted">${esc(seniorityText(w))}</p><div class="wp-contact">${w.phone?`<a href="tel:${esc(w.phone.replace(/[^+\d]/g,''))}">${icon('info')}${esc(w.phone)}</a>`:''}${w.email?`<a href="mailto:${esc(w.email)}">${icon('message')}${esc(w.email)}</a>`:''}</div></div>
  <div class="wp-hero-stats"><div><strong>${upcoming.length}</strong><small>Próximos turnos</small></div><div><strong>${monthHours.toLocaleString('es-ES')} h</strong><small>Este mes</small></div><div><strong>${euro(monthCost)}</strong><small>Coste bruto del mes</small></div><div><strong>${past.length}</strong><small>Turnos realizados</small></div>${(()=>{const as=data.assignments.filter(x=>x.workerId===w.id&&!x.archived),ns=as.filter(x=>x.noShow).length,al=(data.staffAlerts||[]).filter(x=>x.workerId===w.id),un=al.filter(x=>x.status==='unjustified').length,ju=al.filter(x=>!['unjustified','declined','cancelled','open'].includes(x.status)).length;return `<div class="${ns+un?'wp-bad':''}"><strong>${ns+un}</strong><small>No presentados${un?` (${un} bajas sin justificar)`:''}</small></div><div><strong>${ju}</strong><small>Bajas avisadas</small></div>${(()=>{const rj=as.filter(x=>x.status==='rejected'&&x.rejectedWhileAvailable),sin=rj.filter(x=>!x.rejectProofId).length;return `<div class="${sin?'wp-bad':''}"><strong>${rj.length}</strong><small>Servicios rechazados${rj.length?` (${sin} sin justificante)`:''}</small></div>`;})()}`;})()}</div>
- <div class="wp-hero-actions">${button('worker-user','Acceso del empleado','shield',`data-id="${esc(w.id)}"`,'')}${button('worker-document','Subir documento','upload',`data-id="${esc(w.id)}"`,'')}${button('archive','Archivar','trash',`data-kind="workers" data-id="${esc(w.id)}"`,'danger')}</div></section>${rejectedList(w)}`;
+ <div class="wp-hero-actions">${button('worker-user','Acceso del empleado','shield',`data-id="${esc(w.id)}"`,'')}${button('worker-document','Subir documento','upload',`data-id="${esc(w.id)}"`,'')}${button('archive','Archivar','trash',`data-kind="workers" data-id="${esc(w.id)}"`,'danger')}</div></section>${scoreList(w)}${rejectedList(w)}`;
  const WP_TABS=[['summary','Resumen'],['ficha','Ficha'],['data','Datos'],['categories','Categorías · '+open.size],['availability','Disponibilidad'],['control','Valoración y control'],['contracts','Contratos'],['shifts','Turnos'],['documents','Documentos']];
  if(!WP_TABS.some(t=>t[0]===wpTab))wpTab='summary';
  const catHTML=`<section class="panel pad wp-catpanel"><div class="wp-section-head"><div><h3>Categorías abiertas</h3><p class="footnote">Solo aparecerá en el buscador de turnos y en las ofertas de las categorías que tenga abiertas.${open.size?'':' Sin configurar: de momento se usa su especialidad ('+esc(w.specialty||'—')+').'}</p></div><strong class="wp-cat-total">${open.size} de ${cats.length}</strong></div>
@@ -1093,6 +1100,58 @@ function assignPicker(slotId){
  const s=$('#picker-search');s.oninput=()=>{pickerQuery=s.value;const p=s.selectionStart;assignPicker(slotId);const n=$('#picker-search');n.focus();n.setSelectionRange(p,p);};
  $('#picker-all').onchange=e=>{pickerShowAll=e.target.checked;assignPicker(slotId);};
  const pv=$('#picker-veh');if(pv)pv.onchange=()=>{pickerVehicle=pv.value;};
+}
+/* v153 · «Proponer equipo»: NOVA propone (no asigna) gente para los huecos libres de un bloque, por categoría.
+   Fijos primero salvo nota media suspendida; el resto mezclado: ~30 % buenos, ~50 % medios, ~20 % nuevos;
+   reparte trabajo (quien ya lleva muchos turnos esos días baja); los de nota baja solo si no hay nadie más. */
+let proposeSeed=1;
+const FIXED_CT=new Set(['indefinite','fixed_discontinuous']);
+function rng(seed){let x=seed>>>0||1;return ()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return ((x>>>0)%10000)/10000;};}
+function proposeFor(lines,taken,seed){
+ const l=lines[0],cat=find('tariffs',l.categoryId)?.name||l.role||'',n=lines.length,r=rng(seed+n*7);
+ const d0=Date.parse(l.date+'T12:00:00Z'),win=7*864e5;
+ const load=w=>list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.archived&&Math.abs(Date.parse(a.date+'T12:00:00Z')-d0)<=win).length;
+ const pool=list('workers').filter(w=>w.active!==false&&!w.external&&!w.archived&&!taken.has(w.id)&&hasCategory(w,cat)&&workerAvailability(w,l).ok)
+  .map(w=>{const sc=scoreOf(w.id);return {w,sc,load:load(w),fixed:FIXED_CT.has(w.contractType),newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
+ const pick=[],used=new Set(),take=(arr,k,tag)=>{for(const x of arr){if(pick.length>=n||k<=0)break;if(used.has(x.w.id))continue;used.add(x.w.id);pick.push({...x,tag});k--;}};
+ const jitter=x=>x.sc.avg-x.load*0.35+r()*1.6;
+ take(pool.filter(x=>x.fixed&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg||a.load-b.load),n,'Fijo');
+ const rest=n-pick.length;
+ if(rest>0){
+  const exp=pool.filter(x=>!used.has(x.w.id)&&!x.newbie&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),cut=Math.max(1,Math.ceil(exp.length/3));
+  const top=exp.slice(0,cut).sort((a,b)=>jitter(b)-jitter(a)),mid=exp.slice(cut).sort((a,b)=>jitter(b)-jitter(a)),nov=pool.filter(x=>!used.has(x.w.id)&&x.newbie).sort((a,b)=>a.load-b.load||r()-.5);
+  const qTop=Math.round(rest*.3),qNew=rest>=3?Math.max(1,Math.round(rest*.2)):(rest===2&&nov.length?1:0);
+  take(top,qTop,'Top');take(nov,qNew,'Nuevo');take(mid,n-pick.length,'Medio');take(top,n-pick.length,'Top');take(nov,n-pick.length,'Nuevo');
+  take(pool.filter(x=>!used.has(x.w.id)&&x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),n-pick.length,'Nota baja');
+ }
+ pick.forEach(x=>taken.add(x.w.id));
+ return {cat,lines,pick,available:pool.length};
+}
+function proposeModal(blockId){
+ const {positions,assigned}=serviceRows();
+ const open=positions.filter(p=>p.blockId===blockId&&!p.reserve&&!assigned.some(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected'));
+ const byCat=new Map();for(const p of open){const k=p.categoryId+'|'+p.date+'|'+p.start+'|'+p.end;if(!byCat.has(k))byCat.set(k,[]);byCat.get(k).push(p);}
+ const blockLines=new Set(positions.filter(p=>p.blockId===blockId).map(p=>p.id)),taken=new Set(assigned.filter(a=>a.status!=='rejected'&&!a.archived&&blockLines.has(a.orderLineId)).map(a=>a.workerId));
+ const groups=[...byCat.values()].map(ls=>proposeFor(ls,taken,proposeSeed));
+ const b=find('serviceBlocks',blockId),tagCls={Fijo:'fx',Top:'top',Medio:'mid',Nuevo:'new','Nota baja':'low'};
+ const html=`<p class="footnote">Propuesta equilibrada para los huecos libres. Nada se asigna hasta que pulses «Asignar seleccionados». Fijos primero (salvo nota suspendida); el resto mezcla buenos, medios y algún nuevo, y reparte el trabajo entre quien menos lleva estos días.</p>
+ ${groups.map((g,gi)=>{const runner=isRunnerCat(g.cat);return `<section class="prop-group"><header><b>${esc(g.cat)}</b><span>${g.lines.length} ${g.lines.length===1?'hueco':'huecos'} · ${fmt(g.lines[0].date)} ${esc(g.lines[0].start)}–${esc(g.lines[0].end)}</span><small>${g.available} disponibles con la categoría</small></header>
+  ${runner?'<p class="footnote">Los runners se asignan uno a uno desde «Asignar» porque hay que elegir el vehículo.</p>':''}
+  ${g.pick.length?g.pick.map(x=>`<label class="prop-row"><input type="checkbox" name="prop" value="${esc(x.w.id)}" data-g="${gi}" ${runner?'disabled':'checked'}>${avatar(x.w,38)}<span class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(contractLabel(x.w))} · ${x.sc.rated?x.sc.points.toLocaleString('es-ES')+' pts · nota '+x.sc.avg.toLocaleString('es-ES'):'sin valoraciones'} · ${x.load} ${x.load===1?'turno':'turnos'} ±7 días</small></span><span class="prop-tag ${tagCls[x.tag]}">${x.tag}</span></label>`).join(''):'<div class="empty"><p>Nadie disponible con esta categoría en ese horario.</p></div>'}
+  ${g.pick.length<g.lines.length?`<p class="footnote warn">Faltan ${g.lines.length-g.pick.length}: no hay más gente disponible. Puedes ofrecer el hueco a un grupo desde «Asignar».</p>`:''}</section>`;}).join('')}
+ <div class="form-footer"><button class="btn" data-action="propose-again" data-id="${esc(blockId)}">Otra propuesta</button><button class="btn" data-action="close">Cancelar</button><button class="btn primary" data-action="propose-assign" data-id="${esc(blockId)}">Asignar seleccionados</button></div>`;
+ modal('Proponer equipo · '+(b?.serviceType||b?.name||'Bloque'),html);$('#modal').classList.add('wide-modal');
+ proposeState={blockId,groups};
+}
+let proposeState=null;
+async function proposeAssign(){
+ if(!proposeState||busy)return;const chosen=[...document.querySelectorAll('#modal [name=prop]:checked')].map(x=>({id:x.value,g:Number(x.dataset.g)}));
+ if(!chosen.length)return toast('Marca al menos a una persona.',true);
+ busy=true;let ok=0;const errs=[];
+ try{for(const [gi,g] of proposeState.groups.entries()){const ids=chosen.filter(c=>c.g===gi).map(c=>c.id);const free=g.lines.slice();
+   for(const id of ids){const l=free.shift();if(!l)break;try{await api('save',{kind:'assignments',record:{serviceId:l.serviceId,orderLineId:l.id,workerId:id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||''}});ok++;}catch(e){errs.push(name('workers',id)+': '+e.message);}}}
+ }finally{busy=false;}
+ $('#modal').close();await load();toast(ok+(ok===1?' persona asignada':' personas asignadas')+(errs.length?' · '+errs.length+' sin asignar':''),!!errs.length);if(errs.length)alert('No se han podido asignar:\n\n'+errs.join('\n'));
 }
 async function pickerAssign(workerId){
  const l=find('orderLines',pickerSlot),w=find('workers',workerId);if(!l||!w||busy)return;
@@ -1427,12 +1486,23 @@ async function workerAdmin(id,patch,msg){try{await api('worker-admin',{id,...pat
 
 let workerTab='active';
 function workerHistoric(w){if(w.active===false||w.archived)return true;const u=list('users').find(x=>x.workerId===w.id);return !!(u&&u.active===false);}
+let workerSort='since',workerSortDir=-1;
+const scoreOf=id=>(data.workerScores||{})[id]||{points:0,avg:0,rated:0,fails:0,unrated:0};
+function sortWorkers(list){const k=workerSort,d=workerSortDir;return list.slice().sort((a,b)=>{
+ if(k==='name')return String(a.name).localeCompare(String(b.name),'es');
+ if(k==='since')return workerSince(a).localeCompare(workerSince(b));
+ const x=scoreOf(a.id),y=scoreOf(b.id);return ((x[k]||0)-(y[k]||0))*d||(y.rated-x.rated)||String(a.name).localeCompare(String(b.name),'es');});}
+function scoreCell(w){const sc=scoreOf(w.id);if(!sc.rated)return `<span class="score-cell none"><b>—</b><small>${sc.unrated?sc.unrated+' sin valorar':'Sin turnos valorados'}</small></span>`;
+ const cls=sc.avg>=8?'top':sc.avg>=6?'mid':'low';
+ return `<span class="score-cell ${cls}" title="${esc(sc.rated+' turnos valorados · nota media '+sc.avg.toLocaleString('es-ES')+'/10'+(sc.fails?' · '+sc.fails+' suspendidos':'')+(sc.unrated?' · '+sc.unrated+' sin valorar':''))}"><b>${sc.points.toLocaleString('es-ES')} pts</b><small>Nota ${sc.avg.toLocaleString('es-ES')} · ${sc.rated} turnos${sc.fails?` · <em>${sc.fails} susp.</em>`:''}</small></span>`;}
 function collection(){const rows=filtered(page);let html='';const tr=c=>`<tr>${c.map(s=>`<td>${s}</td>`).join('')}</tr>`;
  /* v145 · el servicio se abre pulsando cualquier parte de la fila */
  const trOpen=(id,c)=>`<tr class="row-open" data-action="open-service" data-id="${esc(id)}" tabindex="0" title="Abrir servicio">${c.map(s=>`<td>${s}</td>`).join('')}</tr>`;
  if(page==='tariffs')html=table(['Categoría','Grupo / Unidad','Pago bruto','Cliente','Mínimo',''],rows.map(r=>tr([`<strong>${esc(r.name)}</strong><small>${esc(r.id)}</small>`,esc(r.group)+'<small>'+esc(r.unit==='day'?'Por show/día':'Por hora')+'</small>',r.workerRate==null?'Pendiente':euro(r.workerRate),r.clientRate==null?'Pendiente':euro(r.clientRate),r.minHours+' h',action('edit','Modificar tarifa',r.id,'tariffs','edit')])));
   let wRows=rows;if(page==='workers'){const hist=rows.filter(workerHistoric).concat((data.workers||[]).filter(w=>w.archived&&!w.external&&(!query||String(w.name).toLowerCase().includes(String(query).toLowerCase()))));wRows=workerTab==='history'?hist:rows.filter(r=>!workerHistoric(r));html+=`<div class="seg-tabs"><button class="${workerTab==='active'?'on':''}" data-action="worker-tab" data-id="active">Plantilla activa <b>${rows.length-hist.length}</b></button><button class="${workerTab==='history'?'on':''}" data-action="worker-tab" data-id="history">Históricos <b>${hist.length}</b></button><button class="${workerTab==='external'?'on':''}" data-action="worker-tab" data-id="external">Externos <b>${externalWorkers().length}</b></button></div>`+(workerTab==='external'?externalsHTML():'')+(workerTab==='history'?'<p class="footnote">Trabajadores que ya no están en la empresa: sin acceso a la app o dados de baja. No aparecen al asignar ni en las ofertas. Ábrelos para ver su historial o volver a darlos de alta.</p>':'');}
- if(['clients','workers'].includes(page)&&!(page==='workers'&&workerTab==='external'))html+=table([page==='workers'?'Trabajador':'Cliente','Contacto',page==='workers'?'Especialidad':'NIF','Estado',''],(page==='workers'?wRows.slice().sort((a,b)=>workerSince(a).localeCompare(workerSince(b))):rows).map(r=>tr([page==='workers'?`<button class="worker-cell" data-action="view" data-kind="workers" data-id="${esc(r.id)}">${avatar(r,38)}<span><strong>${esc(r.name)}</strong><small>${contractLabel(r)} · ${esc(seniorityText(r).split(' · ')[0])}</small></span></button>`:`<strong>${esc(r.name)}</strong><small>${esc(r.email)}</small>`,esc(r.phone||'—'),esc(page==='workers'?r.specialty:r.taxId),badge(r.active===false?'unavailable':'available'),rowActions(r,page)])));
+ /* v153 · ranking: puntos acumulados, nota media y turnos valorados (solo Gestoría). */
+ if(page==='workers'&&workerTab!=='external')html+=`<div class="rank-bar"><span>Ordenar por</span>${[['since','Antigüedad'],['points','Puntos'],['avg','Nota media'],['rated','Turnos valorados'],['name','Nombre']].map(([k,l])=>`<button class="${workerSort===k?'on':''}" data-action="worker-sort" data-id="${k}">${l}${workerSort===k&&k!=='since'&&k!=='name'?(workerSortDir<0?' ↓':' ↑'):''}</button>`).join('')}<small>Puntos: 20 % uniformidad, 20 % puntualidad y 60 % actitud. Cada turno suma de 0 a 10; un turno suspendido resta.</small></div>`;
+ if(['clients','workers'].includes(page)&&!(page==='workers'&&workerTab==='external'))html+=table(page==='workers'?['Trabajador','Puntuación','Contacto','Especialidad','Estado','']:['Cliente','Contacto','NIF','Estado',''],(page==='workers'?sortWorkers(wRows):rows).map(r=>tr([...(page==='workers'?[null]:[]),page==='workers'?`<button class="worker-cell" data-action="view" data-kind="workers" data-id="${esc(r.id)}">${avatar(r,38)}<span><strong>${esc(r.name)}</strong><small>${contractLabel(r)} · ${esc(seniorityText(r).split(' · ')[0])}</small></span></button>`:`<strong>${esc(r.name)}</strong><small>${esc(r.email)}</small>`,esc(r.phone||'—'),esc(page==='workers'?r.specialty:r.taxId),badge(r.active===false?'unavailable':'available'),rowActions(r,page)].filter(x=>x!==null).map((c,i,arr)=>page==='workers'&&i===1?[scoreCell(r),c]:[c]).flat())));
  if(page==='services')html=table(['Servicio','Fechas','Fase del servicio','Siguiente paso',''],rows.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).map(r=>{const ph=servicePhase(r);return trOpen(r.id,[`${r.ref?`<span class="ref-chip">${esc(r.ref)}</span>`:''}<button class="service-title-link" data-action="open-service" data-id="${esc(r.id)}">${esc(r.name)}</button>${r.clientChangeUnseen?'<span class="chg-tag">Cambios del cliente</span>':''}<small>${esc(name('clients',r.clientId))} · ${esc(r.venue)}</small>`,`${relDay(r.date)}${r.endDate!==r.date?`<small>hasta ${fmt(r.endDate)}</small>`:`<small>${r.start}–${r.end}</small>`}`,`${flowStepper(ph,true)}<small class="flow-label ${ph.tone}">${esc(ph.label)}</small>`,nextButton(ph)||'<span class="flow-ok">'+icon('check')+'Al día</span>',rowActions(r,page)]);}));
  if(page==='assignments')html=table(['Trabajador / Servicio','Horario','Equipo','Confirmación','Entrada / Salida',''],rows.map(r=>tr([`<strong>${esc(name('workers',r.workerId))}</strong><small>${esc(name('services',r.serviceId))}</small>`,`${fmt(r.date)}<small>${r.start}–${r.end} · ${r.hours} h</small>`,`${esc(r.team||'—')}<small>${esc(r.role)}</small>`,badge(r.status),`${stamp(r.checkIn)}<small>${stamp(r.checkOut)}</small>`,rowActions(r,page)])));
  if(page==='quotes')html=quotesListHTML(rows);
@@ -1646,6 +1716,10 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
  if(a==='service-day-new')return serviceDayEditor();
  if(a==='service-day-edit')return serviceDayEditor(id);
  if(a==='worker-tab'){workerTab=id;return render();}
+ if(a==='block-propose'){proposeSeed=Date.now()%100000;return proposeModal(id);}
+ if(a==='propose-again'){proposeSeed=proposeSeed*31+7;return proposeModal(id);}
+ if(a==='propose-assign')return proposeAssign();
+ if(a==='worker-sort'){if(workerSort===id)workerSortDir=-workerSortDir;else{workerSort=id;workerSortDir=id==='name'||id==='since'?1:-1;}return render();}
  if(a==='quote-tab'){quoteTab=id;return render();}
  if(a==='workers-import')return workersImportModal();
  if(a==='workers-import-run')return workersImportRun();

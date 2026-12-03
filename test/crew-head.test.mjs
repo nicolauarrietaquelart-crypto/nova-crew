@@ -324,3 +324,23 @@ test('v118 · gestor con ficha como Crew Head abre Crew Control sin cabecera de 
  const g=await s.m('crew-snapshot',{code:o.body.code});assert.equal(g.status,200,JSON.stringify(g.body));
  const sv=g.body.service,me=sv.workers.find(w=>w.id===a.body.record.id),t=sv.teams.find(t=>t.id===me.teamId);assert.equal(t?.name,'CREW HEAD','el Crew Head va solo a su equipo');
 });
+
+test('v153 · Crew Control: below 3 stars needs a reason (Office only), workers never see their ratings',async()=>{
+ const s=await scenario();
+ const env={OFFICE_STATE:{idFromName:()=>1,get:()=>({fetch:r=>s.api(r)})}};
+ const cc=async(code,cookie,method='GET',payload)=>{const r=await worker.fetch(new Request('https://nova.test/api/services/'+code+'?format=snapshot',{method,headers:{cookie,'x-service-code':code,'content-type':'application/json',origin:'https://nova.test'},body:payload?JSON.stringify(payload):undefined}),env);return {status:r.status,body:await r.json()};};
+ const code=(await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-01'},s.people.head.cookie)).body.code;
+ let snap=(await cc(code,s.people.head.cookie)).body.service;
+ const rate=(sv,vals)=>{const e=structuredClone(sv),w=e.workers.find(x=>x.id===s.a1.id);Object.assign(w,vals);w._fieldTimes={...w._fieldTimes};for(const k of Object.keys(vals))w._fieldTimes[k]=Number(w._fieldTimes[k]||0)+1;return e;};
+ let r=await cc(code,s.people.head.cookie,'PUT',{service:rate(snap,{ratingActitud:2,ratingUniformidad:5,ratingPuntualidad:5}),revision:snap._syncRevision});
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ let a1=(await s.m('state')).body.assignments.find(a=>a.id===s.a1.id);
+ assert.ok(!Number(a1.ratingActitud),'low rating without a reason is not saved');
+ snap=r.body.service;
+ r=await cc(code,s.people.head.cookie,'PUT',{service:rate(snap,{ratingActitud:2,ratingUniformidad:5,ratingPuntualidad:5,ratingReason:'Llegó tarde y discutió con el jefe de producción'}),revision:snap._syncRevision});
+ assert.equal(r.status,200,JSON.stringify(r.body));
+ a1=(await s.m('state')).body.assignments.find(a=>a.id===s.a1.id);
+ assert.equal(Number(a1.ratingActitud),2,JSON.stringify({r:r.body.service?.workers?.find(w=>w.id===s.a1.id),a1}).slice(0,1500));assert.match(a1.ratingReason,/discutió/);
+ const mine=(await s.request('state',null,s.people.hand1.cookie)).body.assignments.find(a=>a.id===s.a1.id);
+ if(mine){assert.equal(mine.ratingActitud,undefined,'worker does not see own ratings');assert.equal(mine.ratingReason,undefined);}
+});

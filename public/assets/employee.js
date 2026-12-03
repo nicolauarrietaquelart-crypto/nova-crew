@@ -457,7 +457,11 @@ function coordSetStatus(ids,status){const l=COORD_STATUS.find(x=>x[0]===status)?
 function coordQuick(id,ev){return ev==='in'?coordSetStatus([id],'present'):coordSend([id],{realOut:hmNow()},'Fin registrado')}
 const STAR_KEYS=[['ratingUniformidad','Uniformidad'],['ratingActitud','Actitud'],['ratingPuntualidad','Puntualidad']];
 function starRow(k,l,v){return '<div class="cc-rate"><strong>'+l+'</strong><div class="cc-starbar" data-star="'+k+'">'+[1,2,3,4,5].map(n=>'<button type="button" data-v="'+n+'" class="'+(n<=v?'on':'')+'" aria-label="'+n+'">★</button>').join('')+'</div></div>'}
-function bindStars(root,draft){root.querySelectorAll('.cc-starbar').forEach(bar=>bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=bar.dataset.star,v=Number(b.dataset.v);draft[k]=draft[k]===v?0:v;bar.querySelectorAll('button').forEach(x=>x.classList.toggle('on',Number(x.dataset.v)<=draft[k]));}))}
+function bindStars(root,draft,orig={}){const sync=()=>{const box=root.querySelector('.ccm-reason');if(box)box.hidden=!lowStars(draft,orig).length;};root.querySelectorAll('.cc-starbar').forEach(bar=>bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=bar.dataset.star,v=Number(b.dataset.v);draft[k]=draft[k]===v?0:v;bar.querySelectorAll('button').forEach(x=>x.classList.toggle('on',Number(x.dataset.v)<=draft[k]));sync();}));sync();}
+/* v153 · menos de 3 estrellas en un apartado: motivo obligatorio (solo lo ve Gestoría). */
+const lowStars=(draft,orig={})=>STAR_KEYS.filter(([k])=>Number(draft[k])>0&&Number(draft[k])<3&&Number(draft[k])!==Number(orig[k]||0)).map(([,l])=>l);
+const reasonBox='<div class="ccm-full ccm-reason" hidden><label class="ccm-label">Motivo de la valoración baja <b>(obligatorio)</b></label><textarea name="ratingReason" maxlength="500" placeholder="¿Por qué le pones menos de 3 estrellas? Lo verá solo la oficina."></textarea></div>';
+function needReason(f,draft,orig){const low=lowStars(draft,orig);if(!low.length)return '';const why=String(f.elements.ratingReason?.value||'').trim();if(why.length<4){notice('Has puesto menos de 3 estrellas en '+low.join(', ').toLowerCase()+': escribe el motivo.',true);f.elements.ratingReason?.focus();return null;}return why;}
 function coordEditModal(id){
  const a=coordRoster().find(x=>x.id===id);if(!a)return;
  const e=coordEntries().find(x=>x.serviceId===a.serviceId&&x.date===a.date),closed=(e?coordDayClosed(e):false)||Boolean(a.certified);
@@ -471,17 +475,18 @@ function coordEditModal(id){
   '<input type="hidden" name="realIn" value="'+esc(hmOf(a.checkIn))+'"><input type="hidden" name="realOut" value="'+esc(hmOf(a.checkOut))+'">'+
   '<div><label class="ccm-label">Pausa aplicada</label><div class="ccm-now"><input type="time" step="900" name="actualPause" value="'+esc(a.actualPause||(Number(a.pause||0)?String(Math.floor(a.pause)).padStart(2,'0')+':'+String(Math.round((a.pause%1)*60)).padStart(2,'0'):'00:00'))+'"><button type="button" id="ccm-nopause">Sin pausa</button></div></div>'+
   '<div><label class="ccm-label">N.º dietas aplicado</label><select name="dietCount">'+[[0,'0 · Sin dieta'],[1,'1 dieta'],[2,'2 dietas'],[3,'3 dietas']].map(([n,l])=>'<option value="'+n+'" '+(Number(a.dietCount||0)===n?'selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
-  '<div class="ccm-rates">'+STAR_KEYS.map(([k,l])=>starRow(k,l,draft[k])).join('')+'</div>'+
+  '<div class="ccm-rates">'+STAR_KEYS.map(([k,l])=>starRow(k,l,draft[k])).join('')+'</div>'+reasonBox+
   '<div><label class="ccm-label">Notas</label><textarea name="coordNotes" maxlength="1000" placeholder="Incidencias, valoración, observaciones…">'+esc(a.coordNotes||'')+'</textarea></div>'+
   '<div class="ccm-full ccm-actions"><div><button type="button" class="ccm-link" data-action="coord-worker-incident" data-id="'+esc(a.id)+'">Incidencia</button><button type="button" class="ccm-link" data-action="crew-category" data-id="'+esc(a.id)+'">Cambiar categoría</button><button type="button" class="ccm-link" data-action="coord-history" data-id="'+esc(a.id)+'">Historial</button></div><div><button type="button" class="ccm-link" data-action="modal-close-x">Cancelar</button>'+(closed?'':'<button class="primary" type="submit">Guardar ficha</button>')+'</div></div>'+
   '</form></div>');
  $('#employee-modal').classList.add('ccm-dialog');
- const f=$('#coord-edit-form');bindStars(f,draft);
+ const f=$('#coord-edit-form'),orig={...draft};bindStars(f,draft,orig);
  $('#ccm-nopause').onclick=()=>{f.elements.actualPause.value='00:00'};
  const ep=$('#ccm-edit-planned');if(ep)ep.onclick=()=>{f.querySelector('.ccm-planned-edit').hidden=false;ep.hidden=true;};
  f.elements.status.onchange=()=>{const v=f.elements.status.value;if(v==='present'&&!f.elements.realIn.value)f.elements.realIn.value=hmNow();if(v!=='present'){f.elements.realIn.value='';f.elements.realOut.value='';}};
  f.onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(f));
-  const changes={dietCount:Number(d.dietCount),coordNotes:d.coordNotes||'',...draft};
+  const why=needReason(f,draft,orig);if(why===null)return;
+  const changes={dietCount:Number(d.dietCount),coordNotes:d.coordNotes||'',...draft,...(why?{ratingReason:why}:{})};
   if(!f.querySelector('.ccm-planned-edit').hidden){changes.start=d.start;changes.end=d.end;}
   if(d.status==='present'){changes.absent=false;changes.realIn=d.realIn||hmNow();changes.realOut=d.realOut||'';if(d.actualPause)changes.actualPause=d.actualPause;}
   else changes.status=d.status;
@@ -501,7 +506,7 @@ function coordBulkModal(){
   fld('planned','Horario previsto','<div class="ccm-now"><input type="time" name="start"><input type="time" name="end"></div>')+
   fld('actualPause','Pausa aplicada','<input type="time" step="900" name="actualPause" value="00:00">')+
   fld('dietCount','N.º dietas','<select name="dietCount"><option value="0">0 · Sin dieta</option><option value="1">1 dieta</option><option value="2">2 dietas</option><option value="3">3 dietas</option></select>')+
-  fld('rating','Valoración','<div class="ccm-rates">'+STAR_KEYS.map(([k,l])=>starRow(k,l,0)).join('')+'</div>')+
+  fld('rating','Valoración','<div class="ccm-rates">'+STAR_KEYS.map(([k,l])=>starRow(k,l,0)).join('')+'</div>')+reasonBox+
   '<div class="ccm-full ccm-actions"><span></span><div><button type="button" class="ccm-link" data-action="modal-close-x">Cancelar</button><button class="primary" type="submit">Aplicar a '+ids.length+'</button></div></div></form>');
  $('#employee-modal').classList.add('ccm-dialog');
  const f=$('#coord-bulk-form');bindStars(f,draft);
@@ -512,7 +517,7 @@ function coordBulkModal(){
   if(on('planned')){if(!f.elements.start.value||!f.elements.end.value)return notice('Indica inicio y fin del horario previsto',true);changes.start=f.elements.start.value;changes.end=f.elements.end.value;}
   if(on('actualPause'))changes.actualPause=f.elements.actualPause.value||'00:00';
   if(on('dietCount'))changes.dietCount=Number(f.elements.dietCount.value);
-  if(on('rating'))Object.assign(changes,draft);
+  if(on('rating')){const why=needReason(f,draft,{});if(why===null)return;Object.assign(changes,draft,why?{ratingReason:why}:{});}
   if(!Object.keys(changes).length)return notice('Marca al menos un campo',true);
   $('#employee-modal').close();await coordSend(ids,changes,'Edición masiva aplicada a '+ids.length);coordSel.clear();coordinationPage();};
 }
