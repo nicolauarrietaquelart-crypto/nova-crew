@@ -1114,13 +1114,15 @@ function fixedProgress(w,refDate){
  const ref=refDate||new Date().toLocaleDateString('en-CA'),ym=ref.slice(0,7),[y,m]=ym.split('-').map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate(),day=Number(ref.slice(8,10));
  const today=new Date().toLocaleDateString('en-CA');
  const mine=list('assignments').filter(a=>a.workerId===w.id&&a.status!=='rejected'&&!a.noShow&&(a.date||'').startsWith(ym));
+ /* v157 · «Certificado» = bruto de líneas certificadas por Gestoría (o servicio liquidado); «Asignado» = el resto de turnos del mes sin certificar. */
+ const svcOk=new Set(list('services').filter(x=>x.settlementStatus==='confirmed').map(x=>x.id));
  let done=0,planned=0,hours=0,toRef=0;
- for(const a of mine){const r=liqRow(a);if(a.date<=today){done+=r.cost;hours+=r.wh;}else planned+=r.cost;if(a.date<ref)toRef+=r.cost;}
+ for(const a of mine){const r=liqRow(a),cert=Boolean(a.certifiedAt)||svcOk.has(a.serviceId);if(cert){done+=r.cost;hours+=r.wh;}else planned+=r.cost;if(a.date<ref)toRef+=r.cost;}
  const target=monthTarget(),pace=target*day/days,rate=Number(w.costRate)||Number(mine.at(-1)?.costRate)||9.3;
  const r2=x=>Math.round(x*100)/100,gapRef=r2(target*day/days-toRef),left=Math.max(0,target-done-planned);
  const todayDay=ym===today.slice(0,7)?Number(today.slice(8,10)):day,paceToday=target*todayDay/days;
- const status=done>=target?'ok':done>=paceToday?'good':done+planned>=paceToday?'plan':'bad';
- return {target,pace:r2(paceToday),done:r2(done),planned:r2(planned),hours:r2(hours),gap:r2(paceToday-done),gapRef,left:r2(left),hoursLeft:Math.ceil(left/rate),status,days,day:todayDay};
+ const status=done>=target?'ok':done>=paceToday?'good':done+planned>=paceToday?'plan':'bad',projected=r2(done+planned);
+ return {target,projected,pace:r2(paceToday),done:r2(done),planned:r2(planned),hours:r2(hours),gap:r2(paceToday-done),gapRef,left:r2(left),hoursLeft:Math.ceil(left/rate),status,days,day:todayDay};
 }
 /* v156 · Propuesta equilibrada: ~40 % fijos (primero los indefinidos que van por detrás de su objetivo), ~20 % experimentados top,
    ~25 % medios, ~15 % nuevos. Trabajar mucho no penaliza salvo carga muy alta (más de 4 turnos en ±7 días). */
@@ -1518,13 +1520,13 @@ function fixedTargetHTML(){
  const t=monthTarget(),today=new Date(),label=today.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
  const st={ok:['Cumplido','ok'],good:['Va al día','good'],plan:['Por debajo · lo cubre lo asignado','plan'],bad:['Por debajo','bad']};
  const p0=ws[0]?.p;
- return `<div class="panel ft-panel"><div class="ft-head"><div><h3>Objetivo mensual de los fijos indefinidos · ${esc(label)}</h3><p class="footnote">Cada indefinido debe hacer <b>${euro(t)}</b> brutos al mes. Hoy es el día ${p0?p0.day:today.getDate()} de ${p0?p0.days:'—'}: a estas alturas debería llevar <b>${euro(p0?p0.pace:0)}</b>. «Hecho» son turnos ya trabajados; «Previsto», los asignados que quedan este mes.</p></div>
+ return `<div class="panel ft-panel"><div class="ft-head"><div><h3>Objetivo mensual de los fijos indefinidos · ${esc(label)}</h3><p class="footnote">Cada indefinido debe hacer <b>${euro(t)}</b> brutos al mes. Hoy es el día ${p0?p0.day:today.getDate()} de ${p0?p0.days:'—'}: a estas alturas debería llevar <b>${euro(p0?p0.pace:0)}</b> certificados. La barra cuenta el <b>bruto certificado</b>; la capa clara, <b>hasta dónde llegaría con lo que tiene asignado</b> este mes.</p></div>
   <form class="ft-target" id="ft-form"><label>Objetivo mensual<input type="number" name="amount" min="0" step="50" value="${t}"> €</label><button class="btn small" type="submit">Guardar</button></form></div>
-  ${ws.length?`<div class="table-wrap"><table class="ft-table"><thead><tr><th>Trabajador</th><th>Hecho</th><th>Debería llevar hoy</th><th>Diferencia</th><th>Previsto resto del mes</th><th>Le falta para el objetivo</th><th>Estado</th></tr></thead><tbody>${ws.map(({w,p})=>`<tr class="ft-${p.status}"><td><button class="worker-cell" data-action="view" data-kind="workers" data-id="${esc(w.id)}">${avatar(w,32)}<span><strong>${esc(w.name)}</strong><small>${p.hours.toLocaleString('es-ES')} h trabajadas este mes</small></span></button></td>
-   <td><b>${euro(p.done)}</b><div class="ft-bar"><span style="width:${Math.min(100,Math.round(p.done/(p.target||1)*100))}%"></span><i style="left:${Math.min(100,Math.round(p.pace/(p.target||1)*100))}%"></i></div></td>
+  ${ws.length?`<div class="table-wrap"><table class="ft-table"><thead><tr><th>Trabajador</th><th>Certificado</th><th>Debería llevar hoy</th><th>Diferencia</th><th>Asignado sin certificar</th><th>Le falta</th><th>Estado</th></tr></thead><tbody>${ws.map(({w,p})=>`<tr class="ft-${p.status}"><td><button class="worker-cell" data-action="view" data-kind="workers" data-id="${esc(w.id)}">${avatar(w,32)}<span><strong>${esc(w.name)}</strong><small>${p.hours.toLocaleString('es-ES')} h certificadas</small></span></button></td>
+   <td><b>${euro(p.done)}</b><small class="ft-proj">→ ${euro(p.projected)} con lo asignado</small><div class="ft-bar"><em style="width:${Math.min(100,Math.round(p.projected/(p.target||1)*100))}%"></em><span style="width:${Math.min(100,Math.round(p.done/(p.target||1)*100))}%"></span><i style="left:${Math.min(100,Math.round(p.pace/(p.target||1)*100))}%"></i></div></td>
    <td>${euro(p.pace)}</td><td class="${p.gap>0?'neg':'pos'}">${p.gap>0?'−'+euro(p.gap):'+'+euro(-p.gap)}</td><td>${euro(p.planned)}</td>
    <td>${p.left>0?`${euro(p.left)}<small>≈ ${p.hoursLeft} h más</small>`:'<span class="pos">Cubierto</span>'}</td><td><span class="ft-st ${st[p.status][1]}">${st[p.status][0]}</span></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><p>No hay trabajadores con contrato indefinido.</p></div>'}
-  <p class="footnote">La barra muestra lo hecho sobre el objetivo; la marca, dónde debería ir hoy. «Proponer equipo» propone antes a los indefinidos que van por detrás.</p></div>`;}
+  <p class="footnote"><span class="ft-legend"><span class="c"></span>Certificado <span class="a"></span>Con lo asignado <span class="m"></span>Debería llevar hoy</span> «Proponer equipo» propone antes a los indefinidos que van por detrás.</p></div>`;}
 
 const scoreOf=id=>(data.workerScores||{})[id]||{points:0,avg:0,rated:0,fails:0,unrated:0};
 function sortWorkers(list){const k=workerSort,d=workerSortDir;return list.slice().sort((a,b)=>{

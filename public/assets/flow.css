@@ -1681,3 +1681,16 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .ft-target label{display:flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;margin:0!important;white-space:nowrap}
 .ft-target label input{margin:0!important}
 .ft-head>div{flex:1 1 420px;min-width:0}
+
+/* v157 · barra de objetivo: certificado + capa de lo asignado */
+.ft-bar{width:160px!important;height:8px!important;overflow:visible}
+.ft-bar em{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:#a5c3f5}
+.ft-bar span{z-index:1}.ft-bar i{z-index:2}
+.ft-proj{color:#2358c7!important;font-weight:700;display:inline!important}
+.ft-legend{display:inline-flex;align-items:center;gap:6px;margin-right:6px;font-weight:700;color:#30343b}
+.ft-legend span{display:inline-block;width:14px;height:8px;border-radius:99px;margin-left:8px}
+.ft-legend .c{background:#16a34a}.ft-legend .a{background:#a5c3f5}.ft-legend .m{width:2px;height:12px;background:#15171b;border-radius:2px}
+.ft-table{min-width:1020px}
+.ft-table .worker-cell span strong,.ft-table .worker-cell span small{white-space:nowrap}
+.ft-table td,.ft-table th{white-space:nowrap;vertical-align:middle}
+.ft-proj{display:block!important;margin-top:2px}
