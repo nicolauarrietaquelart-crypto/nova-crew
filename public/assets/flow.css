@@ -1806,3 +1806,18 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
  .h-tile>span:last-child{white-space:nowrap}
 }
 @media (max-width:360px){.h-chips small{font-size:11px}.h-tiles{grid-template-columns:repeat(2,1fr)}}
+
+/* v166 · tarjeta de próximo turno neutra + botón volver vectorial */
+.h-hero{background:var(--nova-glass,#fff);color:inherit;border:1px solid var(--line,rgba(20,22,28,.08));box-shadow:0 8px 24px rgba(24,31,41,.06)}
+.h-hero.live{background:#f2faf5;border-color:#cfe9da}
+.h-eyebrow{color:var(--orange,#ff7f1f);background:rgba(255,127,31,.1)}
+.h-hero.live .h-eyebrow{color:#1f7a4c;background:rgba(31,122,76,.1)}
+.h-hero .h-chev{color:#b3b7bf}
+.h-date{background:#f3f4f7}
+.h-hero .h-count div{background:#f5f6f8!important;border-color:transparent!important}
+.h-hero .h-count b{color:#1d2230}.h-hero .h-count span{color:var(--muted,#6d727c)!important}
+.h-live div{background:rgba(31,122,76,.08)}
+.h-maps{background:#f3f4f7;color:#1d2230!important}
+.back-link.back-ic{display:inline-grid;place-items:center;width:42px;height:42px;padding:0;border-radius:14px;background:var(--nova-glass,#fff);border:1px solid var(--line,rgba(20,22,28,.1));color:#1d2230;margin-bottom:12px}
+.back-link.back-ic svg{width:20px;height:20px}
+.back-link.back-ic:active{transform:scale(.94)}
