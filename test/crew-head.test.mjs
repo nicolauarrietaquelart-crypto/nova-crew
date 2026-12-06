@@ -358,3 +358,12 @@ test('v167 · contacto del turno: coordinador de bloque, si no Crew Head del dí
  const h1b=(await mine('hand1')).find(a=>a.id===s.a1.id);
  assert.equal(h1b.coordinator?.name?.toLowerCase(),'coord','coordinador del servicio antes que el Crew Head');
 });
+
+test('v173 · con Crew Head (y sin coordinador) el trabajador ficha por QR, no por geolocalización',async()=>{
+ const s=await scenario();
+ const mine=async who=>(await s.request('state',null,s.people[who].cookie)).body.assignments;
+ const h1=(await mine('hand1')).find(a=>a.id===s.a1.id);
+ assert.equal(h1.geoClock,false,'hay Crew Head ese día → QR');
+ const h3=(await mine('hand3')).find(a=>a.id===s.a3.id);
+ assert.equal(h3.geoClock,true,'sin nadie que escanee → geolocalización');
+});
