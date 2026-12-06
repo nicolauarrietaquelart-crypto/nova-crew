@@ -721,6 +721,8 @@ function scanServices(){const now=Date.now();return coordWindows().filter(w=>now
 /* Si un turno se ficha por geolocalización (soy su coordinador), no tiene sentido enseñar mi QR para ese turno. */
 function qrShifts(){const g=new Set(geoShifts().map(a=>a.id));return clockableShifts().filter(a=>!g.has(a.id));}
 function clockableShifts(){return clockAssignments().filter(a=>canClock(a))}
+/* v172 · ¿coordino (o soy Crew Head de) este servicio ese día? Faltaba y bloqueaba el fichaje por geolocalización. */
+function coordinatesMyService(a){if(!a)return false;return (state.coordinatorRoster||[]).some(r=>r.serviceId===a.serviceId&&r.date===a.date&&r.status!=='rejected')||crewDayList().some(d=>d.serviceId===a.serviceId&&d.date===a.date);}
 function geoShifts(){return clockableShifts().filter(a=>a.geoClock!==undefined?(a.geoClock||crewDayList().some(d=>d.serviceId===a.serviceId&&d.date===a.date)):!service(a.serviceId).coordinatorId)}
 function stopQrRefresh(){if(qrRefreshTimer){clearInterval(qrRefreshTimer);qrRefreshTimer=null}}
 function closeClock(){
