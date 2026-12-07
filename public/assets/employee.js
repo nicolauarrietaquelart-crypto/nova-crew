@@ -83,8 +83,8 @@ function navCount(k){if(k==='services')return myAssignments().filter(a=>!shiftCl
 function renderNav(){
  const isCoord=isNormalCoordinator()||isCrewHead();
  const item=key=>{const n=navCount(key);return '<button type="button" data-page="'+key+'" class="'+(page===key||(page==='service'&&key==='services')?'active':'')+'"><span class="nova-nav-icon">'+navIcon(key)+'</span><span class="nav-text">'+esc(names[key])+'</span>'+(n?'<b class="nav-count">'+n+'</b>':'')+'</button>'};
- {const h=NAV_GROUPS.filter(([g])=>g!=='COORDINACIÓN'||isCoord).map(([g,keys])=>keys.filter(k=>k==='crewControl'?isCrewHead():k==='coordination'?(isNormalCoordinator()||isCrewHead()):true).map(item).join('')).join('');const en=$('#employee-nav');if(en&&en._h!==h){en.innerHTML=h;en._h=h;}}
- const mob=['dashboard','services','clock',(isNormalCoordinator()||isCrewHead())?'coordination':'messages','more'];
+ {const h=NAV_GROUPS.filter(([g])=>g!=='COORDINACIÓN'||hasCoordination()).map(([g,keys])=>keys.filter(k=>k==='crewControl'?isCrewHead():k==='coordination'?hasCoordination():true).map(item).join('')).join('');const en=$('#employee-nav');if(en&&en._h!==h){en.innerHTML=h;en._h=h;}}
+ const mob=['dashboard','services','clock',hasCoordination()?'coordination':'availability','more'];
  {const h=mob.map(k=>k==='more'?'<button data-action="mobile-more">'+navIcon('more')+'<small>Más</small></button>':k==='clock'?'<button data-page="clock" class="mobile-clock"><span class="fab">'+navIcon('clock')+'</span><small>Fichar</small></button>':'<button data-page="'+k+'" class="'+(page===k||(page==='service'&&k==='services')?'active':'')+'">'+navIcon(k)+(navCount(k)?'<b class="nav-count">'+navCount(k)+'</b>':'')+'<small>'+esc(k==='services'?'Servicios':k==='dashboard'?'Inicio':names[k])+'</small></button>').join('');const mn=$('#mobile-nav');if(mn&&mn._h!==h){mn.innerHTML=h;mn._h=h;}}
 }
 /* Hilo del turno: Asignado → Confirmación → Entrada → Salida */
@@ -369,6 +369,8 @@ const coordWorkerName=id=>(state.coordinatorWorkers||[]).find(w=>w.id===id)?.nam
 const coordWorkerPhone=id=>(state.coordinatorWorkers||[]).find(w=>w.id===id)?.phone||'';
 const normalCoordIds=()=>new Set(state.normalCoordinationServiceIds||[]);
 const isNormalCoordinator=()=>normalCoordIds().size>0;
+/* v179 · «Coordinación» solo sale si tienes alguna coordinación o día de Crew Head pendiente (hoy o más adelante). */
+function hasCoordination(){try{if(coordEntries().length)return true;}catch(e){}const t=today();return crewDayList().some(d=>d.date>=t);}
 const isCrewHeadDay=(serviceId,date)=>crewDayList().some(d=>d.serviceId===serviceId&&d.date===date);
 /* v85 · Crew Control solo abre servicios activos (hoy, o la noche de ayer si el turno sigue). */
 const crewDayActive=(serviceId,date)=>{const md=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ms)),t=md(Date.now()),y=md(Date.now()-864e5);if(date>=t)return true;if(date!==y)return false;const [h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':').map(Number);return (state.coordinatorBlocks||[]).some(b=>b.serviceId===serviceId&&b.date===date&&b.end&&b.start&&b.end<=b.start&&h*60+m<=Math.min(1439,Number(b.end.slice(0,2))*60+Number(b.end.slice(3,5))+240));};
@@ -1294,7 +1296,7 @@ async function answerOffer(id,answer){
 
 function render(){
  if(!state.user)return;
- if(page==='crewControl'&&!isCrewHead())page='dashboard';if(page==='coordination'&&!isNormalCoordinator()&&!isCrewHead())page='dashboard';
+ if(page==='crewControl'&&!isCrewHead())page='dashboard';if(page==='coordination'&&!hasCoordination()&&!coordKey)page='dashboard';
  renderNav();renderBell();renderOnCallBtn();renderTopAvatar();$('#page-title').textContent=names[page];$('#employee-name').textContent=state.user.name;
  $('#employee-avatar').innerHTML=state.hasProfilePhoto?'<img alt="Foto de perfil" src="'+photoUrl()+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">':esc(state.user.name.split(' ').slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase());
  ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,profile:profilePage})[page]();
