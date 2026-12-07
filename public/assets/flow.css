@@ -1851,3 +1851,7 @@ body.is-offline [data-action=confirm],body.is-offline [data-action=open-clock],b
  .h-greet h2{font-size:32px}
  .h-sec{margin-top:4px}
 }
+
+/* v177 · nuevo logo NOVA (Órbita) */
+.nova-mark{background:none!important;padding:0!important;box-shadow:none!important;letter-spacing:0!important;font-size:0!important;line-height:0!important;overflow:visible}
+.nova-mark svg{width:100%;height:100%;display:block}
