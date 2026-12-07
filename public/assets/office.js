@@ -13,7 +13,7 @@ const descriptions={'client-requests':'Pedidos, cambios, valoraciones y mensajes
 let data={},page='dashboard',query='',filter='',month=day().slice(0,7),polling=false,busy=false;let toastTimer;
 const manager=()=>data.user?.role==='manager',isWorker=()=>data.user?.role==='worker';
 const list=k=>{const out=(data[k]||[]).filter(r=>!r.archived&&!(k==='workers'&&r.external));return k==='tariffs'?out.slice().sort(catSort):out;},find=(k,id)=>(data[k]||[]).find(x=>x.id===id),name=(k,id)=>find(k,id)?.name||'—';
-async function api(op,body){if(body&&window.__waReplyNext&&/^(message-send|group-message-send|client-message|client-message-reply)$/.test(op)){body={...body,replyTo:window.__waReplyNext};window.__waReplyNext='';}const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});let d;try{d=await r.json();}catch{throw new Error('Respuesta del servidor no válida.');}if(!r.ok){if(r.status===401&&data.user){data={};document.querySelectorAll('dialog[open]').forEach(x=>{try{x.close()}catch{}});sessionExpiredNotice=true;$('#app').hidden=true;$('#auth').hidden=false;await authScreen();}throw new Error(d.error||'No se ha podido completar la operación.');}return d;}
+async function api(op,body){if(body&&window.__waReplyNext&&/^(message-send|group-message-send|client-message|client-message-reply)$/.test(op)){body={...body,replyTo:window.__waReplyNext};window.__waReplyNext='';}if(body&&navigator.onLine===false)throw new Error('Sin conexión: esta acción necesita internet.');const ctl=window.AbortController?new AbortController():null,tmo=ctl?setTimeout(()=>ctl.abort(),body?30000:25000):0;let r;try{r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal:ctl?.signal});}catch(e){throw new Error(body?'Sin conexión o conexión muy lenta: no se ha podido guardar. Vuelve a intentarlo.':'Sin conexión.');}finally{clearTimeout(tmo);}let d;try{d=await r.json();}catch{throw new Error('Respuesta del servidor no válida.');}if(!r.ok){if(r.status===401&&data.user){data={};document.querySelectorAll('dialog[open]').forEach(x=>{try{x.close()}catch{}});sessionExpiredNotice=true;$('#app').hidden=true;$('#auth').hidden=false;await authScreen();}throw new Error(d.error||'No se ha podido completar la operación.');}return d;}
 function toast(msg,error=false){clearTimeout(toastTimer);$('#toast').textContent=msg;$('#toast').className='show'+(error?' error-toast':'');toastTimer=setTimeout(()=>$('#toast').className='',5000);}
 const button=(action,label,ico='plus',extra='',cls='primary')=>`<button class="btn ${cls}" data-action="${action}" ${extra}>${icon(ico)}${label}</button>`;
 const action=(a,label,id,kind='',ico='eye')=>`<button class="icon-btn" title="${esc(label)}" aria-label="${esc(label)}" data-action="${a}" data-id="${esc(id)}" data-kind="${kind}">${icon(ico)}</button>`;
@@ -1175,15 +1175,17 @@ async function proposeAssign(){
  if(!chosen.length)return toast('Marca al menos a una persona.',true);
  busy=true;let ok=0;const errs=[];
  try{for(const [gi,g] of proposeState.groups.entries()){const ids=chosen.filter(c=>c.g===gi).map(c=>c.id);const free=g.lines.slice();
-   for(const id of ids){const l=free.shift();if(!l)break;try{await api('save',{kind:'assignments',record:{serviceId:l.serviceId,orderLineId:l.id,workerId:id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||''}});ok++;}catch(e){errs.push(name('workers',id)+': '+e.message);}}}
+   const jobs=[];for(const id of ids){const l=free.shift();if(!l)break;jobs.push([id,l]);}
+   /* v175 · se envían de 4 en 4 a la vez: con conexión lenta tarda mucho menos que una a una. */
+   for(let i=0;i<jobs.length;i+=4)await Promise.all(jobs.slice(i,i+4).map(async([id,l])=>{try{await api('save',{kind:'assignments',record:{serviceId:l.serviceId,orderLineId:l.id,workerId:id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||''}});ok++;}catch(e){errs.push(name('workers',id)+': '+e.message);}}));}
  }finally{busy=false;}
- $('#modal').close();await load();toast(ok+(ok===1?' persona asignada':' personas asignadas')+(errs.length?' · '+errs.length+' sin asignar':''),!!errs.length);if(errs.length)alert('No se han podido asignar:\n\n'+errs.join('\n'));
+ $('#modal').close();load();toast(ok+(ok===1?' persona asignada':' personas asignadas')+(errs.length?' · '+errs.length+' sin asignar':''),!!errs.length);if(errs.length)alert('No se han podido asignar:\n\n'+errs.join('\n'));
 }
 async function pickerAssign(workerId){
  const l=find('orderLines',pickerSlot),w=find('workers',workerId);if(!l||!w||busy)return;
  if(isRunnerCat(find('tariffs',l.categoryId)?.name||l.role)&&!pickerVehicle){toast('Elige primero el vehículo del runner.',true);$('#picker-veh')?.focus();return;}
  const av=workerAvailability(w,l);if(!av.ok&&!confirm(w.name+': '+av.label+'. ¿Asignar igualmente?'))return;
- busy=true;try{await api('save',{kind:'assignments',record:{serviceId:l.serviceId,orderLineId:l.id,workerId:w.id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||'',...(isRunnerCat(find('tariffs',l.categoryId)?.name||l.role)?{vehicleId:pickerVehicle}:{})}});pickerVehicle='';$('#modal').close();await load();toast('Puesto asignado a '+w.name);}catch(e){toast(e.message,true);}finally{busy=false;}
+ busy=true;try{await api('save',{kind:'assignments',record:{serviceId:l.serviceId,orderLineId:l.id,workerId:w.id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||'',...(isRunnerCat(find('tariffs',l.categoryId)?.name||l.role)?{vehicleId:pickerVehicle}:{})}});pickerVehicle='';$('#modal').close();toast('Puesto asignado a '+w.name);load();}catch(e){toast(e.message,true);}finally{busy=false;}
 }
 
 /* ---------- Ciclo de vida del servicio: fase, progreso y siguiente paso ---------- */
@@ -2138,5 +2140,8 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!f.classList||!
 /* v97 · aviso de mensaje pulsado con NOVA Office ya abierta → ir a ese chat. */
 window.addEventListener('nova-open-chat',()=>{if(data.user)load().catch(()=>{});});
 window.addEventListener('nova-go',()=>{if(data.user)load().catch(()=>{});});
+/* v175 · conexión débil: si ya hay una recarga en marcha no se lanza otra; se hace una sola más al terminar. */
+{const _load=load;let run=null,again=false;load=function(){if(run){again=true;return run;}run=(async()=>{try{do{again=false;await _load();}while(again);}finally{run=null;}})();return run;};}
 })();
+
 

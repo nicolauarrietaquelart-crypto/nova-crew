@@ -33,13 +33,16 @@ if(app)new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:[
 const startStatus=document.getElementById('startStatus');
 if(startStatus)new MutationObserver(()=>{const t=startStatus.textContent.trim();if(t&&!/Abriendo/.test(t))status(t,/error|no está|no disponible/i.test(startStatus.className+' '+t));}).observe(startStatus,{childList:true,subtree:true,characterData:true,attributes:true});
 const novaMode=(()=>{try{return sessionStorage.getItem('nova-mode')==='worker'?{'x-nova-mode':'worker'}:{};}catch{return {};}})();
+/* v175 · sin conexión: Crew Control abre con lo último guardado en este dispositivo (días, servicios y código del día). */
+const ccGet=k=>{try{return JSON.parse(localStorage.getItem('nova-cc-'+k)||'null')}catch{return null}},ccPut=(k,v)=>{try{localStorage.setItem('nova-cc-'+k,JSON.stringify(v))}catch{}};
+async function apiCached(op,body,k){try{const d=await api(op,body);ccPut(k,{at:Date.now(),d});return d;}catch(e){if(e.status&&e.status<500)throw e;const c=ccGet(k);if(!c)throw e;window.__ccOffline=c.at;return c.d;}}
 async function api(op,body){const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json',...novaMode}:{...novaMode},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||'No se ha podido abrir Crew Control.'),{status:r.status});return d;}
 let days=[],services={};
 async function openDay(day){
  current=day;scanBtn.hidden=false;
  status('Abriendo '+(services[day.serviceId]?.name||'el servicio')+' · '+human(day.date)+'…');
  try{
-  const {code}=await api('crew-open',{serviceId:day.serviceId,date:day.date});
+  const {code}=await apiCached('crew-open',{serviceId:day.serviceId,date:day.date},'code-'+day.serviceId+'|'+day.date);
   history.replaceState(null,'','?service='+encodeURIComponent(day.serviceId)+'&date='+encodeURIComponent(day.date));
   daySelect.value=day.serviceId+'|'+day.date;
   const input=document.getElementById('serviceCodeInput'),remember=document.getElementById('crewRememberService');
@@ -51,7 +54,7 @@ async function openDay(day){
 }
 async function init(){
  let state;
- try{state=await api('state');}catch(e){if(e.status===401){location.replace('/empleado.html');return;}status(e.message,true);return;}
+ try{state=await apiCached('state',null,'state');}catch(e){if(e.status===401){location.replace('/empleado.html');return;}status(e.message,true);return;}
  if(state.user?.role!=='worker'){location.replace('/');return;}
  services=Object.fromEntries((state.services||[]).map(s=>[s.id,s]));
  names=Object.fromEntries((state.coordinatorWorkers||[]).map(w=>[w.id,w.name]));

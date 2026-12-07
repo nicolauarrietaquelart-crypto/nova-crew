@@ -28,7 +28,12 @@ const navIcon=k=>'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" st
 
 let state={},page='dashboard',month=today().slice(0,7),isLoading=false;
 async function api(op,body){if(body&&window.__waReplyNext&&/^(message-send|group-message-send|client-message|client-message-reply)$/.test(op)){body={...body,replyTo:window.__waReplyNext};window.__waReplyNext='';}
- const r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json','x-nova-mode':'worker'}:{'x-nova-mode':'worker'},body:body?JSON.stringify(body):undefined});
+ /* v175 · sin conexión: error claro al momento; con conexión débil no se queda colgado (tiempo máximo). */
+ if(body&&navigator.onLine===false)throw Object.assign(Error('Sin conexión: esta acción necesita internet. Vuelve a intentarlo cuando tengas cobertura.'),{offline:true});
+ const ctl=window.AbortController?new AbortController():null,tmo=ctl?setTimeout(()=>ctl.abort(),body?30000:20000):0;let r;
+ try{r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json','x-nova-mode':'worker'}:{'x-nova-mode':'worker'},body:body?JSON.stringify(body):undefined,signal:ctl?.signal});}
+ catch(e){throw Object.assign(Error(body?'Sin conexión o conexión muy lenta: no se ha podido enviar. Vuelve a intentarlo.':'Sin conexión.'),{offline:true});}
+ finally{clearTimeout(tmo);}
  let d;try{d=await r.json()}catch{throw Error('Respuesta inválida del servidor.')}
  if(!r.ok)throw Object.assign(Error(d.error||'No se ha podido completar la operación.'),{status:r.status});
  return d;
@@ -347,7 +352,7 @@ function serviceDetailPage(){
   return '<section class="panel"><h3>Información del servicio'+(bi.serviceType?' · '+esc(bi.serviceType):'')+'</h3>'+line('Cátering cliente',cat?'Sí':'No')+line('Dietas',Number(a.dietCount||0)?(Number(a.dietCount)===1?'Sí · 1 dieta':'Sí · '+a.dietCount+' dietas'):'No')+line('Hora de pausa',hp||Number(a.pause||0)>0?'Sí'+(Number(a.pause||0)>0?' · '+Math.round(Number(a.pause)*60)+' min':''):'No')+line('Vestuario',bi.uniform||s.uniform||'Uniformidad PW')+line('EPI',ep)+(bi.notes?'<div class="sd-obs"><small>Observaciones</small><p>'+esc(bi.notes).replace(/\n/g,'<br>')+'</p></div>':'')+'</section>';})()+
  '<section class="panel"><h3>Datos del recinto</h3>'+line('Recinto',place?.name||s.venue)+(place?.address?line('Dirección',place.address):'')+(maps?'<a class="secondary btn-link" style="margin-top:12px" href="'+esc(maps)+'" target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>':'')+
  '<h3 style="margin-top:22px">Tu fichaje</h3>'+line('Entrada',stamp(a.checkIn))+line('Salida',stamp(a.checkOut))+
- '<h3 style="margin-top:22px">Contacto</h3>'+(a.coordinator?'<div class="sd-coord"><span>'+(a.coordinator.crewHead?'Tu Crew Head':'Tu coordinador')+'</span><strong>'+esc(a.coordinator.name)+'</strong>'+(a.coordinator.phone?'<a class="primary btn-link" href="tel:'+esc(a.coordinator.phone.replace(/[^+\d]/g,''))+'">Llamar · '+esc(a.coordinator.phone)+'</a>':'')+'</div>':line('Coordinador','Sin coordinador'))+(c.emergencyPhone?'<div class="sd-line"><span>Teléfono de guardia (solo urgencias)</span><strong><a href="tel:'+esc(c.emergencyPhone.replace(/[^+\d]/g,''))+'">'+esc(c.emergencyPhone)+'</a></strong></div>':'')+(a.coordinator?'':btn('go-messages','Enviar mensaje','','secondary'))+'</section></div>';
+ '<h3 style="margin-top:22px">Contacto</h3>'+(a.coordinator?'<div class="sd-coord"><span>Tu coordinador</span><strong>'+esc(a.coordinator.name)+'</strong>'+(a.coordinator.phone?'<a class="primary btn-link" href="tel:'+esc(a.coordinator.phone.replace(/[^+\d]/g,''))+'">Llamar · '+esc(a.coordinator.phone)+'</a>':'')+'</div>':line('Coordinador','Sin coordinador'))+(c.emergencyPhone?'<div class="sd-line"><span>Teléfono de guardia (solo urgencias)</span><strong><a href="tel:'+esc(c.emergencyPhone.replace(/[^+\d]/g,''))+'">'+esc(c.emergencyPhone)+'</a></strong></div>':'')+(a.coordinator?'':btn('go-messages','Enviar mensaje','','secondary'))+'</section></div>';
 }
 
 /* Coordinación: selector de servicios y vista reducida tipo Crew Control (sin equipos). */
@@ -1288,13 +1293,16 @@ function render(){
  ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,profile:profilePage})[page]();
 }
 /* v147 · apertura instantánea: se pinta la última copia guardada en este dispositivo mientras llegan los datos nuevos. */
+const snapAny=()=>{try{return JSON.parse(localStorage.getItem('nova-snap-crew')||'null')}catch{return null}};
 const SNAP='nova-snap-crew',snapRead=()=>{try{const x=JSON.parse(localStorage.getItem(SNAP)||'null');return x&&Date.now()-x.at<3*864e5?x.st:null}catch{return null}},snapWrite=st=>{try{localStorage.setItem(SNAP,JSON.stringify({at:Date.now(),st}))}catch{try{localStorage.removeItem(SNAP)}catch{}}};
 let snapBoot=true;
 let needReal=false;
 async function load(){
  if(isLoading)return;isLoading=true;
  try{
-  {const s0=snapBoot&&snapRead();snapBoot=false;if(s0&&s0.user?.role==='worker'){state=s0;needReal=true;}else{state=await api('state');if(state.user?.role==='worker')snapWrite(state);}}
+  {const s0=snapBoot&&snapRead();snapBoot=false;if(s0&&s0.user?.role==='worker'){state=s0;needReal=navigator.onLine!==false;if(!needReal)offlineMode(true);}else{
+   try{state=await api('state');if(state.user?.role==='worker')snapWrite(state);offlineMode(false);}
+   catch(e){if(!e.offline)throw e;const x=snapAny();if(!state.user){if(x?.st?.user?.role!=='worker')throw e;state=x.st;}offlineMode(true,x?.at);}}}
   if(state.user.role!=='worker'){window.location.replace('/');return}
   /* v114 · usuario de oficina en «Modo trabajador»: botón para volver a NOVA Office (y Crew Control sabe que va en modo trabajador). */
   try{sessionStorage.setItem('nova-mode',state.officeMode?'worker':'');}catch{}
@@ -1315,7 +1323,14 @@ async function load(){
   if(e.status===401||String(e.message).includes('sesión')){state={};location.replace('/entrar?next='+encodeURIComponent(location.pathname+location.hash));return;}else error(e);
  }finally{isLoading=false;if(needReal){needReal=false;setTimeout(()=>load(),30);}}
 }
-async function mutation(op,body,msg){try{await api(op,body);await load();notice(msg)}catch(e){error(e)}}
+async function mutation(op,body,msg){
+ if(navigator.onLine===false)return error(Object.assign(Error('Sin conexión: necesitas internet para hacer esto.'),{offline:true}));
+ /* v175 · respuesta al momento: se marca en pantalla y se envía por detrás; si falla, se deshace. */
+ const a=body?.id&&(state.assignments||[]).find(x=>x.id===body.id),prev=a?{...a}:null;
+ if(a&&op==='confirm'){a.status=body.status;render();notice(msg);}
+ try{await api(op,body);if(!(a&&op==='confirm'))notice(msg);load();}
+ catch(e){if(prev&&a){Object.assign(a,prev);render();}error(e);}
+}
 async function showQR(id){
  const a=myAssignments().find(x=>x.id===id);if(!a)return;
  try{
@@ -1513,5 +1528,19 @@ load();
 /* v97 · aviso de mensaje pulsado con NOVA Crew ya abierta → ir a ese chat. */
 window.addEventListener('nova-open-chat',()=>{if(state.user)load();});
 window.addEventListener('nova-go',()=>{if(state.user)load();});
+/* v175 · modo sin conexión: se ve lo último guardado (servicios, horarios, coordinación) y se actualiza solo al volver la cobertura. */
+let offlineAt=0;
+function offlineMode(on,at){
+ let el=document.getElementById('nova-offline');
+ if(!on){if(el)el.remove();document.body.classList.remove('is-offline');return;}
+ offlineAt=at||offlineAt||Date.now();document.body.classList.add('is-offline');
+ if(!el){el=document.createElement('div');el.id='nova-offline';el.setAttribute('role','status');document.body.appendChild(el);}
+ const d=new Date(offlineAt),t=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),same=d.toDateString()===new Date().toDateString();
+ el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5a15 15 0 0 1 11.3 3.8M5 12.6a10 10 0 0 1 5.2-2.5M16.8 11.4a10 10 0 0 1 2.2 1.2M8.5 16.3a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg><span><b>Sin conexión</b> · datos de '+(same?'las '+t:d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})+' '+t)+'</span>';
+}
+window.addEventListener('offline',()=>{if(state.user)offlineMode(true,Date.now());});
+window.addEventListener('online',()=>{if(state.user){offlineMode(false);setTimeout(()=>load(),300);}});
+if(navigator.onLine===false)document.addEventListener('DOMContentLoaded',()=>{if(state.user)offlineMode(true);});
 })();
+
 

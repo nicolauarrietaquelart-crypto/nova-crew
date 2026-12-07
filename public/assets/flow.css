@@ -1828,3 +1828,12 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 .h-hero-act .h-maps{flex:1;border:0;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .h-hero-act .h-qr{background:var(--orange,#ff7f1f);color:#fff!important}
 .h-hero-act .h-maps:active{transform:scale(.97)}
+/* v175 · aviso «Sin conexión» */
+#nova-offline{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;background:#2b3040;color:#fff;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2);white-space:nowrap;animation:novaOffIn .25s ease both;pointer-events:none}
+#nova-offline svg{width:17px;height:17px;flex:0 0 auto;color:#ffb27a}
+#nova-offline b{font-weight:800}
+@keyframes novaOffIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+body.is-offline [data-action=confirm],body.is-offline [data-action=open-clock],body.is-offline [data-action=self-clock],body.is-offline [data-action=reject]{opacity:.45}
+/* v175 · etiquetas de la ficha del servicio sin cortar palabras («Recinto») */
+.sd-line>span{flex:0 0 auto;white-space:nowrap;margin-right:16px}
+.sd-line>strong{min-width:0;overflow-wrap:anywhere}
