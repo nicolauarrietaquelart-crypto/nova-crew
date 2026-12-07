@@ -34,7 +34,7 @@ const validHM=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v||''));
 const norm=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase().replace(/\s+/g,' ');
 
 export function createCrewBridge(h){
- const {rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween}=h;
+ const {rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween,needsRating}=h;
  const codeKey=code=>'office/crewCodes/'+code,dayKey=(serviceId,date)=>'office/crewCodeByDay/'+serviceId+'_'+date,snapKey=code=>'office/crewSnapshots/'+code;
 
  async function open(db,actor,b){
@@ -266,6 +266,7 @@ export function createCrewBridge(h){
    const refreshed=(await rows(db,'assignments')).filter(a=>a.serviceId===ctx.service.id&&!a.archived&&a.status!=='rejected'&&datesBetween(a.date,a.endDate||a.date).includes(date));
    const open=refreshed.filter(a=>a.checkIn&&!a.checkOut&&!a.noShow);
    if(open.length)fail('Indica el fin real de '+open.length+' trabajador(es) presentes antes de cerrar el día.',422);
+   const unrated=refreshed.filter(needsRating);if(unrated.length)fail('Falta valorar a '+unrated.length+' trabajador(es) presentes. Pon sus valoraciones antes de cerrar el día.',422);
    closure={id:ctx.service.id+'_'+date,serviceId:ctx.service.id,date,closedBy:actor.id,closedByName:actor.name,closedAt:stamp,notes:'Cerrado desde Crew Control',summary:{assigned:refreshed.length,attended:refreshed.filter(a=>a.checkIn).length,absent:refreshed.filter(a=>!a.checkIn).length},revision:1};
    await db.put(key('crewDayClosures',closure.id),closure);await audit(db,actor,'crew-day-close','services',ctx.service.id);
   }

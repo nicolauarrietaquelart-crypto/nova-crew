@@ -2,7 +2,7 @@ import {NOVA_VERSION} from './version.mjs';
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {createClientArea} from './client-area.mjs';
-import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending} from './push.mjs';
+import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending,shiftReminders} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
 const enc = new TextEncoder();
 const now = () => new Date().toISOString();
@@ -300,6 +300,9 @@ export function shiftGrade(a){
  let sum=0,wt=0;for(const [k,w] of Object.entries(SCORE_W)){const v=Number(a?.[k]||0);if(v>0&&v<=5){sum+=v*w;wt+=w;}}
  if(wt)return sum/wt;const legacy=Number(a?.rating||0);return legacy>0&&legacy<=5?legacy:null;
 }
+/* v181 · un día no se cierra sin valorar a quien ha venido (uniformidad, puntualidad y actitud). */
+export const fullyRated=a=>['ratingUniformidad','ratingPuntualidad','ratingActitud'].every(k=>Number(a?.[k])>0)||Number(a?.rating)>0;
+export const needsRating=a=>(a.checkIn||a.present===true)&&!a.noShow&&!fullyRated(a);
 export function shiftPoints(a){const g=shiftGrade(a);if(g==null)return null;const n=g*2;return g>=3?n:-(10-n);}
 export function workerScores(assignments,todayIso){
  const out={};
@@ -531,7 +534,7 @@ async function backfillRefs(db){if(await db.get('office/meta/refsBackfilled'))re
  for(const q of qs)if(!q.ref){q.ref=await nextRef(db,String(q.date||q.createdAt||now()).slice(0,4));await db.put(key('quotes',q.id),q);}
  for(const s of ss)if(!s.ref){const q=qs.find(x=>x.serviceId===s.id||x.id===s.quoteId);s.ref=q?.ref||await nextRef(db,String(s.date||s.createdAt||now()).slice(0,4));await db.put(key('services',s.id),s);}
  await db.put('office/meta/refsBackfilled',now());}
-const crewBridge=createCrewBridge({rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween});
+const crewBridge=createCrewBridge({rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween,needsRating:a=>needsRating(a)});
 const ON_CALL_PHONE='670 514 308';
 const clientArea=createClientArea({chatAttachment,applyClientChange,serviceFromQuote:(db,actor,b)=>serviceCreateCore(db,actor,b),rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone:ON_CALL_PHONE});
 const READ_ONLY_POST=new Set(['client-geocode','assignment-history','history','activity-by-service','geocode','crew-open']);
@@ -713,6 +716,8 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(Number(req.headers.get('content-length'))>7500000)fail('El archivo supera el tamaño permitido.',413);
   }
   if(op==='status'&&req.method==='GET')return reply({ok:true,version:NOVA_VERSION,configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
+  /* v181 · tarea programada (cada 5 min): recordatorios de turno. Solo llega desde el propio Worker (la ruta pública está bloqueada). */
+  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);return reply({ok:true,...r});}
   const raw=req.method==='POST'?await req.text():'';if(raw.length>7500000)fail('Petición demasiado grande.',413);let b={};if(raw){try{b=JSON.parse(raw);}catch{fail('JSON incorrecto.');}}
   const ip=req.headers.get('cf-connecting-ip')||'local';
   if(op==='client-register'){
@@ -1304,6 +1309,7 @@ export function createOfficeApi(storage,env={},ctx=null){
      if(!mine.length)fail('No coordinas a nadie en este servicio ese día.',403);
      const open=mine.filter(a=>a.checkIn&&!a.checkOut&&!a.noShow);
      if(open.length)fail('Hay '+open.length+' persona(s) sin hora de fin. Regístrala antes de cerrar.',409);
+     const unrated=mine.filter(needsRating);if(unrated.length)fail('Falta valorar a '+unrated.length+' persona(s). Pon sus valoraciones antes de cerrar el día.',409);
      const value={id,serviceId:service.id,date:day,assignmentIds:mine.map(a=>a.id),closedBy:actor.id,closedByName:actor.name,closedAt:now(),summary:{assigned:mine.length,attended:mine.filter(a=>a.checkIn).length,absent:mine.filter(a=>!a.checkIn).length},revision:(old?.revision||0)+1};
      await db.put(key('coordClosures',id),value);await audit(db,actor,'coord-day-close','services',service.id,day+' · '+mine.length+' personas');return {record:value};
     }

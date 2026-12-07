@@ -461,10 +461,12 @@ function coordinationPage(){
 function coordCloseModal(k){
  const e=coordEntries().find(x=>x.key===k);if(!e)return;
  const open=e.rows.filter(a=>a.checkIn&&!a.checkOut&&!a.noShow),pending=e.rows.filter(a=>!a.checkIn&&!a.noShow);
+ /* v181 · no se puede cerrar sin valorar a quien ha venido */
+ const unrated=e.rows.filter(a=>(a.checkIn||a.present===true)&&!a.noShow&&!(['ratingUniformidad','ratingPuntualidad','ratingActitud'].every(k=>Number(a[k])>0)||Number(a.rating)>0));
  modal('Cerrar el día','<div class="ccm"><p><b>'+esc(service(e.serviceId).name||'Servicio')+'</b> · '+esc(human(e.date))+'</p>'+
  '<div class="cc-close-sum"><div><b>'+e.rows.filter(a=>a.checkIn).length+'</b><small>con entrada</small></div><div><b>'+e.rows.filter(a=>a.noShow).length+'</b><small>no presentados</small></div><div><b>'+pending.length+'</b><small>sin marcar</small></div></div>'+
- (open.length?'<div class="notice">'+open.length+' persona(s) siguen sin hora de fin: '+esc(open.map(a=>coordWorkerName(a.workerId)).join(', '))+'. Regístrala antes de cerrar (puedes seleccionar a todos y usar «Fin ahora»).</div>':'<p class="muted">Al cerrar, el día deja de aparecer en Coordinación y en Mis servicios, y ya no podrás modificarlo. Si hace falta, se puede reabrir.</p>')+
- '<div class="ccm-actions"><span></span><div><button type="button" class="ccm-link" data-action="modal-close-x">Cancelar</button>'+(open.length?'':'<button class="primary" data-action="coord-close-confirm" data-id="'+esc(k)+'">Cerrar día</button>')+'</div></div></div>');
+ (open.length?'<div class="notice">'+open.length+' persona(s) siguen sin hora de fin: '+esc(open.map(a=>coordWorkerName(a.workerId)).join(', '))+'. Regístrala antes de cerrar.</div>':'')+(unrated.length?'<div class="notice">Falta valorar a '+unrated.length+' persona(s): '+esc(unrated.map(a=>coordWorkerName(a.workerId)).join(', '))+'.</div>':'')+(open.length||unrated.length?'':'<p class="muted">Una vez cerrado ya no se puede modificar.</p>')+
+ '<div class="ccm-actions"><span></span><div><button type="button" class="ccm-link" data-action="modal-close-x">Cancelar</button>'+(open.length||unrated.length?'':'<button class="primary" data-action="coord-close-confirm" data-id="'+esc(k)+'">Cerrar día</button>')+'</div></div></div>');
 }
 async function coordSend(ids,changes,msg){
  const all=ids.map(id=>coordRoster().find(x=>x.id===id)).filter(Boolean),rows=all.filter(a=>!a.certified);

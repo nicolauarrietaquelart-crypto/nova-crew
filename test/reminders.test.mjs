@@ -1,0 +1,19 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {shiftReminders,madridMs} from '../src/push.mjs';
+function mem(init){const m=new Map(Object.entries(init));return {m,get:async k=>m.get(k),put:async(k,v)=>{m.set(k,v)},delete:async k=>m.delete(k),list:async({prefix})=>new Map([...m].filter(([k])=>k.startsWith(prefix))),transaction:async f=>f(this)};}
+test('v181 · recordatorios: noche anterior, 3 h, fichar entrada y cierre del día',async()=>{
+ const st=mem({
+  'office/users/u1':{id:'u1',role:'worker',workerId:'w1',active:true},
+  'office/users/u2':{id:'u2',role:'worker',workerId:'w2',active:true},
+  'office/services/s1':{id:'s1',name:'BRUNO MARS',venue:'Estadi',status:'planned'},
+  'office/assignments/a1':{id:'a1',serviceId:'s1',workerId:'w1',date:'2027-03-02',start:'18:00',end:'23:00',status:'confirmed',role:'HAND B'},
+  'office/assignments/a2':{id:'a2',serviceId:'s1',workerId:'w2',date:'2027-03-02',start:'18:00',end:'23:00',status:'confirmed',role:'CREW HEAD'},
+ });
+ const sent=k=>st.m.has('office/reminders/'+k);
+ await shiftReminders(st,{},null,madridMs('2027-03-01','21:50'));assert.ok(!sent('eve-a1'),'antes de las 22:00 nada');
+ await shiftReminders(st,{},null,madridMs('2027-03-01','22:02'));assert.ok(sent('eve-a1')&&sent('eve-a2'));
+ await shiftReminders(st,{},null,madridMs('2027-03-02','15:01'));assert.ok(sent('h3-a1'));
+ await shiftReminders(st,{},null,madridMs('2027-03-02','17:46'));assert.ok(sent('in15-a1'));
+ await shiftReminders(st,{},null,madridMs('2027-03-02','22:00'));assert.ok(!sent('close-s1|2027-03-02'),'aún no ha acabado');
+ await shiftReminders(st,{},null,madridMs('2027-03-02','23:04'));assert.ok(sent('close-s1|2027-03-02'),'aviso de cierre al Crew Head');
+});

@@ -107,6 +107,8 @@ test('a coordinator closes their day: shifts are hidden as closed, frozen, and G
  assert.equal((await f.call('coord-day-close',{serviceId:f.svc.id,date:day},f.c)).status,409,'open check-in blocks closing');
  r=await f.call('coord-update',{id:f.aHand.id,revision:r.body.record.revision,changes:{realOut:'16:00'}},f.c);assert.equal(r.status,200);
  assert.equal((await f.call('coord-day-close',{serviceId:f.svc.id,date:day},f.h)).status,403);
+ assert.equal((await f.call('coord-day-close',{serviceId:f.svc.id,date:day},f.c)).status,409,'v181: ratings required');
+ r=await f.call('coord-update',{id:f.aHand.id,revision:r.body.record.revision,changes:{ratingUniformidad:4,ratingPuntualidad:4,ratingActitud:4}},f.c);assert.equal(r.status,200,JSON.stringify(r.body));
  const c=await f.call('coord-day-close',{serviceId:f.svc.id,date:day},f.c);assert.equal(c.status,200,JSON.stringify(c.body));
  const coordState=(await f.call('state',null,f.c)).body;assert.ok(coordState.coordinatorRoster.every(a=>a.closed));
  const handState=(await f.call('state',null,f.h)).body;assert.equal(handState.assignments[0].closed,true);

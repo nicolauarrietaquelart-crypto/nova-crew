@@ -280,12 +280,20 @@ async function crewControlApi(request,env,url){
 }
 
 export default {
+  /* v181 · cada 5 minutos: recordatorios de turno (noche anterior, 3 h antes, fichar entrada, cerrar el día). */
+  async scheduled(event,env,ctx){
+    if(!env.OFFICE_STATE)return;
+    const req=new Request('https://nova.internal/api/office/__cron',{method:'GET',headers:{'x-nova-internal':'cron','x-nova-version':NOVA_VERSION}});
+    ctx.waitUntil(env.OFFICE_STATE.get(env.OFFICE_STATE.idFromName('nova-office-production-v1')).fetch(req).catch(e=>console.error('NOVA cron failed',e?.name)));
+  },
   async fetch(request,env){
     const url=new URL(request.url);
     let response;
     if(url.pathname.startsWith('/api/services')||url.pathname.startsWith('/api/manager/')){
       // Original Crew Control v11.2.46 API, served by the NOVA bridge for the assigned Crew Head.
       response=await crewControlApi(request,env,url);
+    }else if(url.pathname.startsWith('/api/office/__')){
+      return bad('No encontrado.',404);
     }else if(url.pathname.startsWith('/api/office/')){
       if(!env.OFFICE_STATE)return bad('Almacenamiento de gestión no configurado.',503);
       {const fwd=new Request(request);fwd.headers.set('x-nova-version',NOVA_VERSION);response=await env.OFFICE_STATE.get(env.OFFICE_STATE.idFromName('nova-office-production-v1')).fetch(fwd);}

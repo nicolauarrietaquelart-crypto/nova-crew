@@ -169,7 +169,11 @@ test('original Crew Control interface works on NOVA data only for the Crew Head 
  assert.equal((await cc(code,s.people.head.cookie,'PUT',{service:{...latest,closed:true},revision:latest._syncRevision})).status,403);
  assert.equal((await worker.fetch(new Request('https://nova.test/api/services/'+code+'/pdf',{method:'PUT',headers:{'x-service-code':code}}),env)).status,403);
  // Closing the day from Crew Control closes it in NOVA.
- const close=await cc(code,s.people.head.cookie,'PUT',{service:{...latest,closedDays:{'01/03/2027':new Date().toISOString()}},revision:latest._syncRevision});
+ // v181 · sin valoraciones de los presentes no se puede cerrar el día.
+ assert.equal((await cc(code,s.people.head.cookie,'PUT',{service:{...latest,closedDays:{'01/03/2027':new Date().toISOString()}},revision:latest._syncRevision})).status,422);
+ const rated=structuredClone(latest);for(const w of rated.workers){if(w.status!=='PRESENTE')continue;Object.assign(w,{ratingPuntualidad:4,ratingUniformidad:4,ratingActitud:4});w._fieldTimes={...w._fieldTimes,ratingPuntualidad:Number(w._fieldTimes?.ratingPuntualidad||0)+1,ratingUniformidad:Number(w._fieldTimes?.ratingUniformidad||0)+1,ratingActitud:Number(w._fieldTimes?.ratingActitud||0)+1};}
+ const rs=await cc(code,s.people.head.cookie,'PUT',{service:rated,revision:latest._syncRevision});assert.equal(rs.status,200,JSON.stringify(rs.body));
+ const close=await cc(code,s.people.head.cookie,'PUT',{service:{...rs.body.service,closedDays:{'01/03/2027':new Date().toISOString()}},revision:rs.body.service._syncRevision});
  assert.equal(close.status,200,JSON.stringify(close.body));
  assert.ok((await s.m('state')).body.crewDayClosures.some(c=>c.date==='2027-03-01'));
  const after=await cc(code,s.people.head.cookie);assert.equal(after.body.service.closedDays['01/03/2027']!==undefined,true);

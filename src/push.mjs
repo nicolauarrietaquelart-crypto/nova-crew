@@ -289,3 +289,54 @@ export async function urgentReminders(storage, env, fetchImpl = globalThis.fetch
   if (notes.length) await deliver(storage, env, notes, fetchImpl);
   return { pending };
 }
+
+/* v181 · Recordatorios de turno (cada 5 min por tarea programada; cada aviso se envía una sola vez):
+   · la noche anterior a las 22:00 · 3 h antes del inicio · 15 min antes: «ficha la entrada»
+   · al coordinador / Crew Head, a la hora de acabar: «cierra el día (con valoraciones)». */
+const MADRID_PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const madridOffset = ts => { const p = Object.fromEntries(MADRID_PARTS.formatToParts(new Date(ts)).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(ts / 60000) * 60000; };
+export const madridMs = (d, t = '00:00') => { const [y, m, dd] = String(d || '').split('-').map(Number), [h, mi] = String(t || '00:00').split(':').map(Number); if (!y) return NaN; const g = Date.UTC(y, m - 1, dd, h || 0, mi || 0); return g - madridOffset(g - madridOffset(g)); };
+const addDay = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const isCrewHeadRole = r => /crew\s*head/i.test(String(r || ''));
+export async function shiftReminders(storage, env, fetchImpl = globalThis.fetch, nowMs = Date.now()) {
+  const users = [...(await storage.list({ prefix: 'office/users/' })).values()].filter(u => u && u.active !== false && !u.archived);
+  const all = [...(await storage.list({ prefix: 'office/assignments/' })).values()].filter(a => a && !a.archived && a.status !== 'rejected' && a.workerId && a.date);
+  const svcs = {}; const svc = async id => (svcs[id] ??= await storage.get('office/services/' + id));
+  const sent = async k => Boolean(await storage.get('office/reminders/' + k));
+  const mark = k => storage.put('office/reminders/' + k, new Date(nowMs).toISOString());
+  const ofWorker = wid => users.filter(u => u.workerId === wid).map(u => u.id);
+  const notes = [];
+  for (const a of all) {
+    const s = await svc(a.serviceId); if (!s || s.archived || ['cancelled', 'completed'].includes(s.status)) continue;
+    const st = madridMs(a.date, a.start); if (!Number.isFinite(st) || nowMs > st + 30 * 60000) continue;
+    const ids = ofWorker(a.workerId); if (!ids.length) continue;
+    const place = a.placeId ? (await storage.get('office/servicePlaces/' + a.placeId))?.name : '';
+    const where = place || s.venue || '';
+    const what = (s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + (where ? ' · ' + where : '');
+    const eve = madridMs(addDay(a.date, -1), '22:00');
+    if (nowMs >= eve && nowMs < st - 3 * 3600000 && !(await sent('eve-' + a.id))) { notes.push({ userIds: ids, title: '🗓️ Mañana tienes servicio', body: clip(what), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('eve-' + a.id); }
+    if (nowMs >= st - 3 * 3600000 && nowMs < st - 15 * 60000 && !(await sent('h3-' + a.id))) { notes.push({ userIds: ids, title: '⏰ Tu servicio empieza en 3 horas', body: clip(what), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('h3-' + a.id); }
+    if (nowMs >= st - 15 * 60000 && nowMs < st + 30 * 60000 && !a.checkIn && !a.noShow && !(await sent('in15-' + a.id))) { notes.push({ userIds: ids, title: '📍 Ficha tu entrada', body: clip((s.name || 'Tu servicio') + ' empieza a las ' + a.start + '. Recuerda fichar la entrada.'), url: '/empleado#go=clock:', tag: 'rem-' + a.id, urgent: true }); await mark('in15-' + a.id); }
+  }
+  // Fin del día de servicio: aviso a coordinadores y Crew Head que aún no lo han cerrado.
+  const days = new Map();
+  for (const a of all) for (let d = a.date; d <= (a.endDate || a.date); d = addDay(d, 1)) { const k = a.serviceId + '|' + d; if (!days.has(k)) days.set(k, []); days.get(k).push(a); if (d > '2100') break; }
+  const blocksOf = {}; const ops = [...(await storage.list({ prefix: 'office/serviceBlockOperators/' })).values()].filter(o => o && !o.archived && o.kind === 'coordinator');
+  const svcCoords = [...(await storage.list({ prefix: 'office/serviceCoordinators/' })).values()].filter(c => c && !c.archived);
+  for (const [k, rows] of days) {
+    const [sid, d] = k.split('|'); const s = await svc(sid); if (!s || s.archived || ['cancelled', 'completed'].includes(s.status)) continue;
+    const end = Math.max(...rows.map(a => { let e = madridMs(a.endDate || a.date, a.end); if (e <= madridMs(a.date, a.start)) e += 86400000; return e; }));
+    if (!(nowMs >= end && nowMs < end + 6 * 3600000) || await sent('close-' + k)) continue;
+    const to = [];
+    const crewHeads = rows.filter(a => isCrewHeadRole(a.role));
+    if (crewHeads.length && !(await storage.get('office/crewDayClosures/' + sid + '_' + d))) for (const a of crewHeads) for (const id of ofWorker(a.workerId)) to.push([id, '/crew-control/?service=' + encodeURIComponent(sid) + '&date=' + d]);
+    const coordIds = new Set();
+    for (const a of rows) { if (!a.orderLineId) continue; const line = await storage.get('office/orderLines/' + a.orderLineId); if (!line?.blockId) continue; const blk = blocksOf[line.blockId] ??= await storage.get('office/serviceBlocks/' + line.blockId); if (!blk || blk.archived) continue; if (blk.coordinatorId) coordIds.add(blk.coordinatorId); ops.filter(o => o.blockId === blk.id).forEach(o => coordIds.add(o.userId)); }
+    if (s.coordinatorId) coordIds.add(s.coordinatorId); svcCoords.filter(c => c.serviceId === sid).forEach(c => coordIds.add(c.userId));
+    for (const uid of coordIds) { const u = users.find(x => x.id === uid); if (!u || u.role === 'manager' && !u.workerId) continue; const c = await storage.get('office/coordClosures/' + sid + '_' + d + '_' + uid); if (c && !c.archived) continue; if (!to.some(t => t[0] === uid)) to.push([uid, '/empleado#go=coordination:']); }
+    for (const [uid, url] of to) notes.push({ userIds: [uid], title: '✅ Cierra el día de servicio', body: clip((s.name || 'Servicio') + ' · ' + dmy(d) + ' ha terminado. Revisa horas, pon las valoraciones y cierra el día.'), url, tag: 'close-' + k, urgent: true });
+    await mark('close-' + k);
+  }
+  if (notes.length) await deliver(storage, env, notes, fetchImpl);
+  return { sent: notes.length };
+}
