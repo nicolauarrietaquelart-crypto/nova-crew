@@ -1731,7 +1731,9 @@ tr.row-open:focus-visible{outline:2px solid #ff7a1a;outline-offset:-2px}
 /* v163 · NOVA Crew en el móvil: más limpio. Arriba solo menú + guardia + avisos + perfil; el título
    de la página aparece una vez (grande, en el contenido) y sin la frase de explicación. */
 #mobile-menu svg{display:block;width:22px;height:22px}
-#mobile-menu{font-size:0!important;line-height:0!important;display:grid;place-items:center}
+#mobile-menu{font-size:0!important;line-height:0!important;place-items:center}
+@media (max-width:750px){#mobile-menu{display:grid}}
+@media (min-width:751px){#mobile-menu{display:none!important}}
 @media (max-width:760px){
  #employee-app header.top>div:has(>#page-title){display:none!important}
  #employee-app header.top>#mobile-menu{margin-right:auto!important}
