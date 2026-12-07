@@ -1973,7 +1973,8 @@ export function createOfficeApi(storage,env={},ctx=null){
     if(a.archived||s.archived||['cancelled','completed'].includes(s.status))fail('El servicio no admite fichajes.',409);
     if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
      if(actor.role!=='manager'&&actor.workerId===a.workerId&&b.mode==='geo'){
-      if(!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);
+      /* v180 · la salida siempre se ficha con geolocalización (nadie escanea QRs al final de la jornada). */
+      if(!(b.action==='out'&&a.checkIn)&&!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);
       if(b.latitude==null||b.longitude==null)fail('Activa la ubicación para fichar por geolocalización.',403);
      } else if(actor.role!=='manager'&&actor.workerId===a.workerId&&!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);
      const effectivePlace=a.placeId?await db.get(key('servicePlaces',a.placeId)):null;

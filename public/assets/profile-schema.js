@@ -26,7 +26,7 @@ window.NOVA_PROFILE={
    '—',
    [['vehicles','Vehículos (introduce tantos como dispongas)',{type:'rows',add:'Añadir otro vehículo',cols:[['type','Tipo de vehículo',{opts:['Coche','Furgoneta','Moto','Camión','Otro']}],['seats','Plazas',{type:'number',sm:1}],['model','Marca-modelo'],['plate','Matrícula',{ph:'0000 AAA'}]]}]]
   ]},
-  {key:'skills',label:'Idiomas y conocimientos',groups:[
+  {key:'skills',label:'Idiomas',groups:[
    [['langLevels','Idiomas (introduce tantos como conozcas y el nivel)',{type:'rows',add:'Añadir otro idioma',cols:[['lang','Idioma',{opts:LANGS}],['level','Nivel',{opts:['Básico','Medio','Alto','Nativo']}]]}]],
    '—',
    [['skillsTech','Conocimientos técnicos del espectáculo',{type:'tags',ph:'Ej.: rigging, sonido, iluminación, carretilla…'}]],

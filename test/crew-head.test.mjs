@@ -378,3 +378,16 @@ test('v176 · presente en la coordinación sale presente en Crew Control',async(
  const snap=(await cc(opened.body.code,s.people.head.cookie)).body.service;
  assert.equal(snap.workers.find(w=>w.id===s.a2.id).status,'PRESENTE');
 });
+
+test('v180 · la salida se ficha por geolocalización aunque haya coordinador o Crew Head',async()=>{
+ const s=await scenario();globalThis.NOVA_CLOCK_WINDOW_OFF=true;
+ const st=async who=>(await s.request('state',null,s.people[who].cookie)).body.assignments;
+ const a=(await st('hand2')).find(x=>x.id===s.a2.id);
+ const geo=(x,action)=>s.request('clock',{id:x.id,revision:x.revision,action,mode:'geo',latitude:41.36,longitude:2.15,accuracy:10},s.people.hand2.cookie);
+ assert.equal((await geo(a,'in')).status,403,'la entrada sigue siendo por QR');
+ const issued=await s.request('qr-issue',{id:a.id},s.people.hand2.cookie);assert.equal(issued.status,200,JSON.stringify(issued.body));
+ const red=await s.request('qr-redeem',{token:issued.body.token},s.people.coord.cookie);assert.equal(red.status,200,JSON.stringify(red.body));
+ const b=(await st('hand2')).find(x=>x.id===s.a2.id);assert.ok(b.checkIn);
+ const out=await geo(b,'out');assert.equal(out.status,200,JSON.stringify(out.body));
+ assert.ok((await st('hand2')).find(x=>x.id===s.a2.id).checkOut);
+});

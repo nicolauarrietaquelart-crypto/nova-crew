@@ -115,7 +115,7 @@ function serviceCard(a,opts={}){
  const dateTile='<div class="date-tile '+(a.date===today()?'today':'')+'"><strong>'+d.getDate()+'</strong><small>'+d.toLocaleDateString('es-ES',{month:'short'})+'</small></div>';
  const when=a.date===today()?'Hoy':a.date===new Date(Date.now()+864e5).toLocaleDateString('en-CA')?'Mañana':human(a.date);
  const ph=shiftPhase(a);const text='<div class="service-info"><strong>'+esc(s.name||'Servicio')+'</strong><small>'+esc(when)+' · '+esc(a.start)+'–'+esc(a.end)+(a.endDate&&a.endDate!==a.date?' (fin '+human(a.endDate)+')':'')+'</small><small>'+esc(place?.name||s.venue||'')+' · '+esc(a.role||'')+(a.team?' · '+esc(a.team):'')+'</small>'+shiftStepper(ph,true)+'<small class="flow-label '+ph.tone+'">'+esc(ph.label)+'</small></div>';
- const badges=(st==='live'?status('live'):'')+(st==='done'?status('done'):'')+status(a.status);
+ const badges=(st==='live'?status('live'):'')+(st==='done'?status('done'):'')+(a.status==='confirmed'?'':status(a.status));
  const acts='<div class="service-actions"><div class="badges">'+badges+'</div><div class="actions-row">'+(a.status==='pending'?btn('confirm','Confirmar',a.id,'primary')+btn('reject','No puedo',a.id):'')+(a.status==='confirmed'&&!a.checkIn&&startMs(a)>Date.now()?(a.withdrawRequested?'<span class="wd-pending">⏳ Baja solicitada · pendiente de confirmar</span>'+btn('withdraw-cancel','Anular',a.id,'wd-undo'):'<button type="button" class="wd-btn wd-icon" data-action="withdraw" data-id="'+esc(a.id)+'" title="No puedo asistir" aria-label="No puedo asistir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg></button>'):'')+(canClock(a)?btn('open-clock',a.checkIn?'Fichar salida':'Fichar entrada',a.id,'primary'):'')+btn('detail','Detalles',a.id)+'</div></div>';
  return '<article class="service-card '+(st==='live'?'is-live':'')+'">'+dateTile+text+acts+'</article>';
 }
@@ -174,7 +174,7 @@ function servicesPage(){
  const upCount=groups.upcoming.length+coordOnly.length;
  const tabs=[['upcoming','Próximos'],['pending','Por confirmar']];
  const rows=groups[servicesTab]||[];
- $('#employee-content').innerHTML='<div class="section-title"><h2>Mis servicios</h2><p class="muted">Confirma tus turnos, consulta los detalles y ficha desde aquí.</p></div>'+
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Mis servicios</h2></div>'+
  '<div class="seg">'+tabs.map(([k,l])=>'<button class="'+(servicesTab===k?'active':'')+'" data-action="services-tab" data-tab="'+k+'">'+l+'<b>'+(k==='upcoming'?upCount:groups[k].length)+'</b></button>').join('')+'</div>'+
  (rows.length||(servicesTab==='upcoming'&&coordOnly.length)?'<div class="service-list">'+(servicesTab==='upcoming'?coordOnly.map(coordServiceCard).join(''):'')+rows.map(a=>serviceCard(a)).join('')+'</div>':'<div class="panel empty">'+({upcoming:'No tienes servicios próximos.',pending:'No tienes asignaciones pendientes de respuesta.',history:'Todavía no hay servicios en tu historial.'})[servicesTab]+'</div>');
 }
@@ -222,9 +222,9 @@ function availabilityPage(){
   html+='<button class="availability-cell '+esc(st||(habitSlots?'habit':''))+(shift?' has-shift':'')+(date===today()?' today':'')+'" data-action="availability" data-date="'+date+'" '+(past?'disabled':'')+'><strong>'+d+'</strong><small>'+esc(label)+'</small></button>';
  }
  const hasWeekly=Object.values(weekly).some(d=>d?.slots?.length||d?.available);
- $('#employee-content').innerHTML='<div class="section-title"><h2>Disponibilidad</h2><p class="muted">Indica cuándo puedes trabajar. Se tendrá en cuenta al planificar.</p></div>'+
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Disponibilidad</h2></div>'+
  '<div class="panel"><div class="cal-head"><button class="secondary" data-action="prev-month" aria-label="Mes anterior">‹</button><h2>'+esc(monthLabel(month))+'</h2><button class="secondary" data-action="next-month" aria-label="Mes siguiente">›</button></div>'+
- '<div class="availability-grid">'+html+'</div><div class="cal-legend"><span class="lg available">Disponible</span><span class="lg habit">Semana habitual</span><span class="lg unavail">No disponible</span><span class="lg shift">Con turno</span></div><p class="muted compact">Pulsa un día para elegir horas concretas o marcarlo como no disponible. Los días pasados no se pueden modificar.</p></div>'+
+ '<div class="availability-grid">'+html+'</div><div class="cal-legend"><span class="lg available">Disponible</span><span class="lg habit">Semana habitual</span><span class="lg unavail">No disponible</span><span class="lg shift">Con turno</span></div></div>'+
  /* v149 · la semana habitual va debajo del calendario y plegada (se abre al tocarla); abierta si aún no está configurada. */
  '<details class="panel avail-habit avail-habit-fold"'+((availHabitOpen??!hasWeekly)?' open':'')+'><summary><span class="ahf-t"><b>Disponibilidad habitual</b><small class="muted">'+(hasWeekly?'Se aplica sola cada semana':'Sin configurar · tócala para indicarla')+'</small></span><span class="ahf-btn">'+((availHabitOpen??!hasWeekly)?'Ocultar':'Editar')+'</span></summary>'+weekGridHTML(weekly)+'<p class="muted compact">Mañana 08–16 h · Tarde 16–24 h · Noche 00–08 h (madrugada de ese día). Para un día concreto, tócalo en el calendario.</p></details>';
  const fold=$('#employee-content .avail-habit-fold');if(fold)fold.addEventListener('toggle',()=>{availHabitOpen=fold.open;const b=fold.querySelector('.ahf-btn');if(b)b.textContent=fold.open?'Ocultar':'Editar';});
@@ -242,19 +242,19 @@ function settlementsPage(){
  const pause=a=>{const v=sched(a).reduce((n,x)=>n+Number(x.pause||0),0);return v>20?v/60:v;};
  const parts=a=>{const diet=Number(a.dietPayAmount||0),coord=Number(a.coordPlus||0),otros=Number(a.regularization||0),km=Number(a.kmPay||0),sup=Number(a.expensesPay||0),gross=Number(a.grossPay||0);return {diet,coord,otros,km,sup,gross,sal:Math.round((gross-diet-coord-otros-km-sup)*100)/100};};
  const tot=rows.filter(ok).reduce((t,a)=>{const p=parts(a);for(const k in p)t[k]=(t[k]||0)+p[k];t.h=(t.h||0)+hrs(a);t.pz=(t.pz||0)+pause(a);return t;},{});
- $('#employee-content').innerHTML='<div class="liq emp-liq"><div class="liq-top"><div class="liq-who"><h2>Liquidación empleado: '+esc(state.user.name)+'</h2><p>Periodo: <b>'+esc(monthLabel(current))+'</b></p></div><div class="liq-tools"><select class="field" id="payroll-month" aria-label="Periodo">'+months.map(m=>'<option value="'+esc(m)+'" '+(m===current?'selected':'')+'>'+esc(monthLabel(m))+'</option>').join('')+'</select><button type="button" class="liq-print" data-action="print-payroll">Imprimir PDF</button><button type="button" class="liq-csv" data-action="download-payroll" title="Descargar CSV">CSV</button></div></div>'+
+ $('#employee-content').innerHTML='<div class="liq emp-liq"><div class="liq-top"><div class="liq-who"><h2>Liquidaciones</h2><p class="liq-print">'+esc(state.user.name)+' · <b>'+esc(monthLabel(current))+'</b></p></div><div class="liq-tools"><select class="field" id="payroll-month" aria-label="Periodo">'+months.map(m=>'<option value="'+esc(m)+'" '+(m===current?'selected':'')+'>'+esc(monthLabel(m))+'</option>').join('')+'</select><button type="button" class="liq-print" data-action="print-payroll">Imprimir PDF</button><button type="button" class="liq-csv" data-action="download-payroll" title="Descargar CSV">CSV</button></div></div>'+
  (rows.length?'<div class="liq-cards">'+rows.map(a=>{const sv=service(a.serviceId),p=parts(a),c=ok(a),sc=sched(a);const d=new Date(a.date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'2-digit',month:'short'});
   const amt=(l,v)=>Number(v)?'<div><span>'+l+'</span><b>'+n2(v)+' €</b></div>':'';
   return '<article class="liq-card-m '+(c?'ok':'pend')+'"><header><div><small>'+esc(d)+'</small><strong>'+esc(sv.name||'Servicio')+'</strong>'+(sv.clientName||sv.venue?'<small>'+esc([sv.clientName,sv.venue].filter(Boolean).join(' · '))+'</small>':'')+'</div><span class="liq-badge '+(c?'ok':'')+'">'+(c?'Certificada':'Pendiente')+'</span></header>'+
   '<div class="liq-meta"><span>'+esc(a.role||'—')+'</span><span>'+esc((sc[0].start||'')+'–'+(sc.at(-1).end||''))+'</span><span>'+n2(hrs(a))+' h'+(pause(a)?' · '+n2(pause(a))+' h parada':'')+'</span></div>'+
-  (c?'<div class="liq-amts">'+amt('Salario',p.sal)+amt('Coordinación',p.coord)+amt('Dietas'+(Number(a.dietCount||0)?' ('+a.dietCount+')':''),p.diet)+amt('Suplidos',p.sup)+amt('Otros',p.otros)+amt('Km',p.km)+'<div class="liq-gross"><span>Bruto</span><b>'+n2(p.gross)+' €</b></div></div>':'<p class="liq-wait">Importes pendientes de certificar</p>')+'</article>';}).join('')+
+  (c?'<div class="liq-amts">'+amt('Salario',p.sal)+amt('Coordinación',p.coord)+amt('Dietas'+(Number(a.dietCount||0)?' ('+a.dietCount+')':''),p.diet)+amt('Suplidos',p.sup)+amt('Otros',p.otros)+amt('Km',p.km)+'<div class="liq-gross"><span>Bruto</span><b>'+n2(p.gross)+' €</b></div></div>':'')+'</article>';}).join('')+
   '<div class="liq-total-m"><span>Total certificado</span><b>'+n2(tot.gross)+' €</b><small>'+n2(tot.h)+' h trabajadas</small></div></div>':'')+
  (rows.length?'<div class="liq-scroll"><table class="liq-table"><thead><tr><th>Fecha</th><th>Servicio</th><th>Cliente</th><th>Referencia</th><th title="C = certificada · P = pendiente">Estado</th><th>Categoría</th><th>Inicio</th><th>Fin</th><th class="n">Horas trabajadas</th><th class="n">Horas parada</th><th class="n">Salario</th><th class="n">Coordinación</th><th class="n">Dietas</th><th class="n">Suplidos</th><th class="n">Otros</th><th class="n">Km</th><th class="n">Bruto</th></tr></thead><tbody>'+
  rows.map(a=>{const sv=service(a.serviceId),p=parts(a),c=ok(a),sc=sched(a),dash='<span class="muted">—</span>';return '<tr class="'+(c?'':'pend')+'"><td>'+esc(new Date(a.date+'T12:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'2-digit'}))+'</td><td>'+esc(sv.name||'Servicio')+'</td><td>'+esc(sv.clientName||'')+'</td><td>'+esc(sv.venue||'')+'</td><td class="c"><b class="liq-st '+(c?'ok':'')+'">'+(c?'C':'P')+'</b></td><td>'+esc(a.role||'—')+'</td><td>'+esc(sc[0].start||'')+'</td><td>'+esc(sc.at(-1).end||'')+'</td><td class="n">'+n2(hrs(a))+'</td><td class="n">'+n2(pause(a))+'</td>'+(c?'<td class="n">'+n2(p.sal)+'</td><td class="n">'+n2(p.coord)+'</td><td class="n">'+n2(p.diet)+(Number(a.dietCount||0)?'<small> ('+a.dietCount+')</small>':'')+'</td><td class="n">'+n2(p.sup)+'</td><td class="n">'+n2(p.otros)+'</td><td class="n">'+n2(p.km)+'</td><td class="n"><b>'+n2(p.gross)+'</b></td>':'<td class="n" colspan="7">'+dash+' pendiente de certificar</td>')+'</tr>';}).join('')+
- '</tbody><tfoot><tr><td colspan="8"><b>Total certificado</b></td><td class="n">'+n2(tot.h)+'</td><td class="n">'+n2(tot.pz)+'</td><td class="n">'+n2(tot.sal)+'</td><td class="n">'+n2(tot.coord)+'</td><td class="n">'+n2(tot.diet)+'</td><td class="n">'+n2(tot.sup)+'</td><td class="n">'+n2(tot.otros)+'</td><td class="n">'+n2(tot.km)+'</td><td class="n"><b>'+n2(tot.gross)+'</b></td></tr></tfoot></table></div>':'<div class="empty">Sin servicios durante este periodo.</div>')+'<p class="muted small">C = liquidación certificada · P = pendiente de certificar (sin importes hasta que se certifique).</p></div>';
+ '</tbody><tfoot><tr><td colspan="8"><b>Total certificado</b></td><td class="n">'+n2(tot.h)+'</td><td class="n">'+n2(tot.pz)+'</td><td class="n">'+n2(tot.sal)+'</td><td class="n">'+n2(tot.coord)+'</td><td class="n">'+n2(tot.diet)+'</td><td class="n">'+n2(tot.sup)+'</td><td class="n">'+n2(tot.otros)+'</td><td class="n">'+n2(tot.km)+'</td><td class="n"><b>'+n2(tot.gross)+'</b></td></tr></tfoot></table></div>':'<div class="empty">Sin servicios durante este periodo.</div>')+'<p class="muted small">C certificada · P pendiente</p></div>';
 }
 function tutorialsPage(){
- $('#employee-content').innerHTML='<div class="section-title"><h2>Guías rápidas</h2><p class="muted">Todo lo que necesitas para usar tu área de empleado.</p></div><div class="guide-list">'+guides.map(([title,body],i)=>'<details class="panel guide" '+(i===0?'open':'')+'><summary>'+esc(title)+'</summary><p class="muted">'+esc(body)+'</p></details>').join('')+'</div>';
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Guías rápidas</h2></div><div class="guide-list">'+guides.map(([title,body],i)=>'<details class="panel guide" '+(i===0?'open':'')+'><summary>'+esc(title)+'</summary><p class="muted">'+esc(body)+'</p></details>').join('')+'</div>';
 }
 /* v97 · Un chat por separado con cada persona del equipo NOVA (como WhatsApp): lista de chats → conversación. */
 let empMsgPeer='',empMsgOpen=false,empOpenSeen=null;
@@ -702,11 +702,11 @@ function profilePage(){
  const i=steps.findIndex(s=>s.key===profileTab),step=steps[i],c=P.completion(p);
  const body=step.key==='photo'?'<div class="pf-photo"><div class="pf-photo-pic">'+(state.user.hasPhoto||photoVer?'<img src="'+photoUrl()+'" alt="" onerror="this.remove()">':'')+'<span>'+esc((state.user.name||'?').split(' ').map(x=>x[0]).slice(0,2).join(''))+'</span></div><div><b>Tu fotografía</b><p class="muted">Una foto de frente, con fondo claro. La verá tu coordinador para identificarte en el servicio.</p><div class="actions-row">'+btn('upload-photo','Subir / cambiar fotografía','','primary')+'</div></div></div>':
   step.groups.map(g=>g==='—'?'<hr class="pf-sep">':'<div class="pf-grid">'+g.map(f=>pfField(f,p)).join('')+'</div>').join('');
- $('#employee-content').innerHTML='<div class="section-title"><h2>Mi ficha</h2><p class="muted">Cumplimenta con atención todos los campos. Los marcados con <i class="pf-req">*</i> son obligatorios.</p></div>'+
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Mi ficha</h2></div>'+
  '<div class="pf-progress"><div><b>Ficha completada al '+c.pct+'%</b><small>'+c.done+' de '+c.total+' campos obligatorios</small></div><span><i style="width:'+c.pct+'%"></i></span></div>'+
  '<nav class="pf-steps">'+steps.map((s,j)=>'<button type="button" class="'+(j===i?'active':j<i?'done':'')+'" data-action="profile-tab" data-tab="'+s.key+'"><b>'+(j+1)+'</b>'+esc(s.label)+'</button>').join('')+'</nav>'+
  '<form id="pf-form" class="panel pf-form" novalidate>'+body+'<div class="pf-foot">'+(i>0?'<button type="button" class="secondary" data-action="profile-tab" data-tab="'+steps[i-1].key+'">Anterior</button>':'<span></span>')+(step.key==='photo'?'<button type="button" class="primary" data-page="dashboard">Terminar</button>':'<button type="submit" class="primary">Guardar y siguiente</button>')+'</div></form>'+
- box('Seguridad','<p class="muted">Puedes cambiar tu contraseña. Los campos en gris (nombre, DNI/NIE, fecha de nacimiento y Nº SS) no se pueden cambiar desde aquí una vez guardados.</p><div class="actions-row" style="margin-top:12px">'+btn('password','Cambiar contraseña')+'</div>');
+ box('Seguridad','<div class="actions-row">'+btn('password','Cambiar contraseña')+'</div>');
  const form=$('#pf-form');
  form.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('pf-tag-in')){e.preventDefault();pfAddTag(e.target.closest('.pf-tags'));}});
  form.onsubmit=async e=>{e.preventDefault();const data=pfCollect(step);form.querySelectorAll('.pf-bad').forEach(x=>x.classList.remove('pf-bad'));
@@ -737,7 +737,7 @@ function qrShifts(){const g=new Set(geoShifts().map(a=>a.id));return clockableSh
 function clockableShifts(){return clockAssignments().filter(a=>canClock(a))}
 /* v172 · ¿coordino (o soy Crew Head de) este servicio ese día? Faltaba y bloqueaba el fichaje por geolocalización. */
 function coordinatesMyService(a){if(!a)return false;return (state.coordinatorRoster||[]).some(r=>r.serviceId===a.serviceId&&r.date===a.date&&r.status!=='rejected')||crewDayList().some(d=>d.serviceId===a.serviceId&&d.date===a.date);}
-function geoShifts(){return clockableShifts().filter(a=>a.geoClock!==undefined?(a.geoClock||crewDayList().some(d=>d.serviceId===a.serviceId&&d.date===a.date)):!service(a.serviceId).coordinatorId)}
+function geoShifts(){return clockableShifts().filter(a=>(a.checkIn&&!a.checkOut)||(a.geoClock!==undefined?(a.geoClock||crewDayList().some(d=>d.serviceId===a.serviceId&&d.date===a.date)):!service(a.serviceId).coordinatorId))}
 function stopQrRefresh(){if(qrRefreshTimer){clearInterval(qrRefreshTimer);qrRefreshTimer=null}}
 function closeClock(){
  stopQrRefresh();
@@ -756,7 +756,7 @@ function openClockModal(preferredId=''){
  modal('Fichaje','<div class="clock-popup clock-v2"><div class="clock-opts">'+
   opt('scan','Escanear QRs','Ficha a tu personal escaneando su QR',scanIc,coord)+
   opt('qr','Mostrar mi QR','Enséñalo a tu coordinador o Crew Head',qrIc,qrShifts().length>0)+
-  opt('geo','Fichar por geolocalización',geo.some(a=>a.coordinator)?'Tu propio fichaje como coordinador':'Tu turno no tiene coordinador',geoIc,geo.length>0)+
+  opt('geo','Fichar por geolocalización',geo.some(a=>a.checkIn&&!a.checkOut)?'Ficha tu salida con tu ubicación':geo.some(a=>a.coordinator)?'Tu propio fichaje como coordinador':'Tu turno no tiene coordinador',geoIc,geo.length>0)+
   '</div><div id="clock-mode-body"></div></div>');
  $('#employee-modal').classList.add('clock-dialog');
  if(!coord&&!clockableShifts().length){const nx=myAssignments().filter(a=>a.status!=='rejected'&&!shiftClosed(a)&&startMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b))[0];$('.clock-opts').innerHTML='';$('#clock-mode-body').innerHTML='<div class="clock-none"><b>Ahora no tienes ningún turno para fichar</b><p class="muted">Las opciones de fichaje aparecen desde 2 horas antes del inicio de tu turno hasta su final.'+(nx?' Tu próximo turno: <b>'+esc(service(nx.serviceId).name||'Servicio')+'</b> · '+esc(nx.date===today()?'hoy':human(nx.date))+' '+esc(nx.start)+'–'+esc(nx.end)+'.':'')+'</p></div>';return;}
@@ -1095,7 +1095,7 @@ function companyPage(){
  const link=(u,l)=>'<a class="cp-link" href="'+u+'" target="_blank" rel="noopener"><span>'+esc(l)+'</span><b>↗</b></a>';
  const row=(l,v)=>'<div class="cp-row"><span>'+esc(l)+'</span><strong>'+v+'</strong></div>';
  const center=(n,addr,h,ph)=>'<div class="cp-center"><strong>'+esc(n)+'</strong><span>'+esc(addr)+'</span>'+(h?'<small>'+esc(h)+'</small>':'')+(ph?tel(ph):'')+'</div>';
- $('#employee-content').innerHTML='<div class="section-title"><h2>Datos empresa</h2><p class="muted">Contactos, documentación y qué hacer en caso de accidente.</p></div>'+
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Datos empresa</h2></div>'+
  '<div class="cp-grid">'+
  '<div class="panel cp-card"><h3>Documentación</h3>'+link('https://servicios.penny-wise.es/proyectos/area-empleado/BCN/protocolos-acoso','Carpeta Protocolos Acoso')+link('https://servicios.penny-wise.es/proyectos/area-empleado/BCN/ver-tutorial/74','Política de prevención PennyWise')+link('https://servicios.penny-wise.es/proyectos/area-empleado/BCN/ver-tutorial/3','Normativa PennyWise BCN2026')+'</div>'+
  '<div class="panel cp-card"><h3>Información de contacto Penny Wise</h3>'+
@@ -1119,14 +1119,13 @@ function contractsPage(){
  const t=today(),docs=list('documents').filter(d=>d.type==='contract').sort((a,b)=>(b.periodStart||b.createdAt||'').localeCompare(a.periodStart||a.createdAt||''));
  const st=d=>d.periodStart&&d.periodStart>t?['pending','Próximo']:d.periodEnd&&d.periodEnd<t?['rejected','Finalizado']:['confirmed','Vigente'];
  const cur=docs.find(d=>st(d)[1]==='Vigente');
- $('#employee-content').innerHTML='<div class="section-title"><h2>Contratos</h2><p class="muted">Los contratos subidos a tu ficha, por periodo.</p></div>'+
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Contratos</h2></div>'+
  (cur?'<div class="panel contract-current"><span class="eyebrow">CONTRATO VIGENTE</span><h3>'+esc(cur.contractKind||'Contrato')+'</h3><p class="muted">'+(cur.periodStart?'Desde el '+human(cur.periodStart):'')+(cur.periodEnd?' hasta el '+human(cur.periodEnd):' · sin fecha de fin')+'</p><a class="primary btn-link" href="/api/office/document?id='+encodeURIComponent(cur.id)+'">Descargar contrato</a></div>':'')+
- box('Todos mis contratos',docs.length?docs.map(d=>{const [tone,l]=st(d);return '<div class="document"><div><strong>'+esc(d.contractKind||d.name)+'</strong> <span class="badge '+tone+'">'+l+'</span><br><small>'+(d.periodStart?human(d.periodStart):'—')+' → '+(d.periodEnd?human(d.periodEnd):'Indefinido')+' · '+esc(d.name)+'</small></div><a href="/api/office/document?id='+encodeURIComponent(d.id)+'">Descargar</a></div>'}).join(''):'<div class="empty">No hay contratos cargados en tu ficha.</div>')+
- '<p class="muted compact">Los documentos son archivos subidos a tu ficha; no implican firma electrónica.</p>';
+ box('Todos mis contratos',docs.length?docs.map(d=>{const [tone,l]=st(d);return '<div class="document"><div><strong>'+esc(d.contractKind||d.name)+'</strong> <span class="badge '+tone+'">'+l+'</span><br><small>'+(d.periodStart?human(d.periodStart):'—')+' → '+(d.periodEnd?human(d.periodEnd):'Indefinido')+' · '+esc(d.name)+'</small></div><a href="/api/office/document?id='+encodeURIComponent(d.id)+'">Descargar</a></div>'}).join(''):'<div class="empty">No hay contratos cargados en tu ficha.</div>');
 }
 
 const guides=[
- ['Fichaje por QR','Abre Control horario, muestra tu QR temporal al coordinador y espera la validación. El código caduca a los 90 segundos.'],
+ ['Fichaje','Entrada: muestra tu QR al coordinador o Crew Head (caduca a los 90 s); si no hay, ficha con tu ubicación. Salida: siempre con tu ubicación.'],
  ['Gestión de coordinación','En Coordinación, selecciona el servicio asignado, consulta el personal y valida los QR. Solo puedes gestionar los servicios que coordinas.'],
  ['Operativa Crew Head','Consulta la asistencia de cada equipo y corrige horarios dentro de las funciones autorizadas. Comunica las incidencias por Mensajes.'],
  ['Documentación','Descarga tus contratos, fichas y certificados desde Documentación y Contratos.'],
