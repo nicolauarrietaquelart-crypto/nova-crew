@@ -367,3 +367,14 @@ test('v173 · con Crew Head (y sin coordinador) el trabajador ficha por QR, no p
  const h3=(await mine('hand3')).find(a=>a.id===s.a3.id);
  assert.equal(h3.geoClock,true,'sin nadie que escanee → geolocalización');
 });
+
+test('v176 · presente en la coordinación sale presente en Crew Control',async()=>{
+ const s=await scenario();globalThis.NOVA_CLOCK_WINDOW_OFF=true;
+ const env={OFFICE_STATE:{idFromName:()=>1,get:()=>({fetch:r=>s.api(r)})}};
+ const cc=async(code,cookie,method='GET',payload)=>{const r=await worker.fetch(new Request('https://nova.test/api/services/'+code+'?format=snapshot',{method,headers:{cookie,'x-service-code':code,'content-type':'application/json',origin:'https://nova.test'},body:payload?JSON.stringify(payload):undefined}),env);return {status:r.status,body:await r.json()};};
+ const opened=await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-01'},s.people.head.cookie);assert.equal(opened.status,200,JSON.stringify(opened.body));
+ const a2=(await s.request('state',null,s.people.coord.cookie)).body.coordinatorRoster.find(x=>x.id===s.a2.id);assert.ok(a2,'coord ve a2');
+ const up=await s.request('coord-update',{id:a2.id,revision:a2.revision,changes:{status:'present'}},s.people.coord.cookie);assert.equal(up.status,200,JSON.stringify(up.body));
+ const snap=(await cc(opened.body.code,s.people.head.cookie)).body.service;
+ assert.equal(snap.workers.find(w=>w.id===s.a2.id).status,'PRESENTE');
+});

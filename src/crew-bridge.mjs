@@ -84,9 +84,10 @@ export function createCrewBridge(h){
   // Attendance registered elsewhere in NOVA (QR, Gestoría) is reflected with a new field version.
   const ft={...(base._fieldTimes||{})},arrival=a.checkIn?localHM(a.checkIn):'';
   const bump=field=>{ft[field]=Number(ft[field]||0)+1;};
-  if(a.checkIn){
+  /* v176 · «Presente» marcado en la coordinación (o por QR) también sale presente en Crew Control, y al revés. */
+  if(a.checkIn||a.present===true){
    if(row.status!=='PRESENTE'){row.status='PRESENTE';bump('status');}
-   if(row.arrivalAt!==arrival){row.arrivalAt=arrival;bump('arrivalAt');}
+   if(a.checkIn&&row.arrivalAt!==arrival){row.arrivalAt=arrival;bump('arrivalAt');}
   }else if(row.status==='PRESENTE'&&!a.present){
    row.status='PENDIENTE';bump('status');
    if(row.arrivalAt){row.arrivalAt='';bump('arrivalAt');}

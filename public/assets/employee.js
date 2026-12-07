@@ -124,7 +124,7 @@ function dashboard(){
  const live=as.filter(a=>shiftState(a)==='live').sort((a,b)=>startMs(a)-startMs(b));
  const upcoming=as.filter(a=>shiftState(a)==='upcoming').sort((a,b)=>startMs(a)-startMs(b));
  const pending=myAssignments().filter(a=>!shiftClosed(a)&&a.status==='pending'&&endMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b));
- const week=as.filter(a=>(shiftState(a)==='upcoming'&&startMs(a)<Date.now()+7*864e5)||(['done','past'].includes(shiftState(a))&&stillOnDay(a))).sort((a,b)=>startMs(a)-startMs(b));
+ const week=as.filter(a=>(['upcoming','live'].includes(shiftState(a))&&startMs(a)<Date.now()+7*864e5)||(['done','past'].includes(shiftState(a))&&stillOnDay(a))).sort((a,b)=>startMs(a)-startMs(b));
  const m=today().slice(0,7),monthRows=myAssignments().filter(a=>a.status!=='rejected'&&a.date.startsWith(m));
  const monthHours=monthRows.reduce((n,a)=>n+Number(a.hours||0),0),monthGross=monthRows.filter(a=>a.payStatus==='confirmed').reduce((n,a)=>n+Number(a.grossPay||0),0);
  const focus=live[0]||upcoming[0],sv=focus&&service(focus.serviceId),isLive=focus&&live.includes(focus);
@@ -155,11 +155,11 @@ function dashboard(){
   ...alerts.filter(([p])=>p!=='messages'&&!(p==='availability'&&!focus)).map(([p,t])=>{const sh={training:'Formación pendiente',documents:'Documentos por renovar',availability:'Indica tu disponibilidad'}[p];return '<button class="h-row" data-page="'+p+'"><span class="h-row-ic">'+navIcon(p)+'</span><span class="grow"><b>'+esc(sh||t)+'</b>'+(sh?'<small>'+esc(p==='availability'?'Así podremos contar contigo':t)+'</small>':'')+'</span><span class="h-chev">›</span></button>'})];
  const nextRows=week.filter(a=>a.status!=='pending'&&a!==focus&&a.status!=='rejected').slice(0,5).map(a=>{const d=new Date(a.date+'T12:00:00');return '<button class="h-row" data-action="detail" data-id="'+esc(a.id)+'"><span class="h-mini-date"><b>'+d.getDate()+'</b><small>'+esc(d.toLocaleDateString('es-ES',{weekday:'short'}).replace('.',''))+'</small></span><span class="grow"><b>'+esc(service(a.serviceId).name||'Servicio')+'</b><small>'+esc(a.start+'–'+a.end+((placeForAssignment(a)?.name||service(a.serviceId).venue)?' · '+(placeForAssignment(a)?.name||service(a.serviceId).venue):''))+'</small></span><span class="h-chev">›</span></button>'});
  $('#employee-content').innerHTML='<div class="h-home">'+(urgentOffers().length?'<section class="urgent-offers"><div class="urgent-head"><span class="urgent-dot"></span><b>SERVICIO URGENTE</b><small>Necesitamos cubrir '+(urgentOffers().length===1?'este puesto':'estos puestos')+' cuanto antes</small></div>'+urgentOffers().map(o=>offerCard(o)).join('')+'</section>':'')+(crewToday?'<a class="crew-banner" href="/crew-control/?service='+encodeURIComponent(crewToday.serviceId)+'&date='+encodeURIComponent(crewToday.date)+'"><span><b>'+(crewToday.date===today()?'Hoy eres Crew Head':'Serás Crew Head el '+esc(human(crewToday.date)))+'</b><small>'+esc(service(crewToday.serviceId).name||'')+'</small></span><strong>Abrir Crew Control →</strong></a>':'')+
- '<div class="h-greet"><h2>Hola, '+esc((n=>n.charAt(0).toUpperCase()+n.slice(1).toLowerCase())(String(state.user.name||'').trim().split(' ')[0]))+'</h2><small>'+esc(new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))+'</small></div>'+hero+chips+
- (rowsTodo.length?'<h3 class="h-sec">Pendiente <b>'+rowsTodo.length+'</b></h3><div class="h-list">'+rowsTodo.join('')+'</div>':'')+
+ '<div class="h-greet"><h2>Hola, '+esc((n=>n.charAt(0).toUpperCase()+n.slice(1).toLowerCase())(String(state.user.name||'').trim().split(' ')[0]))+'</h2><small>'+esc(new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))+'</small></div>'+'<div class="h-grid"><div class="h-col">'+hero+chips+
+ (rowsTodo.length?'<h3 class="h-sec">Pendiente <b>'+rowsTodo.length+'</b></h3><div class="h-list">'+rowsTodo.join('')+'</div>':'')+'</div><div class="h-col">'+
  tiles+
  (offersOpen.length?'<h3 class="h-sec">Servicios disponibles</h3><div class="offer-list">'+offersOpen.map(o=>offerCard(o)).join('')+'</div>':'')+
- (nextRows.length?'<h3 class="h-sec">Próximos días</h3><div class="h-list">'+nextRows.join('')+'</div>':'')+'</div>';
+ (nextRows.length?'<h3 class="h-sec">Próximos días</h3><div class="h-list">'+nextRows.join('')+'</div>':'')+'</div></div></div>';
  if(focus&&!isLive){nextServiceCountdown();if(nextCountTimer)clearInterval(nextCountTimer);nextCountTimer=setInterval(()=>{if($('#next-countdown'))nextServiceCountdown();else{clearInterval(nextCountTimer);nextCountTimer=null}},1000)}
 }
 let servicesTab='upcoming';
