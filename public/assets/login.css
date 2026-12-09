@@ -52,3 +52,8 @@ a{color:inherit}
 /* v185 · logo más visible en la pantalla de entrada */
 .nl-brand{flex-direction:column!important;gap:10px!important;align-items:center!important}
 .nl-brand .nl-logo.nova-mark{width:84px!important;height:84px!important;border-radius:22px!important;box-shadow:0 12px 30px rgba(23,26,33,.25)!important}
+
+/* v186 · interfaz táctil: sin zoom por doble toque ni al tocar un campo (iPhone) */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+a,button,input,select,textarea,label,[role=button],[data-action],[data-page]{touch-action:manipulation}
+@media (max-width:900px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,1em)}}

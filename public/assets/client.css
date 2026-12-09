@@ -385,3 +385,8 @@ dialog#cl-modal{border:0;border-radius:22px;padding:0;width:min(560px,94vw);box-
 }
 @media (max-width:700px){.turno-grid .xcat-row>label.grow:nth-child(1){grid-column:1/4!important}.turno-grid .xcat-row input[type=time]{font-size:15px!important}}
 .nova-mark img{width:100%;height:100%;display:block;object-fit:contain;border-radius:inherit}
+
+/* v186 · interfaz táctil: sin zoom por doble toque ni al tocar un campo (iPhone) */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+a,button,input,select,textarea,label,[role=button],[data-action],[data-page]{touch-action:manipulation}
+@media (max-width:900px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,1em)}}
