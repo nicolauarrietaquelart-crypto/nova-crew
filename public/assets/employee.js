@@ -315,7 +315,7 @@ function messagesPage(){
   WaChat.head({title:empNameOf(empMsgPeer),sub:'Equipo NOVA',avatar:esc(ini(empNameOf(empMsgPeer)))})+
   '<div class="wa-body" id="emp-chat">'+empThreadHTML(empMsgPeer)+'</div>'+
   WaChat.compose({id:'employee-message-form',placeholder:'Mensaje',hidden:'<input type="hidden" name="recipientId" value="'+esc(empMsgPeer)+'">'});
- $('#employee-content').innerHTML='<div class="section-title"><h2>Mensajes</h2></div><section class="panel wa-split'+(empMsgOpen&&empMsgPeer?' wa-view':'')+'"><aside class="wa-chatlist" id="emp-chatpane">'+empChatToolsHTML()+'<div id="emp-chatlist">'+empChatListHTML(fresh)+'</div></aside><section class="wa-screen" id="emp-wa">'+chat+'</section></section>';
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Mensajes</h2></div><section class="panel wa-split cl-split'+(empMsgOpen&&empMsgPeer?' wa-view':'')+'"><aside class="wa-chatlist" id="emp-chatpane"><div id="emp-chatlist">'+empChatListHTML(fresh)+'</div></aside><section class="wa-screen" id="emp-wa">'+chat+'</section></section>';
  renderNav();wireEmpList();
  const qi=$('#emp-chat-q');if(qi)qi.oninput=()=>{empChatQ=qi.value;const l=$('#emp-chatlist');if(l){WaChat.patch(l,empChatListHTML(empChatRows()));wireEmpList();}};
  document.querySelectorAll('#emp-chatpane .wa-chip').forEach(b=>b.onclick=()=>{empChatF=b.dataset.f;document.querySelectorAll('#emp-chatpane .wa-chip').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b);});const l=$('#emp-chatlist');if(l){WaChat.patch(l,empChatListHTML(empChatRows()));wireEmpList();}});

@@ -317,38 +317,18 @@ html.nova-native #nova-np,html.nova-native .install-banner,html.nova-native .nb-
  body.wa-open #mobile-nav,body.wa-open .mobile-nav{display:none!important}
  html:has(body.wa-open){overflow:hidden;overscroll-behavior:none}
 }
-/* v178 · lista de chats estilo WhatsApp: buscador, filtros y filas grandes (móvil) */
-.wa-tools{display:flex;flex-direction:column;gap:10px;padding:12px 14px 6px;position:sticky;top:0;z-index:2;background:inherit}
-.wa-search{display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;border-radius:21px;background:#f0f2f5;color:#667781}
-.wa-search svg{width:18px;height:18px;flex:0 0 18px}
-.wa-search input{flex:1;min-width:0;border:0!important;outline:0;background:transparent!important;font:inherit;font-size:15px;color:#111b21;padding:0!important;box-shadow:none!important;height:auto!important;-webkit-appearance:none;appearance:none}
-.wa-search input::-webkit-search-cancel-button{display:none}
-.wa-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
-.wa-chips::-webkit-scrollbar{display:none}
-.wa-chip{flex:0 0 auto;height:34px;padding:0 14px;border-radius:17px;border:0;background:#f0f2f5;color:#54656f;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background-color .15s ease,color .15s ease}
-.wa-chip.on{background:#ffe8d4;color:#b4520a}
-.wa-chip:active{transform:scale(.96)}
+/* v184 · Crew y Office usan el mismo formato de chat que NOVA Clientes (lista en tarjeta, filas amplias) */
 @media (max-width:760px){
- #employee-content>.section-title{margin:0 2px 4px!important}
- #employee-content .wa-split{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;margin:0 -14px}
- #employee-content .wa-split .wa-chatlist{background:transparent}
- .wa-tools{background:transparent;position:static;padding:4px 16px 8px}
- #employee-content .wa-split,#employee-content .wa-split .wa-chatlist,#employee-content .wa-split #emp-chatlist{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
- .wa-search{background:#fff;box-shadow:0 1px 2px rgba(17,27,33,.06);height:44px}
- .wa-chip{background:#fff;box-shadow:0 1px 2px rgba(17,27,33,.06)}
- .wa-chip.on{background:#ffe8d4;box-shadow:none}
- .wa-li{min-height:76px;padding:10px 16px;gap:14px;background:transparent}
- .wa-li::after{left:82px;right:16px;border-color:#e6e8eb}
- .wa-li:last-child::after{display:none}
- .wa-li.on{background:transparent}
- .wa-li:hover{background:transparent}
- .wa-li:active{background:rgba(17,27,33,.05);transform:none}
- .wa-li .wa-av{width:54px;height:54px;font-size:17px}
- .wa-li .wa-av.box-groups svg{width:24px;height:24px}
- .wa-li-main b{font-size:16.5px;font-weight:600;color:#111b21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .wa-li-main small{font-size:14.5px;margin-top:3px}
- .wa-li-meta{align-self:stretch;padding:4px 0;align-content:space-between}
- .wa-li-meta small{font-size:12px}
- .wa-li-meta b{min-width:22px;height:22px;font-size:12px}
- .wa-li-empty{text-align:center;padding:40px 20px}
+ #employee-content>.section-title:has(+.wa-split){margin-bottom:10px!important}
+ #employee-content .wa-split.cl-split{margin:0!important}
+ .cl-split .wa-li{min-height:72px}
+}
+/* v184 · Office en móvil: la lista de chats con el mismo aspecto que NOVA Clientes */
+@media (max-width:760px){
+ #content .thread{min-height:72px;padding:10px 14px!important;gap:14px!important;align-items:center}
+ #content .thread .avatar-sm{width:50px!important;height:50px!important;flex:0 0 50px;border-radius:50%!important;font-size:16px!important;font-weight:800;color:#fff!important;background:linear-gradient(145deg,#ff9a3d,#ff7f1f)!important;display:grid;place-items:center}
+ #content .thread .grow strong{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+ #content .thread .grow small{font-size:14px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+ #content .thread.selected{background:#fff4ea}
+ #content .thread:active{background:rgba(17,27,33,.05)}
 }
