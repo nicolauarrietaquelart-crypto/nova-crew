@@ -1,9 +1,10 @@
 /* NOVA Crew · service worker para notificaciones del sistema (móvil y ordenador). */
-self.addEventListener('install',()=>self.skipWaiting());
+/* v183 · al instalarse guarda ya las páginas de NOVA, para que todas se abran sin conexión aunque no se hayan visitado. */
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil((async()=>{try{const c=await caches.open('nova-shell-v1');await Promise.all(['/','/empleado','/entrar','/cliente'].map(async p=>{try{const r=await fetch(p,{credentials:'same-origin',cache:'no-store'});if(!r.ok||r.redirected)return;const html=await r.clone().text();await c.put(new Request(self.location.origin+p),r);for(const m of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)){try{if(await c.match(new Request(self.location.origin+m[1])))continue;const a=await fetch(m[1],{credentials:'same-origin'});if(a.ok)await c.put(new Request(self.location.origin+m[1]),a);}catch{}}}catch{}}));}catch{}})());});
 /* v103 · NOVA abre rápido: la app (páginas y archivos) se guarda en el dispositivo.
    Archivos con versión (?v=): se sirven del dispositivo al instante. Páginas: se piden a la red y,
    si en 4 s no llegan (wifi lenta o bloqueada), se abre la última copia guardada. La API nunca se guarda. */
-const SHELL='nova-shell-v1';/* v182 */
+const SHELL='nova-shell-v1';/* v183 */
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('nova-shell-')&&k!==SHELL)await caches.delete(k);await self.clients.claim();})()));
 const timeout=(p,ms)=>new Promise((ok,ko)=>{const t=setTimeout(()=>ko(new Error('timeout')),ms);p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);ko(e)});});
 async function putShell(req,res){try{if(!res||!res.ok||res.type==='opaque')return;const c=await caches.open(SHELL);const u=new URL(req.url);
@@ -24,13 +25,16 @@ self.addEventListener('fetch',e=>{
   if(req.mode==='navigate'){
     /* v147 · apertura instantánea: si la página ya está en el dispositivo se abre al momento y se actualiza
        por detrás (la próxima vez se abre la nueva). Si no está, se pide a la red. */
+    /* v183 · con conexión se pide siempre la última versión (máx. 3,5 s): así una actualización llega a la primera.
+       Sin conexión (o red que no responde) se abre la copia guardada. /empleado y /empleado.html (y / con /index.html) valen igual. */
     e.respondWith((async()=>{const key=new Request(u.origin+u.pathname);
-      /* v182 · /empleado y /empleado.html (y / con /index.html) son la misma página: sin conexión vale cualquiera de las dos copias. */
       const alt=u.pathname==='/'?'/index.html':u.pathname==='/index.html'?'/':u.pathname.endsWith('.html')?u.pathname.slice(0,-5):u.pathname+'.html';
-      const c=await caches.match(key)||await caches.match(new Request(u.origin+alt));
+      const cached=async()=>await caches.match(key)||await caches.match(new Request(u.origin+alt));
+      const offline=()=>new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:90vh;margin:0;color:#1d2230;text-align:center"><div><h2>Sin conexión</h2><p>Abre NOVA una vez con internet para poder usarla sin conexión.</p></div>',{status:503,headers:{'content-type':'text/html; charset=utf-8'}});
       const net=fetch(req).then(r=>{if(r&&r.ok&&!r.redirected)putShell(key,r.clone());return r;});
-      if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}
-      try{return await net;}catch{return new Response('Sin conexión',{status:503,headers:{'content-type':'text/plain; charset=utf-8'}});}})());
+      if(self.navigator&&self.navigator.onLine===false){const c=await cached();if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}}
+      try{return await timeout(net,3500);}
+      catch{const c=await cached();if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}try{return await net;}catch{return offline();}}})());
     return;
   }
   if(u.pathname.startsWith('/assets/')||u.pathname.startsWith('/crew-control/')||/\.(png|svg|ico|webmanifest|woff2?)$/.test(u.pathname)){
