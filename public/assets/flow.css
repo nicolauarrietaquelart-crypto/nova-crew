@@ -1859,3 +1859,5 @@ body.is-offline [data-action=confirm],body.is-offline [data-action=open-clock],b
 /* v180 · el nombre y periodo de la liquidación solo salen al imprimir */
 .liq-who .liq-print{display:none}@media print{.liq-who .liq-print{display:block}}
 #page-description:empty{display:none}
+/* v185 · logo NOVA (Penny Wise) */
+.nova-mark img{width:100%;height:100%;display:block;object-fit:contain;border-radius:inherit}
