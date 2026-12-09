@@ -1303,6 +1303,7 @@ function render(){
  ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,profile:profilePage})[page]();
 }
 /* v147 · apertura instantánea: se pinta la última copia guardada en este dispositivo mientras llegan los datos nuevos. */
+let offlineAt=0;
 const snapAny=()=>{try{return JSON.parse(localStorage.getItem('nova-snap-crew')||'null')}catch{return null}};
 const SNAP='nova-snap-crew',snapRead=()=>{try{const x=JSON.parse(localStorage.getItem(SNAP)||'null');return x&&Date.now()-x.at<3*864e5?x.st:null}catch{return null}},snapWrite=st=>{try{localStorage.setItem(SNAP,JSON.stringify({at:Date.now(),st}))}catch{try{localStorage.removeItem(SNAP)}catch{}}};
 let snapBoot=true;
@@ -1539,7 +1540,6 @@ load();
 window.addEventListener('nova-open-chat',()=>{if(state.user)load();});
 window.addEventListener('nova-go',()=>{if(state.user)load();});
 /* v175 · modo sin conexión: se ve lo último guardado (servicios, horarios, coordinación) y se actualiza solo al volver la cobertura. */
-let offlineAt=0;
 function offlineMode(on,at){
  let el=document.getElementById('nova-offline');
  if(!on){if(el)el.remove();document.body.classList.remove('is-offline');return;}

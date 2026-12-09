@@ -1,5 +1,10 @@
 /* v147 · al pasar por la pantalla de entrada (salir, sesión caducada u otra cuenta) se borran las copias guardadas de NOVA. */
-try{['nova-snap-office','nova-snap-crew','nova-snap-cliente'].forEach(k=>localStorage.removeItem(k));}catch{}
+/* v182 · las copias guardadas (modo sin conexión) solo se borran al cerrar sesión, al entrar otra persona
+   o si el servidor confirma que la sesión ya no vale. Sin conexión, se abre la app con lo último guardado. */
+const SNAPS=['nova-snap-office','nova-snap-crew','nova-snap-cliente'],clearSnaps=()=>{try{SNAPS.forEach(k=>localStorage.removeItem(k));}catch{}};
+const offlineApp=()=>{try{for(const [k,u] of [['nova-snap-crew','/empleado'],['nova-snap-office','/'],['nova-snap-cliente','/cliente']])if(localStorage.getItem(k))return u;}catch{}return '';};
+if(new URLSearchParams(location.search).get('out'))clearSnaps();
+else if(navigator.onLine===false&&offlineApp())location.replace(offlineApp());
 /* v132 · Acceso único de NOVA: un solo inicio de sesión para Office, Crew y Clientes.
    Al entrar, cada persona va a su área (gestor → Office, trabajador → Crew, cliente → Clientes).
    ?next=/ruta#hash vuelve a donde estaba (p. ej. un chat abierto desde un aviso) si es de su área. */
@@ -20,7 +25,7 @@ try{['nova-snap-office','nova-snap-crew','nova-snap-cliente'].forEach(k=>localSt
  if(qs.get('expired')){note.textContent='Tu sesión ha caducado o se ha cerrado. Vuelve a entrar.';note.hidden=false;}
  if(qs.get('out')){note.textContent='Has cerrado sesión.';note.hidden=false;}
  try{const u=localStorage.getItem('nova-last-user');if(u)$('#nl-user').value=u;}catch{}
- (async()=>{if(qs.get('out'))return;try{const r=await fetch('/api/office/whoami',{credentials:'same-origin',cache:'no-store'});if(r.ok){const d=await r.json();if(d.user?.role)location.replace(dest(d.user.role));}}catch{}})();
+ (async()=>{if(qs.get('out'))return;try{const r=await fetch('/api/office/whoami',{credentials:'same-origin',cache:'no-store'});if(r.ok){const d=await r.json();if(d.user?.role)location.replace(dest(d.user.role));else clearSnaps();}else if(r.status===401||r.status===403)clearSnaps();}catch{const u=offlineApp();if(u)location.replace(u);else{note.textContent='Sin conexión. Conéctate a internet para entrar.';note.hidden=false;}}})();
  setTimeout(()=>{const u=$('#nl-user');(u.value?$('#nl-pass'):u).focus({preventScroll:true});},120);
  $('#nl-eye').onclick=()=>{const p=$('#nl-pass'),on=p.type==='password';p.type=on?'text':'password';$('#nl-eye').setAttribute('aria-pressed',String(on));$('#nl-eye').setAttribute('aria-label',on?'Ocultar contraseña':'Mostrar contraseña');$('#nl-eye').classList.toggle('on',on);p.focus();};
  $('#nl-user').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#nl-pass').focus();}});
@@ -33,7 +38,7 @@ try{['nova-snap-office','nova-snap-crew','nova-snap-cliente'].forEach(k=>localSt
    const r=await fetch('/api/office/login',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify({username,password})});
    const d=await r.json().catch(()=>({}));
    if(!r.ok||d.ok===false)throw Error(d.error||'No se ha podido entrar.');
-   try{localStorage.setItem('nova-last-user',username);}catch{}
+   try{if(localStorage.getItem('nova-last-user')!==username)clearSnaps();localStorage.setItem('nova-last-user',username);}catch{}
    location.replace(dest(d.user?.role));
   }catch(x){err.textContent=x.message;err.hidden=false;btn.disabled=false;btn.classList.remove('busy');$('#nl-pass').select();}
  };

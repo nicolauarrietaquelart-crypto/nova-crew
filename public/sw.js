@@ -3,7 +3,7 @@ self.addEventListener('install',()=>self.skipWaiting());
 /* v103 · NOVA abre rápido: la app (páginas y archivos) se guarda en el dispositivo.
    Archivos con versión (?v=): se sirven del dispositivo al instante. Páginas: se piden a la red y,
    si en 4 s no llegan (wifi lenta o bloqueada), se abre la última copia guardada. La API nunca se guarda. */
-const SHELL='nova-shell-v1';
+const SHELL='nova-shell-v1';/* v182 */
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('nova-shell-')&&k!==SHELL)await caches.delete(k);await self.clients.claim();})()));
 const timeout=(p,ms)=>new Promise((ok,ko)=>{const t=setTimeout(()=>ko(new Error('timeout')),ms);p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);ko(e)});});
 async function putShell(req,res){try{if(!res||!res.ok||res.type==='opaque')return;const c=await caches.open(SHELL);const u=new URL(req.url);
@@ -24,7 +24,10 @@ self.addEventListener('fetch',e=>{
   if(req.mode==='navigate'){
     /* v147 · apertura instantánea: si la página ya está en el dispositivo se abre al momento y se actualiza
        por detrás (la próxima vez se abre la nueva). Si no está, se pide a la red. */
-    e.respondWith((async()=>{const key=new Request(u.origin+u.pathname);const c=await caches.match(key);
+    e.respondWith((async()=>{const key=new Request(u.origin+u.pathname);
+      /* v182 · /empleado y /empleado.html (y / con /index.html) son la misma página: sin conexión vale cualquiera de las dos copias. */
+      const alt=u.pathname==='/'?'/index.html':u.pathname==='/index.html'?'/':u.pathname.endsWith('.html')?u.pathname.slice(0,-5):u.pathname+'.html';
+      const c=await caches.match(key)||await caches.match(new Request(u.origin+alt));
       const net=fetch(req).then(r=>{if(r&&r.ok&&!r.redirected)putShell(key,r.clone());return r;});
       if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}
       try{return await net;}catch{return new Response('Sin conexión',{status:503,headers:{'content-type':'text/plain; charset=utf-8'}});}})());
