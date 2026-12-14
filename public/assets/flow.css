@@ -1866,3 +1866,55 @@ body.is-offline [data-action=confirm],body.is-offline [data-action=open-clock],b
 html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 a,button,input,select,textarea,label,[role=button],[data-action],[data-page]{touch-action:manipulation}
 @media (max-width:900px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,1em)}}
+
+/* ===== v187 · NOVA Crew: móvil, iPad y ordenador ===== */
+#side-scrim{position:fixed;inset:0;z-index:79;background:rgba(17,19,23,.38);opacity:0;pointer-events:none;transition:opacity .25s ease;-webkit-tap-highlight-color:transparent}
+body.side-open #side-scrim,body.side-dragging #side-scrim{pointer-events:auto}
+body.side-open #side-scrim{opacity:1}
+@media (max-width:1199px){
+ #employee-app .sidebar{z-index:80!important;will-change:transform}
+ body.side-open{overflow:hidden}
+}
+@media (max-width:750px){
+ #employee-app .sidebar.open{box-shadow:0 20px 60px rgba(0,0,0,.22)!important}
+}
+/* iPad (vertical y horizontal): mezcla de móvil y ordenador */
+@media (min-width:751px) and (max-width:1199px){
+ #employee-app .main{margin-left:0!important;padding:16px 24px calc(110px + env(safe-area-inset-bottom))!important;max-width:none!important}
+ #employee-app .sidebar{position:fixed!important;inset:12px auto 12px 12px!important;height:auto!important;width:360px!important;max-width:calc(100vw - 48px)!important;border-radius:26px!important;overflow-y:auto!important;overscroll-behavior:contain;transform:translateX(calc(-100% - 28px))!important;transition:transform .3s cubic-bezier(.2,.8,.2,1)!important;box-shadow:none}
+ #employee-app .sidebar.open{transform:none!important;box-shadow:0 24px 70px rgba(17,19,23,.28)!important}
+ body.side-dragging #employee-app .sidebar{transition:none!important}
+ #employee-app header.top #mobile-menu{display:grid!important;place-items:center;width:46px!important;height:46px!important;border-radius:15px!important;margin-right:6px;flex:0 0 auto}
+ #employee-app header.top{gap:10px}
+ #employee-app .sidebar #employee-nav button{min-height:66px!important;font-size:13px!important}
+ #employee-app .sidebar #employee-nav button .nova-nav-icon{width:30px;height:30px}
+ #employee-app .sidebar #employee-nav button .nova-nav-icon svg{width:17px!important;height:17px!important}
+ /* barra táctil de abajo, flotante */
+ #employee-app .mobile-nav,#mobile-nav{display:grid!important;grid-template-columns:repeat(5,1fr);position:fixed!important;left:50%!important;right:auto!important;bottom:calc(14px + env(safe-area-inset-bottom))!important;transform:translateX(-50%);width:min(600px,calc(100vw - 48px))!important;border-radius:26px!important;border:1px solid rgba(20,22,28,.08)!important;background:rgba(255,255,255,.94)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 14px 40px rgba(17,19,23,.14)!important;padding:8px 8px!important;z-index:60!important}
+ #mobile-nav button{min-height:56px!important;font-size:12px!important}
+ #mobile-nav button svg{width:24px;height:24px}
+ /* contenido: inicio a dos columnas en horizontal, una en vertical */
+ .h-home{max-width:1000px}
+ .h-tile{min-height:92px}
+}
+@media (min-width:1000px) and (max-width:1199px){
+ .h-tiles{grid-template-columns:repeat(2,1fr)}
+}
+/* accesos del Inicio: nunca partir palabras */
+.h-tile>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (min-width:1000px) and (max-width:1320px){
+ .h-tile{flex-direction:column!important;justify-content:center!important;gap:8px!important;min-height:92px!important;padding:12px 6px!important;font-size:13px!important}
+}
+/* iPad: el menú oculto de ordenador no aplica; aquí el menú es deslizable */
+@media (min-width:751px) and (max-width:1199px){
+ html.nova-nav-hidden #employee-app .sidebar{display:flex!important}
+ html.nova-nav-hidden #employee-app main{margin-left:0!important;padding-left:24px!important}
+ html.nova-nav-hidden body:has(#employee-app) .nav-reopen{display:none!important}
+}
+@media (min-width:1200px){#side-scrim{display:none}}
+@media (min-width:751px) and (max-width:1199px){
+ #mobile-nav button{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:16px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#6b7078;font-weight:700;position:relative}
+ #mobile-nav button.active{color:#e76d27!important}
+ #mobile-nav button:active{background:rgba(17,19,23,.05)!important}
+ #employee-app .main{font-size:14px}
+}

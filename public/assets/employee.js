@@ -1508,7 +1508,26 @@ $('#employee-content').addEventListener('input',e=>{
  const field=$('#crew-search');if(field){field.focus();field.setSelectionRange(cursor,cursor)}
 });
 $('#modal-close').onclick=()=>{stopQrCamera();closeClock()};$('#employee-modal').addEventListener('close',()=>{stopQrCamera();stopQrRefresh();$('#employee-modal').classList.remove('clock-dialog','ccm-dialog')});
-$('#mobile-menu').onclick=()=>$('.sidebar').classList.toggle('open');{const sc=$('#side-close');if(sc)sc.onclick=()=>$('.sidebar').classList.remove('open');}
+/* v187 · menú lateral táctil: en móvil y iPad se abre con ☰ o deslizando desde el borde izquierdo y se cierra
+   deslizando a la izquierda o tocando fuera; en ordenador «‹» lo oculta como hasta ahora. */
+{
+ const sb=$('.sidebar'),DESK=()=>innerWidth>=1200;
+ let scrim=document.getElementById('side-scrim');if(!scrim){scrim=document.createElement('div');scrim.id='side-scrim';document.body.appendChild(scrim);}
+ const setOpen=on=>{sb.classList.toggle('open',on);document.body.classList.toggle('side-open',on&&!DESK());sb.style.transform='';sb.style.transition='';scrim.style.opacity='';};
+ $('#mobile-menu').onclick=()=>setOpen(!sb.classList.contains('open'));
+ scrim.onclick=()=>setOpen(false);
+ {const sc=$('#side-close');if(sc)sc.onclick=()=>setOpen(false);}
+ new MutationObserver(()=>{if(!sb.classList.contains('open'))document.body.classList.remove('side-open');else if(!DESK())document.body.classList.add('side-open');}).observe(sb,{attributes:true,attributeFilter:['class']});
+ addEventListener('resize',()=>{if(DESK())setOpen(false);});
+ // Gesto: arrastrar con el dedo, el menú sigue al dedo y al soltar se abre o se cierra.
+ let t=null;
+ document.addEventListener('touchstart',e=>{if(DESK()||document.body.classList.contains('wa-open')||e.touches.length>1)return;const x=e.touches[0].clientX,y=e.touches[0].clientY,open=sb.classList.contains('open');
+  if(open||x<=28)t={x,y,open,w:sb.getBoundingClientRect().width||320,dx:0,lock:null};},{passive:true});
+ document.addEventListener('touchmove',e=>{if(!t)return;const dx=e.touches[0].clientX-t.x,dy=e.touches[0].clientY-t.y;
+  if(t.lock===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;t.lock=Math.abs(dx)>Math.abs(dy)*1.2;if(!t.lock){t=null;return;}}
+  t.dx=dx;const off=t.open?Math.min(0,dx):Math.min(0,-t.w-24+Math.max(0,dx));sb.style.transition='none';sb.style.transform='translateX('+off+'px)';scrim.style.opacity=String(Math.max(0,Math.min(1,1+off/t.w)));if(!t.open)document.body.classList.add('side-dragging');},{passive:true});
+ document.addEventListener('touchend',()=>{if(!t)return;const {dx,open,lock}=t;t=null;document.body.classList.remove('side-dragging');if(!lock){sb.style.transform='';sb.style.transition='';return;}setOpen(open?dx>-70:dx>70);},{passive:true});
+}
 let formDirty=false;
 document.addEventListener('input',e=>{const t=e.target;if(t.closest&&t.closest('form')&&!t.closest('#employee-modal'))formDirty=true},true);
 document.addEventListener('submit',()=>{setTimeout(()=>{formDirty=false},0)},true);

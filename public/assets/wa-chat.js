@@ -205,6 +205,6 @@
 /* v136 · en ordenador, la barra lateral se oculta con el mismo botón redondo «‹» del móvil y vuelve con «›» (se recuerda en este navegador). */
 (()=>{const K='nova-nav-hidden',root=document.documentElement;try{if(localStorage.getItem(K)==='1')root.classList.add(K);}catch{}
  const set=h=>{root.classList.toggle(K,h);try{localStorage.setItem(K,h?'1':'0');}catch{}window.dispatchEvent(new Event('resize'));};
- document.addEventListener('click',e=>{const b=e.target.closest('.side-close');if(!b||innerWidth<901)return;e.preventDefault();e.stopImmediatePropagation();set(true);},true);
+ document.addEventListener('click',e=>{const b=e.target.closest('.side-close');if(!b||innerWidth<(document.getElementById('employee-app')?1200:901))return;e.preventDefault();e.stopImmediatePropagation();set(true);},true);
  const go=()=>{if(document.querySelector('.nav-reopen'))return;const r=document.createElement('button');r.type='button';r.className='nav-reopen';r.setAttribute('aria-label','Mostrar menú');r.title='Mostrar menú';r.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';r.onclick=()=>set(false);document.body.appendChild(r);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();
