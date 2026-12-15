@@ -10,6 +10,17 @@ const timeout=(p,ms)=>new Promise((ok,ko)=>{const t=setTimeout(()=>ko(new Error(
 async function putShell(req,res){try{if(!res||!res.ok||res.type==='opaque')return;const c=await caches.open(SHELL);const u=new URL(req.url);
   if(u.searchParams.has('v')){for(const k of await c.keys()){const ku=new URL(k.url);if(ku.pathname===u.pathname&&ku.search!==u.search)await c.delete(k);}}
   await c.put(req,res);}catch{}}
+const META='nova-meta',APP_PATHS={'/empleado':'/empleado','/empleado.html':'/empleado','/cliente':'/cliente','/cliente.html':'/cliente','/':'/','/index.html':'/'};
+async function lastApp(){try{const r=await (await caches.open(META)).match('/__last-app');return r?(await r.text()):'';}catch{return '';}}
+function pageFlow(e,req,u,ap){return (async()=>{const key=new Request(u.origin+u.pathname);
+      const alt=u.pathname==='/'?'/index.html':u.pathname==='/index.html'?'/':u.pathname.endsWith('.html')?u.pathname.slice(0,-5):u.pathname+'.html';
+      const cached=async()=>await caches.match(key)||await caches.match(new Request(u.origin+alt));
+      const offline=()=>new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:90vh;margin:0;color:#1d2230;text-align:center"><div><h2>Sin conexión</h2><p>Abre NOVA una vez con internet para poder usarla sin conexión.</p></div>',{status:503,headers:{'content-type':'text/html; charset=utf-8'}});
+      const net=fetch(req).then(r=>{if(r&&r.ok&&!r.redirected){putShell(key,r.clone());if(ap)e.waitUntil(setLastApp(ap));}return r;});
+      if(self.navigator&&self.navigator.onLine===false){const c=await cached();if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}}
+      try{return await timeout(net,3500);}
+      catch{const c=await cached();if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}try{return await net;}catch{return offline();}}})();}
+async function setLastApp(p){try{const c=await caches.open(META);if(p)await c.put('/__last-app',new Response(p));else await c.delete('/__last-app');}catch{}}
 self.addEventListener('fetch',e=>{
   const req=e.request;if(req.method!=='GET')return;
   const u=new URL(req.url);if(u.origin!==self.location.origin)return;
@@ -22,19 +33,21 @@ self.addEventListener('fetch',e=>{
       catch{const c=await caches.match(key);if(c)return c;return new Response('Sin conexión',{status:503,headers:{'content-type':'text/plain; charset=utf-8'}});}})());
     return;
   }
+  /* v198 · abrir NOVA sin pasar por el inicio de sesión: el iPhone abre la app en /entrar (la página desde la que se instaló).
+     Si la última vez se entró en una app (Crew, Office o Clientes) y no se ha cerrado sesión, se va directo a ella sin pintar el login.
+     Si la sesión ya no vale, la app vuelve a /entrar?next=… y entonces sí se muestra. */
+  if(req.mode==='navigate'&&(u.pathname==='/entrar'||u.pathname==='/entrar.html')){
+    if(u.search){e.waitUntil(setLastApp(''));}
+    else{e.respondWith((async()=>{const to=await lastApp();if(to)return Response.redirect(u.origin+to,302);return pageFlow(e,req,u);})());return;}
+  }
   if(req.mode==='navigate'){
+    const ap=APP_PATHS[u.pathname];
+    if(ap){e.respondWith(pageFlow(e,req,u,ap));return;}
     /* v147 · apertura instantánea: si la página ya está en el dispositivo se abre al momento y se actualiza
        por detrás (la próxima vez se abre la nueva). Si no está, se pide a la red. */
     /* v183 · con conexión se pide siempre la última versión (máx. 3,5 s): así una actualización llega a la primera.
        Sin conexión (o red que no responde) se abre la copia guardada. /empleado y /empleado.html (y / con /index.html) valen igual. */
-    e.respondWith((async()=>{const key=new Request(u.origin+u.pathname);
-      const alt=u.pathname==='/'?'/index.html':u.pathname==='/index.html'?'/':u.pathname.endsWith('.html')?u.pathname.slice(0,-5):u.pathname+'.html';
-      const cached=async()=>await caches.match(key)||await caches.match(new Request(u.origin+alt));
-      const offline=()=>new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:90vh;margin:0;color:#1d2230;text-align:center"><div><h2>Sin conexión</h2><p>Abre NOVA una vez con internet para poder usarla sin conexión.</p></div>',{status:503,headers:{'content-type':'text/html; charset=utf-8'}});
-      const net=fetch(req).then(r=>{if(r&&r.ok&&!r.redirected)putShell(key,r.clone());return r;});
-      if(self.navigator&&self.navigator.onLine===false){const c=await cached();if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}}
-      try{return await timeout(net,3500);}
-      catch{const c=await cached();if(c){e.waitUntil(net.then(()=>{},()=>{}));return c;}try{return await net;}catch{return offline();}}})());
+    e.respondWith(pageFlow(e,req,u,''));
     return;
   }
   if(u.pathname.startsWith('/assets/')||u.pathname.startsWith('/crew-control/')||/\.(png|svg|ico|webmanifest|woff2?)$/.test(u.pathname)){
