@@ -93,7 +93,7 @@
   });}
   /* v137 · como WhatsApp: deslizar a la derecha (táctil) o botón derecho / mantener pulsado → Responder, Copiar, Eliminar. */
   if(body&&form&&!body.dataset.ctxWired){body.dataset.ctxWired='1';
-   const setReply=b=>{if(!b||!b.dataset.mid)return;form.dataset.replyId=b.dataset.mid;let bar=form.querySelector('.wa-replybar');if(!bar){bar=document.createElement('div');bar.className='wa-replybar';form.prepend(bar);}bar.innerHTML='<div class="wa-rb-in"><b>'+esc(b.dataset.ra||screen.querySelector('.wa-title b')?.textContent||'')+'</b><span>'+esc(b.dataset.rt||'')+'</span></div><button type="button" class="wa-rb-x" aria-label="Cancelar respuesta">×</button>';bar.querySelector('.wa-rb-x').onclick=()=>clearReply(form);form.classList.add('replying');ta&&ta.focus();};
+   const setReply=b=>{if(!b||!b.dataset.mid)return;form.dataset.replyId=b.dataset.mid;let bar=form.querySelector('.wa-replybar');if(!bar){bar=document.createElement('div');bar.className='wa-replybar';form.prepend(bar);}bar.innerHTML='<div class="wa-rb-in"><b>'+esc(b.dataset.ra||screen.querySelector('.wa-title b')?.textContent||'')+'</b><span>'+esc(b.dataset.rt||'')+'</span></div><button type="button" class="wa-rb-x" aria-label="Cancelar respuesta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>';bar.querySelector('.wa-rb-x').onclick=()=>clearReply(form);form.classList.add('replying');ta&&ta.focus();};
    const del=async b=>{if(!onDelete||!b.dataset.candel)return;if(!confirm('¿Borrar este mensaje para todos?'))return;try{await onDelete(b.dataset.mid);}catch(x){flash(body,x.message||'No se pudo borrar.',true);}};
    const menu=(b,x,y)=>{closeMenu();const m=document.createElement('div');m.className='wa-ctx';const items=[['reply','Responder',REPLY_IC]];if(b.dataset.rt&&!/^(🎤|📷|🎬|📎)/.test(b.dataset.rt))items.push(['copy','Copiar',COPY_IC]);if(onDelete&&b.dataset.candel)items.push(['del','Eliminar',TRASH]);
     m.innerHTML=items.map(([k,l,ic])=>'<button type="button" data-k="'+k+'" class="'+(k==='del'?'bad':'')+'">'+ic+'<span>'+l+'</span></button>').join('');document.body.appendChild(m);b.classList.add('ctx-on');
@@ -103,8 +103,8 @@
    body.addEventListener('click',e=>{const q=e.target.closest('.wa-quote[data-goto]');if(q){const t=body.querySelector('.wa-b[data-mid="'+CSS.escape(q.dataset.goto)+'"]');if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('wa-flash');setTimeout(()=>t.classList.remove('wa-flash'),1600);}}});
    let st=null;
    body.addEventListener('touchstart',e=>{const b=e.target.closest('.wa-b[data-mid]');if(!b||e.touches.length>1)return;const t=e.touches[0];st={b,x:t.clientX,y:t.clientY,dx:0,swipe:false,lp:setTimeout(()=>{if(st&&!st.swipe&&Math.abs(st.dx)<8){st.done=true;try{navigator.vibrate&&navigator.vibrate(15)}catch{}menu(b,t.clientX-60,t.clientY-20);}},480)};},{passive:true});
-   body.addEventListener('touchmove',e=>{if(!st)return;const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;st.dx=dx;if(!st.swipe&&(Math.abs(dy)>10||Math.abs(dx)>10))clearTimeout(st.lp);if(!st.swipe&&dx>12&&Math.abs(dx)>Math.abs(dy)*1.4)st.swipe=true;if(st.swipe){e.preventDefault();const d=Math.max(0,Math.min(dx,90));st.b.style.transform='translateX('+d+'px)';st.b.classList.toggle('wa-swipe-ok',d>=60);}},{passive:false});
-   const end=e=>{if(!st)return;clearTimeout(st.lp);const {b,swipe,dx,done}=st;st=null;if(done&&e.cancelable)e.preventDefault();if(swipe){b.style.transition='transform .18s';b.style.transform='';setTimeout(()=>{b.style.transition='';b.classList.remove('wa-swipe-ok');},200);if(dx>=60){try{navigator.vibrate&&navigator.vibrate(10)}catch{}setReply(b);}}};
+   body.addEventListener('touchmove',e=>{if(!st)return;const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;st.dx=dx;if(!st.swipe&&(Math.abs(dy)>10||Math.abs(dx)>10))clearTimeout(st.lp);if(!st.swipe&&dx>12&&Math.abs(dx)>Math.abs(dy)*1.4)st.swipe=true;if(st.swipe){e.preventDefault();const d=Math.max(0,Math.min(dx,90));st.b.style.transform='translateX('+d+'px)';const ok=d>=60;if(ok&&!st.b.classList.contains('wa-swipe-ok')){try{navigator.vibrate&&navigator.vibrate(8)}catch{}}st.b.classList.toggle('wa-swipe-ok',ok);const row=st.b.closest('.wa-row')||st.b.parentElement;let ic=row.querySelector('.wa-swipe-ic');if(!ic){ic=document.createElement('span');ic.className='wa-swipe-ic';ic.innerHTML=REPLY_IC;row.prepend(ic);}ic.style.opacity=String(Math.min(1,d/60));ic.style.transform='translateY(-50%) scale('+(0.5+Math.min(1,d/60)*0.5)+')';ic.classList.toggle('ok',ok);}},{passive:false});
+   const end=e=>{if(!st)return;clearTimeout(st.lp);const {b,swipe,dx,done}=st;st=null;if(done&&e.cancelable)e.preventDefault();if(swipe){b.style.transition='transform .22s cubic-bezier(.2,.9,.3,1.2)';b.style.transform='';{const ic=(b.closest('.wa-row')||b.parentElement).querySelector('.wa-swipe-ic');if(ic){ic.style.transition='opacity .2s,transform .2s';ic.style.opacity='0';setTimeout(()=>ic.remove(),220);}}setTimeout(()=>{b.style.transition='';b.classList.remove('wa-swipe-ok');},200);if(dx>=60){try{navigator.vibrate&&navigator.vibrate(10)}catch{}setReply(b);}}};
    body.addEventListener('touchend',end);body.addEventListener('touchcancel',end);
   }
   if(ta){
@@ -122,8 +122,8 @@
   /* En el móvil, con el teclado abierto, la conversación se ajusta al hueco visible (como WhatsApp). */
   if(vvFn&&window.visualViewport){visualViewport.removeEventListener('resize',vvFn);visualViewport.removeEventListener('scroll',vvFn);}
   if(window.visualViewport){
-   vvFn=()=>{if(!document.body.contains(screen)||!mq.matches){screen.style.height='';screen.style.top='';screen.style.bottom='';return;}const kb=window.innerHeight-visualViewport.height>120;if(kb){screen.style.height=visualViewport.height+'px';screen.style.top=visualViewport.offsetTop+'px';screen.style.bottom='auto';toBottom();}else{screen.style.height='';screen.style.top='';screen.style.bottom='';}};
-   visualViewport.addEventListener('resize',vvFn);visualViewport.addEventListener('scroll',vvFn);vvFn();
+   vvFn=()=>{if(!document.body.contains(screen)||!mq.matches){screen.style.height='';screen.style.top='';screen.style.bottom='';return;}const kb=window.innerHeight-visualViewport.height>120;screen.classList.toggle('wa-kb',kb);if(kb){/* v191 · iPhone desplaza la página al abrir el teclado: se deshace para que la cabecera del chat siga visible */if(window.scrollY||document.documentElement.scrollTop){window.scrollTo(0,0);}screen.style.height=visualViewport.height+'px';screen.style.top=visualViewport.offsetTop+'px';screen.style.bottom='auto';toBottom();}else{screen.style.height='';screen.style.top='';screen.style.bottom='';}};
+   visualViewport.addEventListener('resize',vvFn);visualViewport.addEventListener('scroll',vvFn);vvFn();if(ta){ta.addEventListener('focus',()=>{[60,250,500,800].forEach(ms=>setTimeout(()=>vvFn&&vvFn(),ms));});ta.addEventListener('blur',()=>setTimeout(()=>vvFn&&vvFn(),300));}
   }
   document.querySelectorAll('.wa-unclip').forEach(x=>x.classList.remove('wa-unclip'));
   for(let a=screen.parentElement;a&&a!==document.body;a=a.parentElement)a.classList.add('wa-unclip');
@@ -208,3 +208,48 @@
  document.addEventListener('click',e=>{const b=e.target.closest('.side-close');if(!b||innerWidth<(document.getElementById('employee-app')?1200:901))return;e.preventDefault();e.stopImmediatePropagation();set(true);},true);
  const go=()=>{if(document.querySelector('.nav-reopen'))return;const r=document.createElement('button');r.type='button';r.className='nav-reopen';r.setAttribute('aria-label','Mostrar menú');r.title='Mostrar menú';r.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';r.onclick=()=>set(false);document.body.appendChild(r);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();})();
+/* v191 · Visor de fotos estilo WhatsApp: fondo negro dentro de la app (no abre pestaña),
+   zoom con dos dedos o doble toque, deslizar abajo para cerrar y a los lados para pasar de foto. */
+(()=>{
+ const X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+ const DL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ let V=null;
+ function open(a){
+  const list=[...(a.closest('.wa-body')||document).querySelectorAll('a.wa-img')];let i=Math.max(0,list.indexOf(a));
+  const from=a.querySelector('img')?.getBoundingClientRect();
+  const v=document.createElement('div');v.className='wa-viewer';v.setAttribute('role','dialog');v.setAttribute('aria-label','Foto');
+  v.innerHTML='<div class="wv-bg"></div><div class="wv-top"><button type="button" class="wv-btn wv-x" aria-label="Cerrar">'+X+'</button><span class="wv-n"></span><a class="wv-btn wv-dl" aria-label="Descargar" download>'+DL+'</a></div><div class="wv-stage"><img alt="Foto" draggable="false"></div>';
+  document.body.appendChild(v);V=v;document.documentElement.classList.add('wv-open');
+  const img=v.querySelector('img'),bg=v.querySelector('.wv-bg'),n=v.querySelector('.wv-n'),dl=v.querySelector('.wv-dl');
+  let s=1,tx=0,ty=0;const apply=(anim)=>{img.style.transition=anim?'transform .25s cubic-bezier(.2,.8,.2,1)':'none';img.style.transform='translate('+tx+'px,'+ty+'px) scale('+s+')';};
+  const show=(k,dir)=>{i=(k+list.length)%list.length;const u=list[i].getAttribute('href');img.src=u;dl.href=u;n.textContent=list.length>1?(i+1)+' / '+list.length:'';s=1;tx=0;ty=0;
+   if(dir){img.style.transition='none';img.style.transform='translateX('+(dir*60)+'px)';img.style.opacity='0';requestAnimationFrame(()=>{img.style.transition='transform .25s ease,opacity .2s ease';img.style.transform='none';img.style.opacity='1';});}};
+  show(i,0);
+  if(from&&from.width){const r=v.querySelector('.wv-stage').getBoundingClientRect();const sc=Math.min(from.width/r.width,from.height/r.height)||.3;img.style.transition='none';img.style.transform='translate('+(from.left+from.width/2-r.width/2)+'px,'+(from.top+from.height/2-r.top-r.height/2)+'px) scale('+sc+')';bg.style.opacity='0';requestAnimationFrame(()=>requestAnimationFrame(()=>{apply(true);bg.style.transition='opacity .25s';bg.style.opacity='1';}));}
+  const close=()=>{if(!V)return;V=null;bg.style.transition='opacity .2s';bg.style.opacity='0';img.style.transition='transform .2s ease,opacity .2s ease';img.style.opacity='0';img.style.transform='translate('+tx+'px,'+(ty+80)+'px) scale('+Math.max(.6,s*.85)+')';v.querySelector('.wv-top').style.opacity='0';setTimeout(()=>{v.remove();document.documentElement.classList.remove('wv-open');},200);};
+  v.querySelector('.wv-x').onclick=close;
+  const onKey=e=>{if(!V){removeEventListener('keydown',onKey);return;}if(e.key==='Escape')close();if(e.key==='ArrowRight'&&list.length>1)show(i+1,1);if(e.key==='ArrowLeft'&&list.length>1)show(i-1,-1);};addEventListener('keydown',onKey);
+  // gestos
+  let g=null,lastTap=0;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  v.addEventListener('touchstart',e=>{if(e.target.closest('.wv-top'))return;const t=e.touches;
+   if(t.length===2){g={pinch:true,d:dist(t),s0:s};return;}
+   const now=Date.now();if(now-lastTap<280){lastTap=0;if(s>1){s=1;tx=0;ty=0;}else{s=2.5;const r=img.getBoundingClientRect();tx=(r.left+r.width/2-t[0].clientX)*1.5;ty=(r.top+r.height/2-t[0].clientY)*1.5;}apply(true);g=null;return;}lastTap=now;
+   g={x:t[0].clientX,y:t[0].clientY,tx0:tx,ty0:ty,dx:0,dy:0,mode:null};},{passive:true});
+  v.addEventListener('touchmove',e=>{if(!g)return;e.preventDefault();const t=e.touches;
+   if(g.pinch&&t.length===2){s=Math.max(1,Math.min(5,g.s0*dist(t)/g.d));apply(false);return;}
+   const dx=t[0].clientX-g.x,dy=t[0].clientY-g.y;g.dx=dx;g.dy=dy;
+   if(s>1){tx=g.tx0+dx;ty=g.ty0+dy;apply(false);return;}
+   if(!g.mode){if(Math.abs(dx)<6&&Math.abs(dy)<6)return;g.mode=Math.abs(dy)>Math.abs(dx)?'v':'h';}
+   if(g.mode==='v'){ty=Math.max(0,dy);img.style.transition='none';img.style.transform='translateY('+ty+'px) scale('+(1-Math.min(.25,ty/1200))+')';bg.style.transition='none';bg.style.opacity=String(Math.max(.2,1-ty/400));}
+   else if(list.length>1){img.style.transition='none';img.style.transform='translateX('+dx+'px)';}},{passive:false});
+  v.addEventListener('touchend',()=>{if(!g)return;const k=g;g=null;if(k.pinch){if(s<1.05){s=1;tx=0;ty=0;apply(true);}return;}
+   if(s>1)return;
+   if(k.mode==='v'){if(k.dy>110)close();else{ty=0;apply(true);bg.style.transition='opacity .2s';bg.style.opacity='1';}return;}
+   if(k.mode==='h'&&list.length>1&&Math.abs(k.dx)>70){show(i+(k.dx<0?1:-1),k.dx<0?1:-1);return;}
+   tx=0;ty=0;apply(true);
+   if(!k.mode&&Math.abs(k.dx)<6&&Math.abs(k.dy)<6)setTimeout(()=>{if(Date.now()-lastTap>=270&&V)v.classList.toggle('wv-ui-off');},290);},{passive:true});
+  v.addEventListener('click',e=>{if(e.target===v.querySelector('.wv-stage')&&!('ontouchstart' in window))close();});
+ }
+ document.addEventListener('click',e=>{const a=e.target.closest('a.wa-img');if(!a||e.metaKey||e.ctrlKey)return;e.preventDefault();open(a);},true);
+})();

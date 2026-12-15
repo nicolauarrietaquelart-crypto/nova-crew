@@ -1573,6 +1573,8 @@ if(navigator.onLine===false)document.addEventListener('DOMContentLoaded',()=>{if
 
 /* v190 · tirar hacia abajo para actualizar */
 window.addEventListener('nova:refresh',e=>{Promise.resolve().then(()=>load()).catch(()=>{}).finally(()=>e.detail&&e.detail.done&&e.detail.done());});
+/* v191 · cabecera con sombra al desplazar */
+addEventListener('scroll',()=>document.body.classList.toggle('emp-scrolled',(window.scrollY||document.documentElement.scrollTop)>6),{passive:true});
 })();
 
 

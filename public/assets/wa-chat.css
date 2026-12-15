@@ -332,3 +332,32 @@ html.nova-native #nova-np,html.nova-native .install-banner,html.nova-native .nb-
  #content .thread.selected{background:#fff4ea}
  #content .thread:active{background:rgba(17,27,33,.05)}
 }
+/* v191 · chat más táctil */
+.wa-rb-x{display:grid;place-items:center;width:34px!important;height:34px!important;border-radius:50%!important;background:#f0f2f5!important;color:#54656f;padding:0}
+.wa-rb-x svg{width:16px;height:16px}
+.wa-rb-x:active{transform:scale(.9);background:#e4e7eb!important}
+.wa-row{position:relative}
+.wa-swipe-ic{position:absolute;left:6px;top:50%;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.95);color:#667781;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.12);opacity:0;pointer-events:none;z-index:0}
+.wa-swipe-ic svg{width:17px;height:17px}
+.wa-swipe-ic.ok{color:#ff7f1f}
+.wa-b{position:relative;z-index:1}
+.wa-kb .wa-compose,.wa-full.wa-kb .wa-compose,.wa-view .wa-kb .wa-compose{padding-bottom:8px!important}
+.wa-kb .wa-readonly{padding-bottom:14px!important}
+@media (hover:none){
+ .wa-b{transition:transform .12s ease,box-shadow .15s ease}
+ .wa-b.ctx-on{transform:scale(1.02);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+ .wa-send:active,.wa-attach:active,.wa-back:active{transform:scale(.88)}
+ .wa-ctx button{min-height:50px}
+}
+/* v191 · visor de fotos */
+.wa-viewer{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none}
+.wv-bg{position:absolute;inset:0;background:#000}
+.wv-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:linear-gradient(rgba(0,0,0,.55),transparent);color:#fff;transition:opacity .2s}
+.wa-viewer.wv-ui-off .wv-top{opacity:0;pointer-events:none}
+.wv-btn{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wv-btn svg{width:22px;height:22px}
+.wv-btn:active{transform:scale(.9);background:rgba(255,255,255,.22)}
+.wv-n{font-size:14px;font-weight:700;opacity:.85}
+.wv-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:1}
+.wv-stage img{max-width:100%;max-height:100%;object-fit:contain;will-change:transform;transform-origin:center}
+html.wv-open,html.wv-open body{overflow:hidden!important}
