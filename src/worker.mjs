@@ -302,6 +302,13 @@ export default {
       if(env.ENABLE_LEGACY_DEMO!=='true')return bad('El acceso de demostración está desactivado. Accede al nuevo portal NOVA Crew.',410);
       if(!env.NOVA_STATE)return bad('Almacenamiento no configurado.',503);
       response=await env.NOVA_STATE.get(env.NOVA_STATE.idFromName('nova-crew-v14-demo-shared')).fetch(request);
+    }else if(request.method==='GET'&&(url.pathname==='/entrar'||url.pathname==='/entrar.html')&&!url.search&&env.OFFICE_STATE&&/__Host-nova_session=/.test(request.headers.get('cookie')||'')){
+      /* v196 · con la sesión abierta, abrir NOVA (o su pantalla de entrada) lleva directo a la app, sin pasar por el inicio de sesión */
+      let to='';
+      try{const who=await env.OFFICE_STATE.get(env.OFFICE_STATE.idFromName('nova-office-production-v1')).fetch(new Request(new URL('/api/office/whoami',url),{headers:{cookie:request.headers.get('cookie')||'','x-nova-version':NOVA_VERSION}}));
+        if(who.ok){const d=await who.json();to={manager:'/',coordinator:'/',worker:'/empleado',client:'/cliente'}[d?.user?.role]||'';}}catch{}
+      if(to)return new Response(null,{status:302,headers:{location:to,'cache-control':'no-store','x-content-type-options':'nosniff'}});
+      response=await env.ASSETS.fetch(request);
     }else{
       response=await env.ASSETS.fetch(request);
     }

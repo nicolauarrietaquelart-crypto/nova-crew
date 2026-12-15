@@ -12,8 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/assets/login.css?v=7a1e5b6abe">
 <script src="/assets/app-native.js?v=6356431232" defer></script>
-<script>/* v195 · si la sesión sigue abierta (hay copia guardada de una app) se entra directo, sin ver el inicio de sesión */
-(function(){try{var q=location.search;if(/[?&](out|next|expired)=/.test(q))return;var m=[['nova-snap-crew','/empleado'],['nova-snap-office','/'],['nova-snap-cliente','/cliente']];for(var i=0;i<m.length;i++)if(localStorage.getItem(m[i][0])){document.documentElement.className+=' nl-boot';location.replace(m[i][1]);return;}document.documentElement.className+=' nl-boot nl-check';}catch(e){}})();</script>
+<script src="/assets/login-boot.js"></script>
 <style>html.nl-boot .nl-card,html.nl-boot .nl-brand{opacity:0;pointer-events:none}html .nl-card{transition:opacity .25s}</style>
 </head>
 <body>

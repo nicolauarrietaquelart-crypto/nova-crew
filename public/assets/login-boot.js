@@ -1,0 +1,2 @@
+/* v196 · si la sesión sigue abierta (hay copia guardada de una app) se entra directo, sin ver el inicio de sesión */
+(function(){try{var q=location.search;if(/[?&](out|next|expired)=/.test(q))return;var m=[['nova-snap-crew','/empleado'],['nova-snap-office','/'],['nova-snap-cliente','/cliente']];for(var i=0;i<m.length;i++)if(localStorage.getItem(m[i][0])){document.documentElement.className+=' nl-boot';location.replace(m[i][1]);return;}document.documentElement.className+=' nl-boot nl-check';}catch(e){}})();
