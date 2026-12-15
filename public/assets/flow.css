@@ -2115,3 +2115,11 @@ body.side-open #side-scrim{opacity:1}
  #service-wizard-form .sf-sumbox .btn.primary{grid-column:1/-1;min-height:52px;border-radius:15px;font-size:15px;margin:2px 0 0}
  #service-wizard-form .sf-sumbox .btn:not(.primary){display:none}
 }
+/* v194 · panel de notificaciones en móvil: a todo el ancho, nunca se sale de la pantalla */
+@media(max-width:700px){
+ #emp-bell-panel.emp-bell-panel{left:10px !important;right:10px !important;width:auto !important;max-width:none !important;top:calc(env(safe-area-inset-top,0px) + 68px) !important;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 90px) !important;translate:none !important;margin:0 !important;border-radius:22px !important;padding:12px !important}
+ #emp-bell-panel .ebp-head{flex-wrap:nowrap}
+ #emp-bell-panel .ebp-head>b{font-size:18px;white-space:nowrap}
+ #emp-bell-panel .nb-clear{white-space:nowrap;min-height:38px}
+ #emp-bell-panel .ebp-test{flex-direction:row !important;align-items:center;gap:10px}
+}

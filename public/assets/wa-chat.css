@@ -400,3 +400,21 @@ html.wv-open,html.wv-open body{overflow:hidden!important}
 .wa-screen .wa-unread{background:transparent}
 /* v193 · fondo que se aclara al deslizar para volver */
 .wa-swipe-dim{position:fixed;inset:0;background:#000;opacity:.28;z-index:999;pointer-events:none}
+
+/* v194 · reproductor de audio */
+.wa-audio{display:flex !important;align-items:center;gap:10px;min-width:236px;max-width:300px;margin:2px 0 4px;padding:2px 0}
+.wa-audio audio{display:none !important}
+.wa-play{flex:none;width:42px;height:42px;border-radius:50%;border:0;display:grid;place-items:center;background:#f47a35;color:#fff;box-shadow:0 3px 10px rgba(244,122,53,.35);cursor:pointer;transition:transform .12s;-webkit-tap-highlight-color:transparent}
+.wa-play:active{transform:scale(.92)}
+.wa-play svg{width:20px;height:20px;fill:currentColor}
+.wa-play .pa,.wa-audio.playing .wa-play .pl{display:none}
+.wa-audio.playing .wa-play .pa{display:block}
+.wa-play .pl{margin-left:2px}
+.wa-wave{flex:1;display:flex;align-items:center;gap:2px;height:30px;min-width:0;cursor:pointer;touch-action:none}
+.wa-wave i{flex:1;min-width:2px;border-radius:2px;background:rgba(60,64,72,.25);transition:background .15s}
+.wa-wave i.on{background:#f47a35}
+.wa-row.out .wa-wave i,.wa-out .wa-wave i,.me .wa-wave i{background:rgba(150,80,30,.25)}
+.wa-row.out .wa-wave i.on,.wa-out .wa-wave i.on,.me .wa-wave i.on{background:#e8681c}
+.wa-ad{flex:none;font-size:12px;font-weight:700;color:var(--wa-sub,#7a808a);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+.wa-rate{flex:none;border:0;border-radius:99px;background:rgba(0,0,0,.07);color:#5b616b;font:inherit;font-size:11.5px;font-weight:800;height:24px;min-width:34px;padding:0 6px;display:none;cursor:pointer}
+.wa-audio.playing .wa-rate,.wa-audio.fast .wa-rate{display:inline-block}
