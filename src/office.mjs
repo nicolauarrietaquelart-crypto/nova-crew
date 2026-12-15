@@ -65,7 +65,7 @@ const loginName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const upperName=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleUpperCase('es-ES');
 const titleName=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase().split(' ').map((w,i)=>i>0&&['de','del','la','las','los','y','i'].includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
 const cleanUser = u => {const {passwordHash,salt,iterations,...safe}=u;return {...safe,role:safe.role==='coordinator'?'worker':safe.role};};
-const cookie = v => `__Host-nova_session=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${v?34560000:0}`;
+const cookie = v => `__Host-nova_session=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${v?34560000:0}`;
 const reply = (data,status=200,headers={}) => new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers}});
 async function passwordHash(password,salt,iterations=100000){const k=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations,hash:'SHA-256'},k,256));}
 async function passwordFields(password){if(typeof password!=='string'||password.length<12||password.length>128)fail('La contraseña debe tener entre 12 y 128 caracteres.');const salt=random();return {salt,iterations:100000,passwordHash:await passwordHash(password,salt)};}

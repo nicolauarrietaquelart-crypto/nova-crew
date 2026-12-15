@@ -297,6 +297,11 @@ export default {
     }else if(url.pathname.startsWith('/api/office/')){
       if(!env.OFFICE_STATE)return bad('Almacenamiento de gestión no configurado.',503);
       {const fwd=new Request(request);fwd.headers.set('x-nova-version',NOVA_VERSION);response=await env.OFFICE_STATE.get(env.OFFICE_STATE.idFromName('nova-office-production-v1')).fetch(fwd);}
+      /* v197 · la cookie pasa de SameSite=Strict a Lax: el iPhone no envía las Strict al abrir la app desde la pantalla de inicio
+         y NOVA creía que no había sesión. Las cookies que ya existen se renuevan aquí al comprobar la sesión. */
+      {const tok=(request.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+       if(tok&&request.method==='GET'&&response.status===200&&/^\/api\/office\/(whoami|state)$/.test(url.pathname)&&!response.headers.has('set-cookie')){
+        response=new Response(response.body,response);response.headers.append('set-cookie',`__Host-nova_session=${tok}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=34560000`);}}
     }else if(url.pathname==='/api'){
       // Public, hardcoded demo accounts cannot access operational data.
       if(env.ENABLE_LEGACY_DEMO!=='true')return bad('El acceso de demostración está desactivado. Accede al nuevo portal NOVA Crew.',410);
