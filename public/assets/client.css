@@ -407,3 +407,6 @@ a,button,input,select,textarea,label,[role=button],[data-action],[data-page]{tou
  input,select,textarea,label{transform:none!important}
  html.nova-reduce *{transition:none!important;animation:none!important}
 }
+/* v192 · cerrar ventana: X vectorial en círculo */
+.cl-modal-head [data-action=modal-close]{width:40px!important;height:40px!important;min-width:0!important;padding:0!important;border-radius:50%!important;border:0!important;background:#f0f2f5!important;color:#1d2230!important;display:grid!important;place-items:center!important;font-size:0!important}
+.cl-modal-head [data-action=modal-close]:active{transform:scale(.9)}

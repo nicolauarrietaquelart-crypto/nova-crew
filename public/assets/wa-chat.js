@@ -66,7 +66,8 @@
  }
  function compose({id,name='content',placeholder='Mensaje',max=2000,hidden='',before=''}){
   return '<form id="'+esc(id)+'" class="wa-compose">'+hidden+before+'<div class="wa-input"><button type="button" class="wa-attach" aria-label="Adjuntar foto o archivo">'+CLIP+'</button><textarea name="'+esc(name)+'" rows="1" maxlength="'+max+'" placeholder="'+esc(placeholder)+'" enterkeyhint="'+(touch?'enter':'send')+'"></textarea></div>'+
-   '<div class="wa-rec"><span class="wa-rec-dot"></span><span class="wa-rec-t">0:00</span><span class="wa-rec-hint">Grabando…</span><button type="button" class="wa-rec-cancel">Cancelar</button></div>'+
+   '<div class="wa-rec"><button type="button" class="wa-rec-cancel" aria-label="Eliminar audio">'+TRASH+'</button><span class="wa-rec-dot"></span><span class="wa-rec-t">0:00</span><span class="wa-rec-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Desliza para cancelar</span></div>'+
+   '<div class="wa-rec-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'+
    '<button class="wa-send" type="submit" aria-label="Enviar"><span class="ic-send">'+SEND+'</span><span class="ic-mic">'+MIC+'</span></button>'+
    '<input type="file" class="wa-file-in" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"></form>';
  }
@@ -86,6 +87,11 @@
    setTimeout(()=>{user=true;},2500);
   }else{toBottom();requestAnimationFrame(toBottom);}
   const back=screen.querySelector('.wa-back');if(back&&onBack)back.onclick=onBack;
+  /* v192 · deslizar desde el borde izquierdo hacia la derecha para volver a la lista (como en iPhone) */
+  if(back&&onBack&&!screen.dataset.swipeBack){screen.dataset.swipeBack='1';let sb=null;
+   screen.addEventListener('touchstart',e=>{if(!mq.matches||e.touches.length>1)return;const t=e.touches[0];if(t.clientX>30)return;sb={x:t.clientX,y:t.clientY,dx:0,lock:null};},{passive:true});
+   screen.addEventListener('touchmove',e=>{if(!sb)return;const t=e.touches[0],dx=t.clientX-sb.x,dy=t.clientY-sb.y;if(sb.lock===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;sb.lock=dx>0&&Math.abs(dx)>Math.abs(dy)*1.2;if(!sb.lock){sb=null;return;}}sb.dx=Math.max(0,dx);screen.style.transition='none';screen.style.translate=sb.dx+'px 0';screen.style.boxShadow='-12px 0 30px rgba(0,0,0,.18)';},{passive:true});
+   screen.addEventListener('touchend',()=>{if(!sb)return;const d=sb.dx;sb=null;if(d>innerWidth*0.33){screen.style.transition='translate .18s ease';screen.style.translate=innerWidth+'px 0';setTimeout(()=>{document.body.dataset.waSwiped='1';onBack();setTimeout(()=>{delete document.body.dataset.waSwiped;},50);},170);}else{screen.style.transition='translate .2s ease';screen.style.translate='0 0';setTimeout(()=>{screen.style.transition='';screen.style.boxShadow='';},210);}},{passive:true});}
   /* v111 · borrar mensajes: en el ordenador aparece la papelera al pasar por encima; en el móvil, al tocar el mensaje. */
   if(body&&onDelete&&!body.dataset.delWired){body.dataset.delWired='1';body.addEventListener('click',async e=>{
    const d=e.target.closest('[data-wa-del]');
@@ -159,20 +165,37 @@
    try{const f=await upload(blob,name,extra);if(form.dataset.replyId){window.__waReplyNext=form.dataset.replyId;clearReply(form);}await attach(f);n?.remove();}catch(e){n?.remove();flash(body,e.message||'No se pudo enviar.',true);}};
   clip.onclick=()=>input.click();
   input.onchange=async()=>{const files=[...input.files].slice(0,10);input.value='';for(const f of files){const s=await shrink(f);await go(s,s.name||f.name||'archivo');}};
-  let rec=null,chunks=[],t0=0,timer=null,stream=null,cancelled=false;
-  const stop=()=>{clearInterval(timer);form.classList.remove('recording');try{stream?.getTracks().forEach(t=>t.stop());}catch{}};
-  form.querySelector('.wa-rec-cancel').onclick=()=>{cancelled=true;try{rec?.stop();}catch{}stop();};
-  send.addEventListener('click',async e=>{
-   if(rec&&rec.state==='recording'){e.preventDefault();cancelled=false;rec.stop();return;}
-   if(ta.value.trim()||!recOk){if(!ta.value.trim())e.preventDefault();return;}
-   e.preventDefault();
-   try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch{flash(body,'Permite el micrófono para grabar audios.',true);return;}
+  /* v192 · audios como WhatsApp: mantén pulsado el micro para grabar y suelta para enviar;
+     desliza a la izquierda para cancelar o hacia arriba para bloquear y seguir grabando sin el dedo. */
+  let rec=null,chunks=[],t0=0,timer=null,stream=null,cancelled=false,locked=false,hold=null,starting=false,skipClick=false;
+  const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch{}};
+  const stop=()=>{clearInterval(timer);form.classList.remove('recording','rec-locked','rec-cancel');form.style.removeProperty('--rec-dx');form.style.removeProperty('--rec-dy');try{stream?.getTracks().forEach(t=>t.stop());}catch{}locked=false;};
+  const finish=(send)=>{if(!rec||rec.state!=='recording'){stop();return;}cancelled=!send;try{rec.stop();}catch{stop();}};
+  form.querySelector('.wa-rec-cancel').onclick=()=>{buzz(20);finish(false);};
+  const empty=()=>!ta.value.trim();
+  const start=async()=>{starting=true;
+   try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch{starting=false;flash(body,'Permite el micrófono para grabar audios.',true);return false;}
+   starting=false;if(!hold&&!locked){try{stream.getTracks().forEach(t=>t.stop());}catch{}flash(body,'Mantén pulsado el micro para grabar.');return false;}
    const type=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t))||'';
    chunks=[];cancelled=false;rec=new MediaRecorder(stream,type?{mimeType:type}:undefined);
    rec.ondataavailable=ev=>{if(ev.data&&ev.data.size)chunks.push(ev.data);};
-   rec.onstop=()=>{const secs=Math.round((Date.now()-t0)/1000);stop();if(cancelled||!chunks.length||secs<1)return;const mime=(rec.mimeType||type||'audio/webm').split(';')[0],blob=new Blob(chunks,{type:mime});go(blob,'Audio '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'.'+(mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm'),{duration:secs});};
-   rec.start(500);t0=Date.now();form.classList.add('recording');
-   const tl=form.querySelector('.wa-rec-t');timer=setInterval(()=>{const s=(Date.now()-t0)/1000;tl.textContent=mmss(s);if(s>=180)rec.stop();},250);
+   rec.onstop=()=>{const secs=Math.round((Date.now()-t0)/1000);stop();if(cancelled||!chunks.length)return;if(secs<1){flash(body,'Mantén pulsado el micro para grabar.');return;}const mime=(rec.mimeType||type||'audio/webm').split(';')[0],blob=new Blob(chunks,{type:mime});go(blob,'Audio '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})+'.'+(mime.includes('mp4')?'m4a':mime.includes('ogg')?'ogg':'webm'),{duration:secs});};
+   rec.start(500);t0=Date.now();form.classList.add('recording');buzz(12);
+   const tl=form.querySelector('.wa-rec-t');tl.textContent='0:00';timer=setInterval(()=>{const s=(Date.now()-t0)/1000;tl.textContent=mmss(s);if(s>=180)finish(true);},250);return true;};
+  if(recOk){
+   send.style.touchAction='none';
+   send.addEventListener('pointerdown',e=>{if(!empty()||locked||(rec&&rec.state==='recording'))return;e.preventDefault();try{send.setPointerCapture(e.pointerId);}catch{}hold={x:e.clientX,y:e.clientY,id:e.pointerId};start();});
+   send.addEventListener('pointermove',e=>{if(!hold||e.pointerId!==hold.id||!form.classList.contains('recording')||locked)return;const dx=Math.min(0,e.clientX-hold.x),dy=Math.min(0,e.clientY-hold.y);
+    form.style.setProperty('--rec-dx',Math.max(dx,-140)+'px');form.style.setProperty('--rec-dy',Math.max(dy,-90)+'px');form.classList.toggle('rec-cancel',dx<-60);
+    if(dx<-120){hold=null;buzz(25);finish(false);return;}
+    if(dy<-75){hold=null;locked=true;skipClick=true;setTimeout(()=>{skipClick=false;},700);buzz(15);form.classList.add('rec-locked');form.style.removeProperty('--rec-dx');form.style.removeProperty('--rec-dy');}});
+   const up=e=>{if(!hold||(e.pointerId!==undefined&&e.pointerId!==hold.id))return;hold=null;if(locked)return;if(starting)return;if(rec&&rec.state==='recording')finish(true);};
+   send.addEventListener('pointerup',up);send.addEventListener('pointercancel',e=>{if(!hold)return;hold=null;if(!locked)finish(false);});
+  }
+  send.addEventListener('click',e=>{
+   if(skipClick){skipClick=false;e.preventDefault();return;}
+   if(rec&&rec.state==='recording'){e.preventDefault();if(locked)finish(true);return;}
+   if(empty()){e.preventDefault();if(!recOk)return;}
   });
  }
  function closed(){if(document.body)document.body.classList.remove('wa-open');unlockPage();}

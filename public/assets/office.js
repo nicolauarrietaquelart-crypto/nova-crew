@@ -1514,7 +1514,7 @@ function workerControlSection(w){
    `<p class="footnote">No se le podrá asignar ni ofrecer ningún turno mientras esté bloqueado.</p><div class="wc-row"><input type="date" id="wc-until" min="${day()}" title="Hasta (vacío = indefinido)"><input id="wc-reason" placeholder="Motivo (interno)" maxlength="300"></div><button class="btn small danger" data-action="wc-block" data-id="${esc(w.id)}">Bloquear</button>`}
   </div>
   <div><label class="wc-label">Clientes que lo tienen vetado</label>
-   <div class="wc-chips">${vet.length?vet.map(c=>`<span class="wc-chip">${esc(c.name)}<button data-action="wc-veto-remove" data-id="${esc(w.id)}" data-client="${esc(c.id)}" aria-label="Quitar veto">×</button></span>`).join(''):'<span class="muted">Ninguno</span>'}</div>
+   <div class="wc-chips">${vet.length?vet.map(c=>`<span class="wc-chip">${esc(c.name)}<button data-action="wc-veto-remove" data-id="${esc(w.id)}" data-client="${esc(c.id)}" aria-label="Quitar veto"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></span>`).join(''):'<span class="muted">Ninguno</span>'}</div>
    ${others.length?`<div class="wc-row"><select id="wc-veto-add"><option value="">Añadir cliente…</option>${others.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn small" data-action="wc-veto-add" data-id="${esc(w.id)}">Vetar</button></div>`:''}
   </div>
  </div></section>`;
