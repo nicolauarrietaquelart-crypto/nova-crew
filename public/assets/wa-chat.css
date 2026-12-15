@@ -418,3 +418,13 @@ html.wv-open,html.wv-open body{overflow:hidden!important}
 .wa-ad{flex:none;font-size:12px;font-weight:700;color:var(--wa-sub,#7a808a);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
 .wa-rate{flex:none;border:0;border-radius:99px;background:rgba(0,0,0,.07);color:#5b616b;font:inherit;font-size:11.5px;font-weight:800;height:24px;min-width:34px;padding:0 6px;display:none;cursor:pointer}
 .wa-audio.playing .wa-rate,.wa-audio.fast .wa-rate{display:inline-block}
+/* v195 · panel de notificaciones (Office y Clientes) en móvil: a todo el ancho */
+@media(max-width:700px){
+ .nb-panel{left:10px !important;right:10px !important;width:auto !important;max-width:none !important;top:calc(env(safe-area-inset-top,0px) + 68px) !important;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 90px) !important;translate:none !important;margin:0 !important;border-radius:22px !important}
+ .nb-panel .nb-head>b{white-space:nowrap}
+ .nb-panel .nb-clear{white-space:nowrap}
+}
+/* v195 · flechas de calendario vectoriales */
+button:has(>.cal-ch){display:inline-grid !important;place-items:center;width:44px !important;height:44px !important;min-width:44px;padding:0 !important;border-radius:50% !important;border:1px solid #e4e6ea !important;background:#fff !important;color:#2a2d33 !important;box-shadow:0 2px 8px rgba(20,22,28,.06);font-size:0 !important;transition:transform .12s,background .15s}
+button:has(>.cal-ch):active{transform:scale(.92);background:#fff4ec !important;color:#e8681c !important}
+.cal-ch{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
