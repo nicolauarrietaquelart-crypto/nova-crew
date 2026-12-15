@@ -92,3 +92,27 @@ body{margin:0}
 @media (max-width:899px) and (max-height:700px){.nl-hero{height:34dvh}}
 @media (max-width:899px){.nl-hero{background-size:contain!important;background-position:center!important;background-color:#120e0c!important}}
 @media (min-width:900px){.nl-hero{background-size:min(100%,100dvh) auto!important;background-size:contain!important;background-position:center!important}}
+/* v190 · móvil: cabecera oscura con el logo (sin cuadro), formulario como hoja blanca que entra en pantalla */
+.nl-hero-in{display:none}
+@media (max-width:899px){
+ html,body{background:#120e0c!important}
+ .nl{background:#120e0c!important;grid-template-rows:auto 1fr!important;min-height:100dvh!important}
+ .nl-hero{height:auto!important;min-height:0!important;border-radius:0!important;background:radial-gradient(120% 90% at 50% 38%,rgba(255,112,24,.34),rgba(255,112,24,0) 58%),radial-gradient(60% 50% at 20% 10%,rgba(255,160,90,.12),transparent 70%),#120e0c!important;padding:calc(26px + env(safe-area-inset-top)) 20px 46px!important;display:flex!important;justify-content:center}
+ .nl-hero-in{display:flex;flex-direction:column;align-items:center;gap:6px;animation:nlLogo .6s cubic-bezier(.2,.8,.2,1) both}
+ .nl-hero-in img{width:min(38vw,150px);height:auto;filter:drop-shadow(0 10px 24px rgba(255,112,24,.35))}
+ .nl-hero-in b{font-size:30px;font-weight:900;letter-spacing:7px;color:#fff;margin-top:8px;padding-left:7px}
+ .nl-hero-in small{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:800;letter-spacing:4px;color:#ffb27a}
+ .nl-hero-in small::before,.nl-hero-in small::after{content:"";width:26px;height:2px;border-radius:2px;background:#ff7f1f}
+ .nl-card{width:100%!important;max-width:none!important;box-sizing:border-box;background:#fff!important;border-radius:30px 30px 0 0!important;margin-top:-26px!important;padding:28px 24px calc(22px + env(safe-area-inset-bottom))!important;box-shadow:0 -10px 30px rgba(0,0,0,.25)!important;align-self:stretch!important;animation:nlSheet .5s cubic-bezier(.2,.8,.2,1) both}
+ .nl-card h1{font-size:26px!important}
+ .nl-card h1::after{font-size:14.5px}
+ .nl-card form{margin-top:20px!important;gap:12px!important}
+ .nl-field>span{margin-bottom:6px!important}
+ .nl-field input,.nl-pass{height:52px!important}
+ .nl-btn{margin-top:6px!important}
+ .nl-foot{margin-top:18px!important;padding-top:14px!important}
+}
+@media (max-width:899px) and (max-height:740px){.nl-hero{padding:calc(14px + env(safe-area-inset-top)) 20px 40px!important}.nl-hero-in img{width:min(28vw,110px)}.nl-hero-in b{font-size:24px}}
+@keyframes nlSheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes nlLogo{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:899px){.nl-field{margin:0!important}}

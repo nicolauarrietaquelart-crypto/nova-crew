@@ -1927,3 +1927,20 @@ body.side-open #side-scrim{opacity:1}
  #employee-app header.top #mobile-menu:hover{box-shadow:0 1px 2px rgba(17,19,23,.06),0 8px 20px rgba(17,19,23,.1)!important}
 }
 @media (max-width:750px){#employee-app header.top #mobile-menu{width:44px!important;height:44px!important;border-radius:14px!important}}
+
+/* v190 · táctil: respuesta al tocar e indicador de «tirar para actualizar» */
+#nova-ptr{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;z-index:9998;width:40px;height:40px;border-radius:50%;background:#fff;color:#8b9099;display:grid;place-items:center;box-shadow:0 6px 18px rgba(17,19,23,.16);opacity:0;transform:translate(-50%,-48px);transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .25s ease,color .15s ease;pointer-events:none}
+#nova-ptr svg{width:20px;height:20px}
+#nova-ptr.ready{color:#ff7f1f}
+#nova-ptr.spin svg{animation:novaSpin .8s linear infinite;color:#ff7f1f}
+@keyframes novaSpin{to{transform:rotate(360deg)}}
+@media (hover:none){
+ button,a,[data-action],[data-page],[role=button],.card,.h-row,.h-tile,.wa-li,.thread,.offer-card,.service-card,.svc-card,summary{-webkit-tap-highlight-color:transparent}
+ button:not(:disabled),a[href],[data-action],[data-page],[role=button],summary{transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease,opacity .15s ease}
+ button:not(:disabled):active,a[href]:active,[data-action]:active,[data-page]:active,[role=button]:active,summary:active{transform:scale(.97)}
+ .h-row:active,.wa-li:active,.thread:active,[data-action].card:active,[data-action].panel:active,.service-card:active,.offer-card:active{transform:scale(.985)!important;background-color:rgba(17,19,23,.035)}
+ #mobile-nav button:active svg,.mobile-nav button:active svg{transform:scale(.86);transition:transform .1s ease}
+ #mobile-nav button svg,.mobile-nav button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+ input,select,textarea,label{transform:none!important}
+ html.nova-reduce *{transition:none!important;animation:none!important}
+}

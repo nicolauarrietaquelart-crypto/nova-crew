@@ -365,5 +365,8 @@ function addStage(){const i=$('#stage-new');const v=(i?.value||'').trim();if(!v)
 /* v97 · aviso de mensaje pulsado con NOVA Clientes ya abierta → ir al chat. */
 window.addEventListener('nova-open-chat',()=>{if(S)load().catch(()=>{});});
 window.addEventListener('nova-go',()=>{if(S)load().catch(()=>{});});
+
+/* v190 · tirar hacia abajo para actualizar */
+window.addEventListener('nova:refresh',e=>{Promise.resolve().then(()=>load()).catch(()=>{}).finally(()=>e.detail&&e.detail.done&&e.detail.done());});
 })();
 

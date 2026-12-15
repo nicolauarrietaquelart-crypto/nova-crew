@@ -1570,6 +1570,9 @@ function offlineMode(on,at){
 window.addEventListener('offline',()=>{if(state.user)offlineMode(true,Date.now());});
 window.addEventListener('online',()=>{if(state.user){offlineMode(false);setTimeout(()=>load(),300);}});
 if(navigator.onLine===false)document.addEventListener('DOMContentLoaded',()=>{if(state.user)offlineMode(true);});
+
+/* v190 · tirar hacia abajo para actualizar */
+window.addEventListener('nova:refresh',e=>{Promise.resolve().then(()=>load()).catch(()=>{}).finally(()=>e.detail&&e.detail.done&&e.detail.done());});
 })();
 
 

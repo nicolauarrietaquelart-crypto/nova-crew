@@ -2146,6 +2146,9 @@ window.addEventListener('nova-open-chat',()=>{if(data.user)load().catch(()=>{});
 window.addEventListener('nova-go',()=>{if(data.user)load().catch(()=>{});});
 /* v175 · conexión débil: si ya hay una recarga en marcha no se lanza otra; se hace una sola más al terminar. */
 {const _load=load;let run=null,again=false;load=function(){if(run){again=true;return run;}run=(async()=>{try{do{again=false;await _load();}while(again);}finally{run=null;}})();return run;};}
+
+/* v190 · tirar hacia abajo para actualizar */
+window.addEventListener('nova:refresh',e=>{Promise.resolve().then(()=>load()).catch(()=>{}).finally(()=>e.detail&&e.detail.done&&e.detail.done());});
 })();
 
 
