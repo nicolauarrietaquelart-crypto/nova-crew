@@ -2056,3 +2056,62 @@ body.side-open #side-scrim{opacity:1}
  .cc-seg button:disabled{opacity:.55}
 }
 @media(max-width:850px){.service-card .actions-row:has(>button:nth-child(4)) .svc-more{display:none}}
+
+/* ── v193 · Crear servicio en móvil ── */
+#service-wizard-form .sf-t{display:block;position:relative;margin:0;min-width:0;font-weight:inherit}
+#service-wizard-form .sf-t>span,#service-wizard-form .sf-cap{display:none}
+#service-wizard-form .sf-t input,#service-wizard-form .sf-t select{width:100%;min-width:0}
+#service-wizard-form .sf-next{position:absolute;right:6px;top:-8px;font-style:normal;font-size:10.5px;font-weight:800;color:#fff;background:#6d4bd8;border-radius:99px;padding:2px 7px;pointer-events:none}
+#service-wizard-form .sf-next[hidden]{display:none}
+@media(max-width:760px){
+ #service-wizard-form .sf-step{padding:18px 14px !important;border-radius:20px}
+ #service-wizard-form .sf-step-h small{display:block;font-size:12px;line-height:1.45}
+ #service-wizard-form .sf-day{padding:0 !important;border:0 !important;background:none !important;box-shadow:none !important}
+ #service-wizard-form .sf-day-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:6px 2px 10px}
+ #service-wizard-form .sf-day-h b{font-size:16px}
+ #service-wizard-form .sf-day-h .btn{flex:1 1 100%;justify-content:center}
+ #service-wizard-form .sf-turno{padding:14px !important;border-radius:18px !important;margin-bottom:12px;container-type:normal}
+ #service-wizard-form .sf-turno>header{display:grid !important;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-bottom:12px}
+ #service-wizard-form .sf-turno>header .sf-n{display:none}
+ #service-wizard-form .sf-turno>header .sf-grow{display:grid;gap:1px;min-width:0}
+ #service-wizard-form .sf-turno>header b{font-size:15px}
+ #service-wizard-form .sf-sum{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+ #service-wizard-form .sf-turno>header .btn{min-height:36px;padding:0 12px;border-radius:11px;font-size:12.5px}
+ #service-wizard-form .sf-xhead{display:none !important}
+ #service-wizard-form .sf-turno .sf-xrow{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) 46px !important;grid-template-areas:"cat cat cat del" "qty qty pau pau" "ts ts te te";gap:12px 8px !important;padding:0 0 14px !important;margin-bottom:14px;border-bottom:1px dashed #e4e6ea}
+ #service-wizard-form .sf-turno .sf-xrow>*{grid-column:auto !important;grid-row:auto !important}
+ #service-wizard-form .sf-turno .sf-xrow>.sf-cat{grid-area:cat !important}
+ #service-wizard-form .sf-turno .sf-xrow>.sf-xdel{grid-area:del !important;width:46px;height:48px;align-self:end}
+ #service-wizard-form .sf-turno .sf-xrow>.sf-stepper{grid-area:qty !important}
+ #service-wizard-form .sf-turno .sf-xrow>.sf-tp{grid-area:pau !important}
+ #service-wizard-form .sf-turno .sf-xrow>.sf-ts{grid-area:ts !important}
+ #service-wizard-form .sf-turno .sf-xrow>.sf-te{grid-area:te !important}
+ #service-wizard-form .sf-t>span,#service-wizard-form .sf-cap{display:block;font-size:11.5px;font-weight:700;color:#7a808a;margin:0 0 5px 2px}
+ #service-wizard-form .sf-xrow select,#service-wizard-form .sf-xrow input[type=time]{height:48px !important;font-size:16px !important;border-radius:13px !important;padding:0 12px !important;width:100%}
+ #service-wizard-form .sf-xrow input[type=time]{text-align:center;-webkit-appearance:none;appearance:none;display:block;line-height:48px}
+ #service-wizard-form .sf-xrow input[type=time]::-webkit-calendar-picker-indicator{display:none}
+ #service-wizard-form .sf-stepper{display:grid !important;grid-template-columns:48px minmax(0,1fr) 48px;grid-template-rows:auto 48px;border:0 !important;background:none !important;padding:0 !important;height:auto !important;width:100%}
+ #service-wizard-form .sf-stepper .sf-cap{grid-column:1/-1}
+ #service-wizard-form .sf-stepper button{width:48px !important;height:48px;border-radius:13px !important;border:1px solid #e3e5e9 !important;background:#f6f7f9 !important;font-size:20px;font-weight:700;display:grid;place-items:center}
+ #service-wizard-form .sf-stepper input{height:48px;border:0 !important;background:none !important;text-align:center;font-size:17px !important;font-weight:800;width:100% !important;min-width:0;padding:0 !important;-moz-appearance:textfield}
+ #service-wizard-form .sf-stepper input::-webkit-inner-spin-button{display:none}
+ #service-wizard-form .sf-xadd{width:100%;min-height:44px;border-radius:13px;background:#fff6ef;border:1px dashed #ffc08e !important;text-align:center}
+ #service-wizard-form .sf-turno .sf-grid{display:grid !important;grid-template-columns:1fr 1fr !important;gap:12px 10px}
+ #service-wizard-form .sf-turno .sf-grid>.sf-xlist,#service-wizard-form .sf-turno .sf-grid>.sf-span3,#service-wizard-form .sf-turno .sf-grid>.sf-check{grid-column:1/-1 !important}
+ #service-wizard-form .sf-turno .sf-grid>label:not(.sf-check){min-width:0}
+ #service-wizard-form .sf-turno .sf-grid>label select,#service-wizard-form .sf-turno .sf-grid>label input:not([type=checkbox]){height:48px;font-size:16px;border-radius:13px;width:100%;min-width:0}
+ #service-wizard-form .sf-check{display:flex !important;align-items:center;gap:10px;min-height:48px;padding:0 14px;border-radius:13px;background:#f6f7f9}
+ #service-wizard-form .sf-check input{width:22px;height:22px;accent-color:#f47a35}
+ #service-wizard-form .sf-add{width:100%;min-height:52px;border-radius:16px}
+ /* Resumen compacto y fijo abajo, sin tapar el formulario */
+ #service-wizard-form .sf-side{position:sticky !important;bottom:0 !important;top:auto !important;z-index:50;margin:0 -14px !important;padding:0 !important;width:auto !important;align-self:end}
+ #service-wizard-form .sf-sumbox{display:grid !important;grid-template-columns:repeat(3,auto) 1fr;align-items:center;gap:8px 14px;margin:0 !important;border-radius:22px 22px 0 0 !important;padding:12px 16px calc(12px + env(safe-area-inset-bottom)) !important;background:rgba(255,255,255,.96) !important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 -8px 30px rgba(20,22,28,.12) !important;border:0 !important}
+ #service-wizard-form .sf-sumbox h3{display:none}
+ #service-wizard-form .sf-sum-row{display:flex !important;flex-direction:column;gap:0;padding:0 !important;border:0 !important;margin:0}
+ #service-wizard-form .sf-sum-row span{font-size:10.5px;color:#8a8f98;font-weight:700}
+ #service-wizard-form .sf-sum-row b{font-size:15px;white-space:nowrap}
+ #service-wizard-form .sf-sumbox{grid-template-columns:repeat(4,auto) !important;justify-content:space-between}
+ #service-wizard-form .sf-sum-row:nth-of-type(4){text-align:right;align-items:flex-end}
+ #service-wizard-form .sf-sumbox .btn.primary{grid-column:1/-1;min-height:52px;border-radius:15px;font-size:15px;margin:2px 0 0}
+ #service-wizard-form .sf-sumbox .btn:not(.primary){display:none}
+}

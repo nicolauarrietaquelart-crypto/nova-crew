@@ -285,6 +285,10 @@ test('v37: diets per tariff, line-update changes category/schedule/diets, negati
  assert.equal(a.dietCount,1);assert.equal(a.dietWorkerRate,10);assert.equal(a.dietClientRate,17);
  r=await f.call('line-update',{id:line.id,categoryId:cat2.id,start:'09:00',end:'15:00',pause:0,diets:true,dietCount:2},f.g);assert.equal(r.status,200,JSON.stringify(r.body));
  assert.equal(r.body.assignment.categoryId,cat2.id);assert.equal(r.body.assignment.start,'09:00');assert.equal(r.body.assignment.dietCount,2);assert.equal(r.body.assignment.costRate,cat2.workerRate);
+ {const n=await f.call('line-update',{id:line.id,start:'20:00',end:'08:00'},f.g);assert.equal(n.status,200,JSON.stringify(n.body));
+  const next=new Date(Date.parse(line.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);assert.equal(n.body.record.endDate,next);assert.equal(n.body.assignment.endDate,next);
+  assert.equal((await f.call('line-update',{id:line.id,start:'08:00',end:'08:00'},f.g)).status,400);
+  assert.equal((await f.call('line-update',{id:line.id,start:'09:00',end:'15:00'},f.g)).status,200);}
  r=await f.call('invoice-from-service',{serviceId:f.svc.id},f.g);
  assert.equal(r.status,200,JSON.stringify(r.body));{const ls=r.body.record.lines,i=ls.findIndex(l=>l.sub&&/^Dietas/.test(l.description));assert.ok(i>0&&ls[i].quantity===2&&ls[i].price===17,JSON.stringify(ls));assert.match(ls[i-1].description,/· 09:00–15:00 · Sin pausa$/);assert.ok(!ls.some(l=>/Dieta W/.test(l.description)),'no worker names on the invoice');assert.equal(ls[i].unit,'diet');}
 });

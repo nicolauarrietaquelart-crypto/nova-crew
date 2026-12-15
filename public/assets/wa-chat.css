@@ -398,3 +398,5 @@ html.wv-open,html.wv-open body{overflow:hidden!important}
 .wa-screen .wa-send{width:50px;height:50px;box-shadow:0 6px 16px rgba(255,122,0,.35)}
 .wa-screen .wa-send svg{width:22px;height:22px}
 .wa-screen .wa-unread{background:transparent}
+/* v193 · fondo que se aclara al deslizar para volver */
+.wa-swipe-dim{position:fixed;inset:0;background:#000;opacity:.28;z-index:999;pointer-events:none}

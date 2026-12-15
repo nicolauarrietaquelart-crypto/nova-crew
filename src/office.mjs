@@ -436,6 +436,8 @@ async function saveEntity(db,actor,kind,b){
   let autoDates=false;if(!b.date){autoDates=true;const ls=old?(await rows(db,'orderLines')).filter(l=>l.serviceId===old.id&&!l.archived&&l.status!=='cancelled'):[];const ds=ls.map(l=>l.date).filter(Boolean).sort(),es=ls.map(l=>l.endDate||l.date).filter(Boolean).sort();b.date=ds[0]||old?.date||new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(new Date());b.endDate=es.at(-1)||old?.endDate||b.date;if(b.endDate<b.date)b.endDate=b.date;}
   let startDate=date(b.date),endDate=date(b.endDate||b.date),start=time(b.start||old?.start||'00:00'),end=time(b.end||old?.end||'23:59');
   if(autoDates&&endDate+'T'+end<=startDate+'T'+start){start='00:00';end='23:59';}
+  /* v193 · 20:00 → 08:00 el mismo día: es nocturno, termina al día siguiente */
+  if(endDate===startDate&&end<start)endDate=new Date(Date.parse(startDate+'T12:00:00Z')+86400000).toISOString().slice(0,10);
   if(endDate<startDate)fail('El día de fin no puede ser anterior al de inicio.');
   if(endDate+'T'+end<=startDate+'T'+start)fail('El fin debe ser posterior al inicio. Para un turno nocturno elige el día siguiente.');
   const tariffSchedule=text(b.tariffSchedule)||old?.tariffSchedule||'Tarifa estándar 2026';
@@ -1203,12 +1205,14 @@ export function createOfficeApi(storage,env={},ctx=null){
      const start=time(b.start||l.start),end=time(b.end||l.end),pause=number(b.pause??l.pause??0,0,24),diets=b.diets==null?!!l.diets:(b.diets===true||b.diets==='true'||b.diets==='1');
      const categoryId=text(b.categoryId)||l.categoryId,catChanged=categoryId!==l.categoryId;
      let tariff=null;if(catChanged){tariff=await tariffLookup(db,categoryId);if(!tariff||tariff.active===false)fail('Categoría no disponible.');if(service.tariffSchedule&&(tariff.schedule||'Tarifa estándar 2026')!==service.tariffSchedule)fail('Esta categoría no pertenece a la tarifa del servicio.',409);}
-     if((l.endDate||l.date)===l.date&&end<=start)fail('El fin debe ser posterior al inicio.');
-     const nl={...l,start,end,pause,diets,...(catChanged?{categoryId:tariff.id,role:String(tariff.name||'').toLocaleUpperCase('es-ES')}:{}),revision:l.revision+1,updatedAt:now(),updatedBy:actor.id};
+     /* v193 · si el fin es anterior al inicio, el puesto acaba al día siguiente (turno nocturno) */
+     if(end===start)fail('El fin debe ser distinto del inicio.');
+     const lEnd=end<start?new Date(Date.parse(l.date+'T12:00:00Z')+86400000).toISOString().slice(0,10):l.date;
+     const nl={...l,start,end,endDate:lEnd,pause,diets,...(catChanged?{categoryId:tariff.id,role:String(tariff.name||'').toLocaleUpperCase('es-ES')}:{}),revision:l.revision+1,updatedAt:now(),updatedBy:actor.id};
      await db.put(key('orderLines',l.id),nl);
      const a=(await rows(db,'assignments')).find(x=>x.orderLineId===l.id&&!x.archived&&x.status!=='rejected');let assignment=null;
      if(a){const dc=b.dietCount!=null&&b.dietCount!==''?number(b.dietCount,0,3):(b.diets==null?Number(a.dietCount||0):(diets?Math.max(1,Number(a.dietCount||0)):0));
-      assignment=await saveEntity(db,actor,'assignments',{...a,start:a.checkOut?a.start:start,end:a.checkOut?a.end:end,pause,dietCount:dc,...(catChanged?{categoryId:tariff.id,role:'',costRate:'',chargeRate:'',incrementPercent:''}:{}),revision:a.revision});}
+      assignment=await saveEntity(db,actor,'assignments',{...a,start:a.checkOut?a.start:start,end:a.checkOut?a.end:end,...(a.checkOut?{}:{endDate:lEnd}),pause,dietCount:dc,...(catChanged?{categoryId:tariff.id,role:'',costRate:'',chargeRate:'',incrementPercent:''}:{}),revision:a.revision});}
      await audit(db,actor,'line-update','orderLines',l.id,(catChanged?'Categoría '+nl.role+' · ':'')+start+'–'+end+(diets?' · con dietas':' · sin dietas'));
      return {record:nl,assignment};
     }

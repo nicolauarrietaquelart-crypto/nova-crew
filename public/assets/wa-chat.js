@@ -90,8 +90,22 @@
   /* v192 · deslizar desde el borde izquierdo hacia la derecha para volver a la lista (como en iPhone) */
   if(back&&onBack&&!screen.dataset.swipeBack){screen.dataset.swipeBack='1';let sb=null;
    screen.addEventListener('touchstart',e=>{if(!mq.matches||e.touches.length>1)return;const t=e.touches[0];if(t.clientX>30)return;sb={x:t.clientX,y:t.clientY,dx:0,lock:null};},{passive:true});
-   screen.addEventListener('touchmove',e=>{if(!sb)return;const t=e.touches[0],dx=t.clientX-sb.x,dy=t.clientY-sb.y;if(sb.lock===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;sb.lock=dx>0&&Math.abs(dx)>Math.abs(dy)*1.2;if(!sb.lock){sb=null;return;}}sb.dx=Math.max(0,dx);screen.style.transition='none';screen.style.translate=sb.dx+'px 0';screen.style.boxShadow='-12px 0 30px rgba(0,0,0,.18)';},{passive:true});
-   screen.addEventListener('touchend',()=>{if(!sb)return;const d=sb.dx;sb=null;if(d>innerWidth*0.33){screen.style.transition='translate .18s ease';screen.style.translate=innerWidth+'px 0';setTimeout(()=>{document.body.dataset.waSwiped='1';onBack();setTimeout(()=>{delete document.body.dataset.waSwiped;},50);},170);}else{screen.style.transition='translate .2s ease';screen.style.translate='0 0';setTimeout(()=>{screen.style.transition='';screen.style.boxShadow='';},210);}},{passive:true});}
+   const peer=()=>screen.parentNode&&[...screen.parentNode.children].find(el=>el!==screen&&el.offsetParent!==null);
+   let dim=null,under=null;
+   const paint=dx=>{const p=Math.min(1,dx/innerWidth);screen.style.translate=dx+'px 0';if(dim)dim.style.opacity=String(.28*(1-p));if(under)under.style.translate=(-28*(1-p))+'% 0';};
+   const cleanup=()=>{screen.style.removeProperty('animation');screen.style.transition='';screen.style.boxShadow='';if(dim){dim.remove();dim=null;}if(under){under.style.translate='';under.style.transition='';under=null;}};
+   screen.addEventListener('touchmove',e=>{if(!sb)return;const t=e.touches[0],dx=t.clientX-sb.x,dy=t.clientY-sb.y;if(sb.lock===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;sb.lock=dx>0&&Math.abs(dx)>Math.abs(dy)*1.2;if(!sb.lock){sb=null;return;}
+     /* la animación de entrada (fill both) bloquea translate: se anula en línea con !important */
+     screen.style.setProperty('animation','none','important');screen.style.boxShadow='-14px 0 34px rgba(0,0,0,.2)';
+     dim=document.createElement('div');dim.className='wa-swipe-dim';document.body.appendChild(dim);
+     under=peer()||null;if(under)under.style.transition='none';}
+    sb.dx=Math.max(0,dx);sb.t=performance.now();sb.v=(sb.dx-(sb.last||0))/Math.max(1,sb.t-(sb.lt||sb.t-16));sb.last=sb.dx;sb.lt=sb.t;screen.style.transition='none';paint(sb.dx);},{passive:true});
+   screen.addEventListener('touchend',()=>{if(!sb)return;const d=sb.dx,v=sb.v||0;sb=null;if(!dim){return;}
+    const go=d>innerWidth*0.33||(v>0.5&&d>30);const ms=go?Math.max(120,Math.min(260,(innerWidth-d)/1.6)):220,ease='cubic-bezier(.2,.8,.2,1)';
+    screen.style.transition='translate '+ms+'ms '+ease;dim.style.transition='opacity '+ms+'ms '+ease;if(under)under.style.transition='translate '+ms+'ms '+ease;
+    requestAnimationFrame(()=>paint(go?innerWidth:0));
+    setTimeout(()=>{if(go){document.body.dataset.waSwiped='1';cleanup();screen.style.translate=innerWidth+'px 0';try{onBack();}finally{setTimeout(()=>{delete document.body.dataset.waSwiped;},50);}}else{cleanup();screen.style.translate='';}},ms+10);},{passive:true});
+   screen.addEventListener('touchcancel',()=>{if(!sb)return;sb=null;cleanup();screen.style.translate='';},{passive:true});}
   /* v111 · borrar mensajes: en el ordenador aparece la papelera al pasar por encima; en el móvil, al tocar el mensaje. */
   if(body&&onDelete&&!body.dataset.delWired){body.dataset.delWired='1';body.addEventListener('click',async e=>{
    const d=e.target.closest('[data-wa-del]');
