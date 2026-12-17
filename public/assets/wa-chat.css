@@ -428,3 +428,26 @@ html.wv-open,html.wv-open body{overflow:hidden!important}
 button:has(>.cal-ch){display:inline-grid !important;place-items:center;width:44px !important;height:44px !important;min-width:44px;padding:0 !important;border-radius:50% !important;border:1px solid #e4e6ea !important;background:#fff !important;color:#2a2d33 !important;box-shadow:0 2px 8px rgba(20,22,28,.06);font-size:0 !important;transition:transform .12s,background .15s}
 button:has(>.cal-ch):active{transform:scale(.92);background:#fff4ec !important;color:#e8681c !important}
 .cal-ch{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+/* v199 · nueva ubicación manual */
+.place-new{display:flex;align-items:center;gap:8px;width:100%;border:0;border-top:1px solid #eef0f3;background:#fff8f2 !important;color:#c55a12 !important;font:inherit;font-weight:800;padding:12px 14px !important;text-align:left;cursor:pointer}
+.place-new svg{width:18px;height:18px;flex:none}
+.np-dlg{border:0;padding:0;background:transparent;max-width:min(460px,calc(100vw - 24px));width:100%}
+.np-dlg::backdrop{background:rgba(15,17,22,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.np-card{display:grid;gap:12px;background:#fff;border-radius:22px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:inherit}
+.np-card header{display:flex;align-items:center;justify-content:space-between}
+.np-card header b{font-size:18px}
+.np-x{width:38px;height:38px;border-radius:50%;border:0;background:#f0f2f5;display:grid;place-items:center;color:#2a2d33;cursor:pointer}
+.np-sub{margin:-4px 0 0;color:#7a808a;font-size:13px}
+.np-card label{display:grid;gap:6px;font-size:12.5px;font-weight:700;color:#5b616b}
+.np-card input{height:48px;border:1px solid #e3e5e9;border-radius:13px;padding:0 14px;font:inherit;font-size:16px;color:#1d2230;background:#f8f9fb}
+.np-card input:focus{outline:none;border-color:#f47a35;background:#fff;box-shadow:0 0 0 4px rgba(244,122,53,.15)}
+.np-geo{display:grid;gap:6px;margin-top:-4px}
+.np-geo small{color:#7a808a;font-size:12px}
+.np-geo button{text-align:left;border:1px solid #e3e5e9;background:#fff;border-radius:11px;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}
+.np-geo button:hover{border-color:#f47a35}
+.np-err{margin:0;color:#c0392b;font-size:13px;font-weight:700}
+.np-card footer{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:4px}
+.np-card footer button{height:50px;border-radius:14px;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.np-cancel{border:1px solid #e3e5e9;background:#fff;color:#2a2d33}
+.np-ok{border:0;background:#f47a35;color:#fff;box-shadow:0 6px 16px rgba(244,122,53,.3)}
+.np-card footer{padding:0 !important;border:0 !important;margin:4px 0 0 !important;background:none !important;position:static !important}.np-card footer button{width:100% !important}

@@ -323,3 +323,28 @@
  const seek=(e)=>{const w=e.target.closest('.wa-audio .wa-wave');if(!w)return false;const box=wire(w.closest('.wa-audio')),au=box.querySelector('audio'),r=w.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX);const d=dur(box);if(!d)return true;au.currentTime=Math.max(0,Math.min(1,(x-r.left)/r.width))*d;paint(box);return true;};
  document.addEventListener('pointerdown',e=>{if(seek(e)){const mv=ev=>seek({target:e.target,clientX:ev.clientX});const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);};addEventListener('pointermove',mv);addEventListener('pointerup',up);}});
 })();
+/* v199 · crear una ubicación a mano cuando el buscador no la encuentra (Office y Clientes):
+   se escribe el nombre y la dirección; si la dirección se encuentra, se guardan también sus coordenadas para el mapa. */
+window.NovaNewPlace=function(q,geocode){return new Promise(done=>{
+ const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const d=document.createElement('dialog');d.className='np-dlg';
+ d.innerHTML=`<form method="dialog" class="np-card"><header><b>Nueva ubicación</b><button type="button" class="np-x" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>
+  <p class="np-sub">No aparece en el buscador: créala tú con su nombre y su dirección.</p>
+  <label>Nombre de la ubicación<input name="name" required maxlength="160" value="${e(q)}" placeholder="p. ej. Nave 3 · Polígono Can Roqueta"></label>
+  <label>Dirección<input name="address" maxlength="300" placeholder="Calle, número, código postal y ciudad" autocomplete="street-address"></label>
+  <div class="np-geo" hidden></div>
+  <p class="np-err" hidden></p>
+  <footer><button type="button" class="np-cancel">Cancelar</button><button type="submit" class="np-ok">Crear ubicación</button></footer></form>`;
+ document.body.appendChild(d);const f=d.querySelector('form'),geo=d.querySelector('.np-geo');let picked=null,t=null,seq=0;
+ const close=v=>{try{d.close();}catch{}d.remove();done(v);};
+ d.querySelector('.np-x').onclick=d.querySelector('.np-cancel').onclick=()=>close(null);
+ d.addEventListener('cancel',ev=>{ev.preventDefault();close(null);});
+ f.elements.address.addEventListener('input',()=>{picked=null;clearTimeout(t);const a=f.elements.address.value.trim();if(!geocode||a.length<6){geo.hidden=true;return;}
+  t=setTimeout(async()=>{const my=++seq;try{const r=await geocode(a);if(my!==seq)return;const rs=(r&&r.results||[]).filter(x=>x.lat!=null).slice(0,4);
+   geo.hidden=!rs.length;geo.innerHTML=rs.length?'<small>¿Es alguna de estas? (para situarla en el mapa)</small>'+rs.map((x,i)=>`<button type="button" data-i="${i}">${e(x.address||x.name)}</button>`).join(''):'';
+   geo.querySelectorAll('button').forEach(b=>b.onclick=()=>{picked=rs[Number(b.dataset.i)];f.elements.address.value=picked.address||picked.name;geo.hidden=true;});}catch{geo.hidden=true;}},450);});
+ f.onsubmit=ev=>{ev.preventDefault();const name=f.elements.name.value.trim(),address=f.elements.address.value.trim(),er=d.querySelector('.np-err');
+  if(!name){er.hidden=false;er.textContent='Escribe el nombre de la ubicación.';return;}
+  close({name,address,lat:picked?.lat??null,lng:picked?.lng??null,manual:true});};
+ d.showModal();setTimeout(()=>{(q?f.elements.address:f.elements.name).focus();},60);
+});};
