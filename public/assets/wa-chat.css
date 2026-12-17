@@ -451,3 +451,5 @@ button:has(>.cal-ch):active{transform:scale(.92);background:#fff4ec !important;c
 .np-cancel{border:1px solid #e3e5e9;background:#fff;color:#2a2d33}
 .np-ok{border:0;background:#f47a35;color:#fff;box-shadow:0 6px 16px rgba(244,122,53,.3)}
 .np-card footer{padding:0 !important;border:0 !important;margin:4px 0 0 !important;background:none !important;position:static !important}.np-card footer button{width:100% !important}
+/* v201 · repintado silencioso en segundo plano: sin animaciones de entrada */
+html.nova-quiet *,html.nova-quiet *::before,html.nova-quiet *::after{animation-duration:0s !important;animation-delay:0s !important;transition:none !important}

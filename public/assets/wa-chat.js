@@ -348,3 +348,20 @@ window.NovaNewPlace=function(q,geocode){return new Promise(done=>{
   close({name,address,lat:picked?.lat??null,lng:picked?.lng??null,manual:true});};
  d.showModal();setTimeout(()=>{(q?f.elements.address:f.elements.name).focus();},60);
 });};
+/* v201 · actualizaciones en segundo plano sin «recargas» visibles:
+   - se espera a que la persona deje de tocar/escribir/desplazarse unos segundos;
+   - al volver a pintar no se repiten animaciones de entrada y se conserva el desplazamiento (página y listas internas). */
+window.NovaQuiet=(()=>{let last=0,waiting=null;
+ const mark=()=>{last=Date.now();};
+ ['pointerdown','keydown','wheel','touchstart','touchmove','input','scroll'].forEach(t=>addEventListener(t,mark,{capture:true,passive:true}));
+ const busyUI=()=>{const a=document.activeElement;if(a&&a!==document.body&&a.matches&&a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable=true]'))return true;
+  const sel=window.getSelection&&String(window.getSelection()||'');if(sel&&sel.length>1)return true;
+  return !!document.querySelector('dialog[open]:not(.wa-viewer),.np-dlg,.wa-compose.recording');};
+ const idle=(ms=4000)=>Date.now()-last>ms&&!busyUI();
+ const keyOf=el=>el.tagName+'#'+(el.id||'')+'.'+(typeof el.className==='string'?el.className.split(/\s+/).filter(c=>!/^(on|open|active|is-|selected)/.test(c)).sort().join('.'):'');
+ const snap=()=>{const out={win:[scrollX,scrollY],els:[]},seen={};document.querySelectorAll('main *, #content *, #employee-content *, #cl-main *').forEach(el=>{if(el.scrollTop>0||el.scrollLeft>0){const k=keyOf(el);seen[k]=(seen[k]||0);out.els.push([k,seen[k],el.scrollTop,el.scrollLeft]);}const k2=keyOf(el);seen[k2]=(seen[k2]||0)+1;});return out;};
+ const restore=s=>{window.scrollTo(s.win[0],s.win[1]);if(!s.els.length)return;const idx={},list=[...document.querySelectorAll('main *, #content *, #employee-content *, #cl-main *')];const by={};list.forEach(el=>{const k=keyOf(el);(by[k]=by[k]||[]).push(el);});
+  for(const [k,i,t,l] of s.els){const el=(by[k]||[])[i];if(el){el.scrollTop=t;el.scrollLeft=l;}}};
+ const run=async fn=>{const h=document.documentElement,s=snap();h.classList.add('nova-quiet');try{return await fn();}finally{try{restore(s);}catch{}requestAnimationFrame(()=>requestAnimationFrame(()=>{try{restore(s);}catch{}h.classList.remove('nova-quiet');}));}};
+ const when=fn=>{if(waiting){waiting.fn=fn;return;}waiting={fn,t0:Date.now()};const tick=()=>{if(!waiting)return;if(idle()||Date.now()-waiting.t0>120000){const f=waiting.fn;waiting=null;run(f).catch(()=>{});}else setTimeout(tick,1000);};tick();};
+ return {idle,run,when,mark};})();

@@ -362,7 +362,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
 });
 
 /* Tiempo real: si la gestoría cambia algo, se actualiza solo (salvo si estás escribiendo). */
-setInterval(async()=>{if(!S||document.hidden)return;try{const r=await api('rev');if(r.role&&r.role!=='client'){S=null;authScreen();toast('En este navegador se ha entrado con otra cuenta. Vuelve a entrar como cliente.',true);return;}if(page==='messages'&&$('#chat-list')&&!$('#cl-modal').open){if(rev&&r.rev!==rev){S=await api('state');clRefresh();if(!WaChat.mobile()||clOpen)clMarkRead();clNav();}rev=r.rev;return;}if(dirty||$('#cl-modal').open){rev=r.rev;return;}if(rev&&r.rev!==rev){const y=window.scrollY;await load();window.scrollTo({top:y});}rev=r.rev;}catch{}},5000);
+setInterval(async()=>{if(!S||document.hidden)return;try{const r=await api('rev');if(r.role&&r.role!=='client'){S=null;authScreen();toast('En este navegador se ha entrado con otra cuenta. Vuelve a entrar como cliente.',true);return;}if(page==='messages'&&$('#chat-list')&&!$('#cl-modal').open){if(rev&&r.rev!==rev){S=await api('state');clRefresh();if(!WaChat.mobile()||clOpen)clMarkRead();clNav();}rev=r.rev;return;}if(dirty||$('#cl-modal').open){rev=r.rev;return;}if(rev&&r.rev!==rev){if(!NovaQuiet.idle())return;await NovaQuiet.run(load);}rev=r.rev;}catch{}},5000);
 load().catch(e=>{authScreen();toast(e.message,true);});
 function addStage(){const i=$('#stage-new');const v=(i?.value||'').trim();if(!v)return;draft.stages=draft.stages||[];if(!draft.stages.some(x=>x.toLowerCase()===v.toLowerCase()))draft.stages.push(v);dirty=true;orderPage();setTimeout(()=>$('#stage-new')?.focus(),0);}
 /* v97 · aviso de mensaje pulsado con NOVA Clientes ya abierta → ir al chat. */
