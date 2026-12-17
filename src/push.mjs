@@ -186,8 +186,9 @@ export async function notesFrom(storage, actor, events) {
       const g = (await serviceGroups(storage)).find(x => x.serviceId === next.serviceId);
       if (g) {
         const n = { title: '👥 ' + g.name, body: clip((next.senderName ? next.senderName + ': ' : '') + withAtt(next.content, next.attachment)), tag: 'grp-' + next.serviceId + '-' + next.id };
-        add(g.members.filter(id => !managers.includes(id)), { ...n, url: '/empleado#chat=' + encodeURIComponent('g:' + next.serviceId) });
-        if (next.senderRole !== 'office') add(managers, { ...n, muteKey: 'g:' + next.serviceId, muteDefault: true, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
+        const dual = new Set(users.filter(u => u.role === 'manager' && u.workerId).map(u => u.id));
+        add(g.members.filter(id => !managers.includes(id) || dual.has(id)), { ...n, url: '/empleado#chat=' + encodeURIComponent('g:' + next.serviceId) });
+        if (next.senderRole !== 'office') add(managers.filter(id => !(dual.has(id) && g.members.includes(id))), { ...n, muteKey: 'g:' + next.serviceId, muteDefault: true, url: '/#chat=' + encodeURIComponent('g:' + next.serviceId) });
       }
     } else if (kind === 'clientMessages' && !prev) {
       const th = next.managerId ? 'cp:' + next.clientId : 'c:' + next.clientId;
@@ -197,7 +198,8 @@ export async function notesFrom(storage, actor, events) {
       add(managers, { title: 'Baja: ' + await workerName(next.workerId), body: clip((await svcName(next.serviceId)) + ' · ' + dmy(next.date) + ' ' + (next.start || '') + ' · ' + (next.category || '') + ' — ' + (next.reason || '')), url: '/#go=svc:' + next.serviceId, tag: 'alert-' + next.id, urgent: true });
     } else if (kind === 'clientRequests' && !prev && next.status === 'pending') {
       const T = { quote: 'Nueva petición de servicio', change: 'Cambio en un servicio', names: 'Piden la lista de personal', signup: 'Nueva alta de cliente', rating: 'Valoración de un servicio', 'quote-response': 'Respuesta a un presupuesto' };
-      add(managers, { muteKey: next.clientId ? 'c:' + next.clientId : '', muteDefault: false, title: T[next.type] || 'Nueva petición de cliente', body: clip(next.title || ''), url: '/#go=req:' + next.id, tag: 'req-' + next.id });
+      /* v200 · las peticiones de clientes llegan siempre a toda la oficina (silenciar el chat del cliente no las silencia) */
+      add(managers, { title: T[next.type] || 'Nueva petición de cliente', body: clip(next.title || ''), url: '/#go=req:' + next.id, tag: 'req-' + next.id });
     } else if (kind === 'offers' && !prev && next.status === 'open') {
       const ids = (next.targets || []).flatMap(ofWorker), i = next.info || {};
       add(ids, offerNote(next));
@@ -228,9 +230,11 @@ export async function notesFrom(storage, actor, events) {
     const keep = [];
     for (const id of n.userIds) {
       if (!managers.includes(id)) { keep.push(id); continue; }
+      /* v200 · oficina + trabajador: lo que le llega como trabajador (mensajes de compañeros, coordinadores, su grupo) suena por defecto, aunque esté en modo Office */
+      const dualUser = users.find(u => u.id === id && u.workerId);
       if (!(id in mutes)) mutes[id] = (await storage.get('office/chatMutes/' + id)) || {};
       const m = mutes[id][n.muteKey];
-      if (!(m === undefined ? n.muteDefault : m)) keep.push(id);
+      if (!(m === undefined ? (dualUser && n.muteDefault && !String(n.muteKey).startsWith('c:') ? false : n.muteDefault) : m)) keep.push(id);
     }
     n.userIds = keep;
   }
@@ -253,7 +257,8 @@ export function offerNote(o) {
    · turnos asignados sin aceptar ni rechazar: cada 1 h 30 min. */
 export const URGENT_EVERY = 120000, GROUP_EVERY = 600000, CONFIRM_EVERY = 5400000;
 export async function urgentReminders(storage, env, fetchImpl = globalThis.fetch) {
-  const users = [...(await storage.list({ prefix: 'office/users/' })).values()].filter(u => u && u.active !== false && !u.archived && u.role === 'worker');
+  /* v200 · también la oficina con ficha de trabajador («Modo trabajador») */
+  const users = [...(await storage.list({ prefix: 'office/users/' })).values()].filter(u => u && u.active !== false && !u.archived && (u.role === 'worker' || u.workerId));
   const asg = [...(await storage.list({ prefix: 'office/assignments/' })).values()];
   const now = Date.now(), notes = [];
   const startMs = (d, t) => Date.parse((d || '') + 'T' + (t || '00:00') + ':00Z') - 3600000; // hora de Madrid (aprox.)
