@@ -77,7 +77,7 @@ const empSeenKey=()=>'nova-emp-msg-seen-'+(state.user?.id||'');
 function empSeen(){try{return localStorage.getItem(empSeenKey())||''}catch{return ''}}
 function empMarkSeen(){try{localStorage.setItem(empSeenKey(),new Date().toISOString())}catch{}}
 function unreadCount(){return (state.messages||[]).filter(m=>m.senderId!==state.user?.id&&m.createdAt>empSeenFor(m.senderId)).length+(state.groupMessages||[]).filter(m=>m.senderId!==state.user?.id&&m.createdAt>empSeenFor('g:'+m.serviceId)).length}
-function pendingTraining(){return list('documents').filter(d=>d.type==='training'&&!(state.trainingAcks||[]).some(ack=>ack.documentId===d.id))}
+function pendingTraining(){return [...list('documents').filter(d=>d.type==='training'&&!(state.trainingAcks||[]).some(ack=>ack.documentId===d.id)),...((state.courses||[]).filter(c=>!((state.courseResults||[]).find(r=>r.courseId===c.id)?.passedAt)))]}
 function mapsLink(a){const p=placeForAssignment(a),s=service(a.serviceId);if(p?.mapsUrl)return p.mapsUrl;const q=p?.lat!=null?p.lat+','+p.lng:[p?.name||s.venue,p?.address].filter(Boolean).join(', ');return q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q):''}
 const NAV_GROUPS=[['DÍA A DÍA',['dashboard','clock','services','calendar','availability']],['COORDINACIÓN',['coordination']],['MI EMPRESA',['messages','documents','contracts','training','settlements','company','tutorials']],['CUENTA',['profile']]];
 function navCount(k){if(k==='services')return myAssignments().filter(a=>!shiftClosed(a)&&a.status==='pending'&&endMs(a)>Date.now()).length;if(k==='messages')return unreadCount();if(k==='training')return pendingTraining().length;if(k==='coordination'){try{return coordEntries().length}catch(e){return 0}}return 0}
@@ -1129,10 +1129,30 @@ function companyPage(){
   '<div><h4>Lleida</h4>'+center('C/ Humbert Torres, 10','25008 Lleida','L a V de 8:00 a 20:00','973 234 056')+center('Área hospitalaria · Urgencias','C/ Bisbe Messeguer, 3. 25003 Lleida','24 h y festivos','973 266 100')+center('Oftalmología','Acudir a centro público de salud','','')+'</div>'+
  '</div></div>';
 }
+/* v204 · Formación: cursos asignados con presentación y test final */
+const myCourseRes=id=>(state.courseResults||[]).find(r=>r.courseId===id);
+function courseState(c){const r=myCourseRes(c.id);if(r?.passedAt)return ['ok','Aprobado · '+r.bestScore+' %'];const last=(r?.attempts||[]).at(-1);if(last)return ['bad','No superado · '+last.score+' %'];if(r?.viewedAt)return ['seen','Falta el test'];return ['todo','Pendiente'];}
+function pendingCourses(){return (state.courses||[]).filter(c=>!myCourseRes(c.id)?.passedAt);}
 function trainingPage(){
+ const cs=(state.courses||[]).slice().sort((a,b)=>(myCourseRes(a.id)?.passedAt?1:0)-(myCourseRes(b.id)?.passedAt?1:0)||(b.default?1:0)-(a.default?1:0));
  const docs=list('documents').filter(d=>d.type==='training'),acks=state.trainingAcks||[];
- $('#employee-content').innerHTML=box('Formación asignada',docs.length?docs.map(d=>'<div class="document"><div><strong>'+esc(d.name)+'</strong><br><small>'+human(d.createdAt.slice(0,10))+' · '+(acks.some(a=>a.documentId===d.id)?'Leída':'Pendiente')+'</small></div><div class="actions-row"><a class="secondary" style="display:inline-flex;align-items:center" href="/api/office/document?id='+encodeURIComponent(d.id)+'">Descargar</a>'+(!acks.some(a=>a.documentId===d.id)?btn('training-ack','Marcar como leída',d.id,'primary'):'')+'</div></div>').join(''):'<div class="empty">No tienes formación documental asignada.</div>');
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Formación</h2></div>'+
+  (cs.length?'<div class="tc-list">'+cs.map(c=>{const [k,l]=courseState(c),r=myCourseRes(c.id);return '<button type="button" class="tc-card '+k+'" data-action="course-open" data-id="'+esc(c.id)+'"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z M6 11.2v4.8c3.5 2.6 8.5 2.6 12 0v-4.8 M22 9v6"/></svg></span><span class="grow"><b>'+esc(c.name)+'</b><small>'+(c.default?'Obligatorio · ':'')+(c.questions||[]).length+((c.questions||[]).length===1?' pregunta':' preguntas')+' · aprueba con '+(c.passScore||70)+' %</small><span class="tc-st '+k+'">'+esc(l)+'</span></span><span class="tc-go">'+(k==='ok'?'✓':'›')+'</span></button>';}).join('')+'</div>':'<div class="empty">No tienes cursos asignados.</div>')+
+  (docs.length?box('Documentos de formación',docs.map(d=>'<div class="document"><div><strong>'+esc(d.name)+'</strong><br><small>'+human(d.createdAt.slice(0,10))+' · '+(acks.some(a=>a.documentId===d.id)?'Leída':'Pendiente')+'</small></div><div class="actions-row"><a class="secondary" style="display:inline-flex;align-items:center" href="/api/office/document?id='+encodeURIComponent(d.id)+'">Descargar</a>'+(!acks.some(a=>a.documentId===d.id)?btn('training-ack','Marcar como leída',d.id,'primary'):'')+'</div></div>').join('')):'');
 }
+function courseOpen(id){const c=(state.courses||[]).find(x=>x.id===id);if(!c)return;const r=myCourseRes(c.id),[k,l]=courseState(c),seen=!!r?.viewedAt;
+ modal(c.name,'<div class="tc-detail">'+(c.description?'<p class="tc-desc">'+esc(c.description)+'</p>':'')+
+  '<div class="tc-step '+(seen?'done':'cur')+'"><span class="tc-n">'+(seen?'✓':'1')+'</span><div class="grow"><b>Mira la presentación</b><small>'+(c.file?esc(c.file.name):'Este curso aún no tiene presentación')+'</small></div>'+(c.file?'<a class="'+(seen?'secondary':'primary')+'" href="/api/office/course-file?id='+encodeURIComponent(c.id)+'" target="_blank" rel="noopener" data-course-view="'+esc(c.id)+'">'+(seen?'Volver a ver':'Abrir')+'</a>':'')+'</div>'+
+  '<div class="tc-step '+(k==='ok'?'done':(seen||!c.file)?'cur':'')+'"><span class="tc-n">'+(k==='ok'?'✓':'2')+'</span><div class="grow"><b>Haz el test</b><small>'+(c.questions||[]).length+((c.questions||[]).length===1?' pregunta':' preguntas')+' · necesitas un '+(c.passScore||70)+' %'+(r?.attempts?.length?' · '+r.attempts.length+' intento(s)':'')+'</small></div>'+((c.questions||[]).length?btn('course-test',k==='ok'?'Repetir':k==='bad'?'Reintentar':'Empezar',c.id,(seen||!c.file)?'primary':''):'')+'</div>'+
+  '<p class="tc-status '+k+'">'+esc(l)+'</p></div>');}
+let courseAns=[];
+function courseTest(id){const c=(state.courses||[]).find(x=>x.id===id);if(!c)return;courseAns=new Array((c.questions||[]).length).fill(null);
+ modal('Test · '+c.name,'<form id="course-test" class="tc-test">'+c.questions.map((q,i)=>'<fieldset class="tc-q"><legend><span>'+(i+1)+'</span>'+esc(q.q)+'</legend>'+q.options.map((o,j)=>'<label class="tc-opt"><input type="radio" name="q'+i+'" value="'+j+'" required><span>'+esc(o)+'</span></label>').join('')+'</fieldset>').join('')+'<button class="primary tc-send" type="submit">Enviar respuestas</button></form>');
+ const f=$('#course-test');f.onsubmit=async e=>{e.preventDefault();const answers=c.questions.map((q,i)=>Number((f.querySelector('input[name=q'+i+']:checked')||{}).value));const b=f.querySelector('.tc-send');b.disabled=true;
+  try{const r=await api('course-submit',{courseId:c.id,answers});const g=r.result;await load();
+   modal(g.passed?'¡Aprobado! 🎉':'Casi…','<div class="tc-result '+(g.passed?'ok':'bad')+'"><div class="tc-score">'+g.score+' %</div><p>'+g.correctCount+' de '+g.total+' respuestas correctas.'+(g.passed?' Has superado el curso «'+esc(c.name)+'».':' Necesitas un '+(c.passScore||70)+' %. Repasa la presentación y vuelve a intentarlo.')+'</p>'+(g.wrong.length&&!g.passed?'<small>Revisa las preguntas: '+g.wrong.map(i=>i+1).join(', ')+'</small>':'')+'<div class="actions-row">'+(g.passed?btn('go-training','Ver mis cursos','','primary'):btn('course-open','Volver al curso',c.id)+btn('course-test','Reintentar',c.id,'primary'))+'</div></div>');
+  }catch(ex){b.disabled=false;error(ex);}};}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-course-view]');if(!a)return;const id=a.dataset.courseView;if(!myCourseRes(id)?.viewedAt)api('course-view',{courseId:id}).then(()=>load()).catch(()=>{});},true);
 function contractsPage(){
  const t=today(),docs=list('documents').filter(d=>d.type==='contract').sort((a,b)=>(b.periodStart||b.createdAt||'').localeCompare(a.periodStart||a.createdAt||''));
  const st=d=>d.periodStart&&d.periodStart>t?['pending','Próximo']:d.periodEnd&&d.periodEnd<t?['rejected','Finalizado']:['confirmed','Vigente'];
@@ -1519,6 +1539,9 @@ document.addEventListener('click',async ev=>{
  if(action==='document-upload')return uploadPersonalDocument();
  if(action==='payroll-month'){selectedPayrollMonth=el.dataset.month;return settlementsPage()}
  if(action==='download-payroll')return downloadPayroll();
+ if(action==='course-open')return courseOpen(id);
+ if(action==='course-test')return courseTest(id);
+ if(action==='go-training'){$('#employee-modal').close();page='training';return render();}
  if(action==='training-ack')return mutation('training-ack',{documentId:id},'Formación marcada como leída');
  if(action==='clock-mode'){clockMode=id;document.querySelectorAll('.clock-opt').forEach(x=>x.classList.toggle('active',x.dataset.id===id));return renderClockMode()}
  if(action==='clock-scan'){closeClock();return scanQr(id)}
