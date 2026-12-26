@@ -9,8 +9,9 @@ const data={services:[{id:'s1',name:'CONCIERTO',clientId:'c1',date:T,endDate:T,s
  workers:[{id:'w1',name:'LAURA'}],clients:[{id:'c1',name:'LIVE'}],offers:[],tariffs:[]};
 const R=async k=>structuredClone(data[k]||[]);
 test('v207 · resumen diario: huecos, peticiones y facturas vencidas (sin IA, texto calculado)', async()=>{
- const f=await dailyFacts(R,T);assert.equal(f.uncovered[0].count,1);assert.equal(f.requests.length,1);assert.equal(f.overdue.length,1);
- const t=await dailySummary({},f);assert.match(t,/CONCIERTO/);assert.match(t,/F-1/);
+ const f=await dailyFacts(R,T);const svc=f.items.find(i=>i.kind==='service');assert.match(svc.detail,/1 hueco sin cubrir/);assert.equal(svc.when,'Hoy');assert.equal(svc.prio,1);
+ assert.equal(f.counts.requests,1);assert.equal(f.counts.overdue,1);
+ const t=await dailySummary({},f);assert.match(t,/Hoy · CONCIERTO/);assert.match(t,/F-1/);
 });
 test('v207 · revisión de liquidación: fichaje largo, horas pagadas > facturadas, tarifa 0 y solape', async()=>{
  const r=await settlementCheck({},R,'s1');const txt=r.issues.map(i=>i.text).join(' | ');

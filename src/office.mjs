@@ -742,7 +742,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    /* v207 · resumen de la mañana a las 7:30 (hora de Madrid) para la oficina */
    try{const hhmm=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()),day=madridToday(),F='office/ai/dailyPushed/'+day;
     if(hhmm>='07:30'&&hhmm<'10:00'&&!(await storage.get(F))){await storage.put(F,{at:now()});const R=kind=>kind==='tariffs'?tariffCatalog(storage):rows(storage,kind),facts=await dailyFacts(R,day),text=await dailySummary(env,facts,env.__aiFetch||globalThis.fetch);
-     await storage.put('office/ai/daily/'+day,{day,facts,text,at:now(),ai:aiProvider(env)||''});
+     await storage.put('office/ai/daily2/'+day,{day,facts,text,at:now(),ai:aiProvider(env)||''});
      const us=(await rows(storage,'users')).filter(u=>u.role==='manager'&&u.active!==false&&!u.archived).map(u=>u.id);
      if(us.length)await deliver(storage,env,[{userIds:us,title:'☀️ Resumen de hoy · NOVA IA',body:String(text).replace(/^- /gm,'• ').slice(0,220),url:'/#resumen',tag:'daily-'+day}],env.__pushFetch||globalThis.fetch);}}catch(e){console.error('NOVA IA resumen',e?.message);}return reply({ok:true,...r,ai});}
   const raw=req.method==='POST'?await req.text():'';if(raw.length>7500000)fail('Petición demasiado grande.',413);let b={};if(raw){try{b=JSON.parse(raw);}catch{fail('JSON incorrecto.');}}
@@ -850,7 +850,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   /* v207 · IA para la oficina: resumen diario, informe de trabajador, equipo, liquidación, presupuesto y mensajes (solo Gestoría) */
   if(op.startsWith('ai-')&&['ai-daily','ai-worker-report','ai-team-explain','ai-settlement-check','ai-quote-draft','ai-write'].includes(op)){
    managerOnly(actor);await rate('ai/'+actor.id,150);const ro=readOnce(storage),R=kind=>kind==='tariffs'?tariffCatalog(ro):rows(ro,kind),F=env.__aiFetch||globalThis.fetch;
-   if(op==='ai-daily'){const day=madridToday(),K='office/ai/daily/'+day,cached=await storage.get(K);if(cached&&!b.refresh)return reply({ok:true,...cached});
+   if(op==='ai-daily'){const day=madridToday(),K='office/ai/daily2/'+day,cached=await storage.get(K);if(cached&&!b.refresh)return reply({ok:true,...cached});
     const facts=await dailyFacts(R,day),text=await dailySummary(env,facts,F),v={day,facts,text,at:now(),ai:aiProvider(env)||''};await storage.put(K,v);return reply({ok:true,...v});}
    if(op==='ai-worker-report'){const id=required(b.workerId,'el trabajador'),K='office/ai/worker/'+id,cached=await storage.get(K);if(cached&&!b.refresh&&Date.now()-Date.parse(cached.at)<864e5)return reply({ok:true,...cached});
     const facts=await workerFacts(R,id);if(!facts)fail('Trabajador no encontrado.',404);const r=await workerReport(env,facts,F),v={...r,facts,at:now()};await storage.put(K,v);return reply({ok:true,...v});}

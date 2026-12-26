@@ -639,3 +639,23 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 .ai-write-pop header{display:flex;align-items:center;gap:6px;color:#5b3fc4}.ai-write-pop header b{flex:1}
 .ai-write-pop textarea{width:100%;border:1px solid #e3e5e9;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical;box-sizing:border-box}
 .ai-wrow{display:flex;flex-wrap:wrap;gap:6px}.ai-wrow select{height:34px;border:1px solid #e3e5e9;border-radius:9px;padding:0 8px;font:inherit;font-size:13px}
+/* v208 · Nova en la barra de abajo del móvil */
+#mobile-nav .mobile-nova img{width:28px;height:28px;display:block;margin:0 auto 1px;filter:drop-shadow(0 2px 4px rgba(242,106,27,.25));transition:transform .15s}
+#mobile-nav .mobile-nova:active img{transform:scale(.9)}
+#mobile-nav .mobile-nova small{color:#e8681c;font-weight:800}
+@media(max-width:850px){.nv-home{display:none !important}}
+/* v208 · Pendiente hoy (Office) */
+.ai-kpi-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.ai-kpi-row span{display:flex;align-items:baseline;gap:5px;background:#f6f7f9;border-radius:10px;padding:6px 10px;font-size:12px;color:#6b7280}
+.ai-kpi-row b{font-size:16px;color:#1d2230}.ai-kpi-row .hot{background:#fff0ee}.ai-kpi-row .hot b{color:#c0392b}
+.ai-todo{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ai-todo button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #eceef1;background:#fff;border-radius:12px;padding:9px 10px;font:inherit;color:inherit;cursor:pointer}
+.ai-todo li.p1 button{border-left:4px solid #e2483d}.ai-todo li.p2 button{border-left:4px solid #f39a3d}.ai-todo li.p3 button{border-left:4px solid #c9ced6}
+.ai-todo .grow{display:grid;min-width:0}.ai-todo b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ai-todo small{color:#6b7280;font-size:12.5px;line-height:1.35}
+.ai-when{flex:none;min-width:72px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;color:#6d4bd8}
+.ai-todo li.p1 .ai-when{color:#c0392b}
+.ai-go{color:#9aa0a8;font-size:20px}
+.ai-ok{margin:0;font-weight:700;color:#167a4c}
+.ai-upd{display:block;margin-top:8px}
+@media(max-width:760px){.ai-when{min-width:58px;font-size:10.5px}}
+.ai-todo b{white-space:normal !important}
