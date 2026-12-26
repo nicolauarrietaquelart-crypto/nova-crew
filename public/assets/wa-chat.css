@@ -453,3 +453,24 @@ button:has(>.cal-ch):active{transform:scale(.92);background:#fff4ec !important;c
 .np-card footer{padding:0 !important;border:0 !important;margin:4px 0 0 !important;background:none !important;position:static !important}.np-card footer button{width:100% !important}
 /* v201 · repintado silencioso en segundo plano: sin animaciones de entrada */
 html.nova-quiet *,html.nova-quiet *::before,html.nova-quiet *::after{animation-duration:0s !important;animation-delay:0s !important;transition:none !important}
+/* v202 · incidencias: hora de llegada y NOVA IA */
+.inc-late{display:block;color:#b85b0c;margin:2px 0}
+.inc-late b{font-weight:800}
+.arrival-wrap{display:grid;gap:4px}
+.arrival-late{font-size:12.5px;color:#6b7280;font-weight:600}.arrival-late.bad{color:#c0392b}
+.inc-ai{display:grid;gap:3px;margin-top:8px;padding:9px 11px;border-radius:12px;background:#f4f2ff;border:1px solid #e4defd;font-size:12.5px;color:#3b3363}
+.inc-ai.high{background:#fff1f0;border-color:#f6c8c3;color:#7a2219}
+.inc-ai.low{background:#f3f6f4;border-color:#dfe7e2;color:#3c5446}
+.inc-ai.pending{display:inline-block;background:#f4f2ff;color:#6d4bd8;font-weight:700}
+.inc-ai-tag{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:11.5px;letter-spacing:.2px;text-transform:uppercase}
+.inc-ai-tag svg{width:13px;height:13px;fill:currentColor}
+.inc-ai small{color:inherit;opacity:.85;display:block}
+.ai-ask-inline{display:flex;gap:6px;margin-top:4px}.ai-ask-inline input{flex:1;min-width:0;height:34px;border:1px solid #d9d3f7;border-radius:9px;padding:0 10px;font:inherit;font-size:13px}
+.ai-ask{display:grid;gap:8px;margin:0 0 14px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#f6f3ff,#fff);border:1px solid #e4defd;box-shadow:0 6px 20px rgba(109,75,216,.08)}
+.ai-ask-head{display:flex;gap:10px;align-items:center}.ai-ask-head small{display:block;color:#7a738f;font-size:12px}
+.ai-bot{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#6d4bd8;color:#fff;flex:none}.ai-bot svg{width:20px;height:20px;fill:currentColor}
+.ai-q{margin:0;font-weight:700;font-size:15px;color:#2a2440}
+.ai-desc{margin:0;color:#7a738f;font-size:12.5px}
+.ai-reply{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.ai-reply textarea{width:100%;border:1px solid #d9d3f7;border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;resize:vertical;min-height:46px;box-sizing:border-box}
+.ai-reply .primary{height:46px;border-radius:12px;padding:0 16px}

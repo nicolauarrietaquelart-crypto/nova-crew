@@ -250,6 +250,8 @@ export function createCrewBridge(h){
    const type=INCIDENT_TYPE[norm(incident.category)]||'general';
    const value={id:uid(),serviceId:ctx.service.id,workerId:target?.workerId||'',type,severity:SEVERITY[norm(incident.severity)]||'medium',measure:text(incident.actionTaken,1000),assignmentId:'',requestedCategoryId:'',requestedCategory:'',currentCategory:'',
     description:(text(incident.description,1900)||'Incidencia')+(incident.trabajo&&incident.trabajo!=='GENERAL'?' · '+text(incident.trabajo,100):''),status:'open',createdAt:now(),createdBy:actor.id,source:'crew-control',revision:1};
+   /* v202 · retraso desde Crew Control: hora de llegada */
+   if(type==='delay'&&target&&h.lateInfo)Object.assign(value,await h.lateInfo(db,ctx.service.id,target.workerId,incident.arrivedAt,incident.serviceDate));
    if(type==='category_change'){
     if(!target)fail('Selecciona el trabajador para solicitar el cambio de categoría.');
     const wanted=norm(incident.newCategory);

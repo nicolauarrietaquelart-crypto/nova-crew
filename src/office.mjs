@@ -1,6 +1,7 @@
 import {NOVA_VERSION} from './version.mjs';
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
+import {aiIncidents,aiProvider} from './incident-ai.mjs';
 import {createClientArea} from './client-area.mjs';
 import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending,shiftReminders} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
@@ -187,6 +188,16 @@ async function requireCoordinatorEdit(db,actor,a){
 /* Cambios de coordinación sobre un turno (presente, contactado, no presentado, horarios, pausa, dietas, valoraciones y notas). */
 const MADRID_HM=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false});
 const MADRID_DAY=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'});
+/* v202 · retraso: hora de llegada (HH:MM) y minutos de retraso respecto al turno del trabajador ese día en el servicio */
+async function lateInfo(db,serviceId,workerId,arrived,day){
+ const hm=String(arrived||'').trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);if(!hm)return {};
+ const arrivedAt=hm[1].padStart(2,'0')+':'+hm[2],d=/^\d{4}-\d{2}-\d{2}$/.test(String(day||''))?String(day):MADRID_DAY.format(new Date());
+ const mine=(await rows(db,'assignments')).filter(a=>a.workerId===workerId&&a.serviceId===serviceId&&!a.archived&&a.status!=='rejected');
+ const a=mine.find(x=>x.date===d)||mine.find(x=>x.date<=d&&(x.endDate||x.date)>=d)||null;
+ if(!a?.start)return {arrivedAt};
+ const m=t=>{const [h,mi]=t.split(':').map(Number);return h*60+mi;};let late=m(arrivedAt)-m(a.start);if(late<-720)late+=1440;if(late>720)late-=1440;
+ return {arrivedAt,scheduledStart:a.start,lateMinutes:Math.max(0,late),lateAssignmentId:a.id};
+}
 const madridHM=iso=>iso?MADRID_HM.format(new Date(iso)):'';
 const madridDay=iso=>MADRID_DAY.format(new Date(iso));
 const addDay=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -370,7 +381,7 @@ async function view(db,actor){
   const scannerOther=a=>{const sv=allServices.find(x=>x.id===a.serviceId);const sc=sv?.coordinatorId||allCoordinators.find(c=>c.serviceId===a.serviceId&&!c.archived)?.userId;if(sc)return sc!==actor.id;const days=assignmentDates(a);return chRows.some(x=>x.serviceId===a.serviceId&&x.workerId!==a.workerId&&assignmentDates(x).some(d=>days.includes(d)));};
   const fallbackCoord=a=>{const sv=allServices.find(x=>x.id===a.serviceId);const sc=sv?.coordinatorId||allCoordinators.find(c=>c.serviceId===a.serviceId&&!c.archived)?.userId;if(sc){const p=personOf(sc);if(p)return p;}
    const days=assignmentDates(a);const ch=chRows.find(x=>x.serviceId===a.serviceId&&x.workerId!==a.workerId&&assignmentDates(x).some(d=>days.includes(d)));if(ch){const w=allWorkersRaw.find(x=>x.id===ch.workerId);if(w)return {name:w.name,phone:w.phone||'',crewHead:true};}return undefined;};
-  const result={ok:true,coordinatorVacancies,officeMode:actor.actingFrom==='manager',user:cleanUser(actor),company:{name:companySettings.name,phone:companySettings.phone,address:companySettings.address,email:companySettings.email,staffNotice:companySettings.staffNotice||'',emergencyPhone:companySettings.emergencyPhone||''},users:directory,workers,services,assignments:assignments.map(a=>{const p=publicAssignment(a,actor);if(actor.role==='manager')p.coordPlusRate=a.settlementStatus==='confirmed'?(a.coordPlusRate||0):(plusIds.has(a.id)?COORD_PLUS:0);p.closed=isClosedA(a);if(actor.role!=='manager'&&a.orderLineId){const slot=allSlots.find(l=>l.id===a.orderLineId);if(slot){p.serviceType=slot.serviceType||'';const blk=allBlocks.find(x=>x.id===slot.blockId&&!x.archived);if(blk)p.blockInfo={serviceType:blk.serviceType||'',clientCatering:!!blk.clientCatering,hasPause:!!blk.hasPause,uniform:blk.uniform||'Uniformidad PW',epi:blk.epi||EPI_DEFAULT,notes:blk.notes||''};const cid=blk?.coordinatorId||allOperators.find(o=>o.blockId===slot.blockId&&o.kind==='coordinator'&&!o.archived)?.userId;p.geoClock=!cid||cid===actor.id;if(cid){const cu=allUsers.find(u=>u.id===cid),cw=cu?.workerId?allWorkersRaw.find(w=>w.id===cu.workerId):null;if(cu)p.coordinator={name:cw?.name||cu.name,phone:cw?.phone||''};}}}if(actor.role!=='manager'&&!p.coordinator)p.coordinator=fallbackCoord(a);if(actor.role==='worker'&&a.workerId===actor.workerId&&p.geoClock!==false)p.geoClock=!scannerOther(a);return p;}),coordinatorRoster,coordinatorBlocks,coordinatorWorkers,coordinatorCandidates,coordinatorServiceIds:assignedServices,normalCoordinationServiceIds:[...new Set([...allServices.filter(x=>x.coordinatorId===actor.id&&!x.archived).map(x=>x.id),...allCoordinators.filter(c=>c.userId===actor.id&&!c.archived).map(c=>c.serviceId),...allBlocks.filter(c=>c.coordinatorId===actor.id&&!c.archived).map(c=>c.serviceId),...allOperators.filter(o=>o.userId===actor.id&&!o.archived&&o.kind!=='crew_head').map(o=>o.serviceId)])],crewTeams:(await rows(db,'crewTeams')).filter(t=>!t.archived&&actor.role!=='manager'&&coordinatorBlocks.some(b=>b.id===t.blockId)),crewHeadDays:[...crewDays].map(x=>{const [serviceId,date]=x.split('|');return {serviceId,date};}),crewDayClosures:(await rows(db,'crewDayClosures')).filter(c=>actor.role==='manager'||crewDays.has(c.serviceId+'|'+c.date)),categoryOptions:crewDays.size?(await tariffCatalog(db)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name,schedule:t.schedule||'Tarifa estándar 2026'})):[],documents,availability,weeklyAvailability,messages,serviceChats,groupMessages,chatMutes,profile,hasProfilePhoto,photoVersion,trainingAcks,incidents,servicePlaces:(await rows(db,'servicePlaces')).filter(p=>!p.archived&&(!serviceScope||serviceScope.has(p.serviceId)))};
+  const result={ok:true,aiIncidents:aiProvider(globalThis.__novaEnv||{})||'',coordinatorVacancies,officeMode:actor.actingFrom==='manager',user:cleanUser(actor),company:{name:companySettings.name,phone:companySettings.phone,address:companySettings.address,email:companySettings.email,staffNotice:companySettings.staffNotice||'',emergencyPhone:companySettings.emergencyPhone||''},users:directory,workers,services,assignments:assignments.map(a=>{const p=publicAssignment(a,actor);if(actor.role==='manager')p.coordPlusRate=a.settlementStatus==='confirmed'?(a.coordPlusRate||0):(plusIds.has(a.id)?COORD_PLUS:0);p.closed=isClosedA(a);if(actor.role!=='manager'&&a.orderLineId){const slot=allSlots.find(l=>l.id===a.orderLineId);if(slot){p.serviceType=slot.serviceType||'';const blk=allBlocks.find(x=>x.id===slot.blockId&&!x.archived);if(blk)p.blockInfo={serviceType:blk.serviceType||'',clientCatering:!!blk.clientCatering,hasPause:!!blk.hasPause,uniform:blk.uniform||'Uniformidad PW',epi:blk.epi||EPI_DEFAULT,notes:blk.notes||''};const cid=blk?.coordinatorId||allOperators.find(o=>o.blockId===slot.blockId&&o.kind==='coordinator'&&!o.archived)?.userId;p.geoClock=!cid||cid===actor.id;if(cid){const cu=allUsers.find(u=>u.id===cid),cw=cu?.workerId?allWorkersRaw.find(w=>w.id===cu.workerId):null;if(cu)p.coordinator={name:cw?.name||cu.name,phone:cw?.phone||''};}}}if(actor.role!=='manager'&&!p.coordinator)p.coordinator=fallbackCoord(a);if(actor.role==='worker'&&a.workerId===actor.workerId&&p.geoClock!==false)p.geoClock=!scannerOther(a);return p;}),coordinatorRoster,coordinatorBlocks,coordinatorWorkers,coordinatorCandidates,coordinatorServiceIds:assignedServices,normalCoordinationServiceIds:[...new Set([...allServices.filter(x=>x.coordinatorId===actor.id&&!x.archived).map(x=>x.id),...allCoordinators.filter(c=>c.userId===actor.id&&!c.archived).map(c=>c.serviceId),...allBlocks.filter(c=>c.coordinatorId===actor.id&&!c.archived).map(c=>c.serviceId),...allOperators.filter(o=>o.userId===actor.id&&!o.archived&&o.kind!=='crew_head').map(o=>o.serviceId)])],crewTeams:(await rows(db,'crewTeams')).filter(t=>!t.archived&&actor.role!=='manager'&&coordinatorBlocks.some(b=>b.id===t.blockId)),crewHeadDays:[...crewDays].map(x=>{const [serviceId,date]=x.split('|');return {serviceId,date};}),crewDayClosures:(await rows(db,'crewDayClosures')).filter(c=>actor.role==='manager'||crewDays.has(c.serviceId+'|'+c.date)),categoryOptions:crewDays.size?(await tariffCatalog(db)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name,schedule:t.schedule||'Tarifa estándar 2026'})):[],documents,availability,weeklyAvailability,messages,serviceChats,groupMessages,chatMutes,profile,hasProfilePhoto,photoVersion,trainingAcks,incidents,servicePlaces:(await rows(db,'servicePlaces')).filter(p=>!p.archived&&(!serviceScope||serviceScope.has(p.serviceId)))};
  {const offs=(await rows(db,'offers'));result.offers=actor.role==='manager'?offs.filter(o=>o.status==='open'||o.closedAt>new Date(Date.now()-14*86400000).toISOString()):offs.filter(o=>o.status==='open'&&o.targets.includes(actor.workerId)&&(o.info.endDate||o.info.date)>=new Date().toISOString().slice(0,10)).map(o=>({id:o.id,info:o.info,message:o.message,urgent:!!o.urgent,status:o.status,createdAt:o.createdAt,myAnswer:o.responses[actor.workerId]?.answer||''}));}
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
@@ -536,7 +547,7 @@ async function backfillRefs(db){if(await db.get('office/meta/refsBackfilled'))re
  for(const q of qs)if(!q.ref){q.ref=await nextRef(db,String(q.date||q.createdAt||now()).slice(0,4));await db.put(key('quotes',q.id),q);}
  for(const s of ss)if(!s.ref){const q=qs.find(x=>x.serviceId===s.id||x.id===s.quoteId);s.ref=q?.ref||await nextRef(db,String(s.date||s.createdAt||now()).slice(0,4));await db.put(key('services',s.id),s);}
  await db.put('office/meta/refsBackfilled',now());}
-const crewBridge=createCrewBridge({rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween,needsRating:a=>needsRating(a)});
+const crewBridge=createCrewBridge({rows,key,record,fail,uid,now,text,money,crewHeadDays,audit,tariffCatalog,datesBetween,needsRating:a=>needsRating(a),lateInfo});
 const ON_CALL_PHONE='670 514 308';
 const clientArea=createClientArea({chatAttachment,applyClientChange,serviceFromQuote:(db,actor,b)=>serviceCreateCore(db,actor,b),rows,key,record,fail,uid,now,text,money,audit,saveEntity,tariffCatalog,settings,date,time,number,required,revision,onCallPhone:ON_CALL_PHONE});
 const READ_ONLY_POST=new Set(['client-geocode','assignment-history','history','activity-by-service','geocode','crew-open']);
@@ -666,6 +677,7 @@ async function serviceCreateCore(db,actor,b){
       return {record:service,positions,assigned,places:createdPlaces,days,blocks:createdBlocks,fromQuote};
 }
 export function createOfficeApi(storage,env={},ctx=null){
+ globalThis.__novaEnv=env;
  /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
  const sendPush=async(actor,events)=>{try{if(events.some(e=>(e.kind==='offers'&&!e.prev)||(e.kind==='assignments'&&e.next?.status==='pending'))&&storage.setAlarm){try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+URGENT_EVERY)await storage.setAlarm(Date.now()+URGENT_EVERY);}catch{}}const notes=await notesFrom(storage,actor,events);if(!notes.length)return;const job=deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);await Promise.race([job,new Promise(r=>setTimeout(r,5000))]);}catch(e){console.error('NOVA push failed',e?.name);}};
  /* v104 · PRUEBAS, una sola vez (no es una regla): disponibilidad total para todos los trabajadores que existen hoy.
@@ -701,13 +713,15 @@ export function createOfficeApi(storage,env={},ctx=null){
    await db.put('office/system/oneoff/avail-total-backup',backup);await db.put(F,{at:now(),workers,days});
   });
  }
+ /* v202 · lanza el análisis de IA de incidencias justo después de responder (alarma del objeto en 1,5 s) */
+ async function kickAi(){if(!storage.setAlarm)return;try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+1500)await storage.setAlarm(Date.now()+1500);}catch{}}
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}/* v88 · sesión deslizante: caduca tras 12 h sin uso (máximo 30 días), para no echar al gestor a mitad de trabajo. */
   if(s.expires-Date.now()<SESSION_IDLE-86400000&&Date.now()-(s.createdAt||0)<SESSION_MAX){try{await storage.put(k,{...s,expires:Date.now()+SESSION_IDLE,createdAt:s.createdAt||Date.now()});}catch{}}
   return {actor:u,sessionKey:k};}
  async function session(u){const token=random();await storage.put('office/session/'+await digest(token),{userId:u.id,version:u.version,expires:Date.now()+SESSION_IDLE,createdAt:Date.now()});return reply({ok:true,user:cleanUser(u)},200,{'set-cookie':cookie(token)});}
  /* v90 · alarma del Durable Object: recordatorios de urgentes cada 2 minutos mientras sigan sin cubrir. */
- handle.alarm=async()=>{let left=0;try{left=(await retryPending(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA push retry failed',e?.name);}try{const r=await urgentReminders(storage,env,env.__pushFetch||globalThis.fetch);if(storage.setAlarm&&(r.pending||left))await storage.setAlarm(Date.now()+(r.pending?URGENT_EVERY:60000));}catch(e){console.error('NOVA urgent reminders failed',e?.name);if(storage.setAlarm)try{await storage.setAlarm(Date.now()+URGENT_EVERY)}catch{}}};
+ handle.alarm=async()=>{let left=0;let aiLeft=0;try{aiLeft=(await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA IA alarm',e?.message);}if(aiLeft&&storage.setAlarm){try{await storage.setAlarm(Date.now()+20000);}catch{}}try{left=(await retryPending(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA push retry failed',e?.name);}try{const r=await urgentReminders(storage,env,env.__pushFetch||globalThis.fetch);if(storage.setAlarm&&(r.pending||left))await storage.setAlarm(Date.now()+(r.pending?URGENT_EVERY:60000));}catch(e){console.error('NOVA urgent reminders failed',e?.name);if(storage.setAlarm)try{await storage.setAlarm(Date.now()+URGENT_EVERY)}catch{}}};
  return handle;
  async function handle(req){try{
   const url=new URL(req.url),op=url.pathname.slice('/api/office/'.length)||'status';
@@ -719,7 +733,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   }
   if(op==='status'&&req.method==='GET')return reply({ok:true,version:NOVA_VERSION,configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
   /* v181 · tarea programada (cada 5 min): recordatorios de turno. Solo llega desde el propio Worker (la ruta pública está bloqueada). */
-  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);return reply({ok:true,...r});}
+  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);let ai={};try{ai=await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch);}catch(e){console.error('NOVA IA cron',e?.message);}return reply({ok:true,...r,ai});}
   const raw=req.method==='POST'?await req.text():'';if(raw.length>7500000)fail('Petición demasiado grande.',413);let b={};if(raw){try{b=JSON.parse(raw);}catch{fail('JSON incorrecto.');}}
   const ip=req.headers.get('cf-connecting-ip')||'local';
   if(op==='client-register'){
@@ -859,7 +873,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='workers-import'){managerOnly(actor);const list=Array.isArray(b.rows)?b.rows.slice(0,25):[];if(!list.length)fail('No hay personas para importar.');b.importRows=[];for(const r of list){const name=upperName(text(r.name,120));if(name.length<3)continue;b.importRows.push({name,phone:text(r.phone,30).replace(/[^0-9+]/g,''),username:loginName(name),fields:await passwordFields(String(b.password||''))});}}
    if(op==='save'&&b.kind==='workers'&&b.record&&(b.record.external===true||b.record.external==='true'))b.record.createAccess=false;
    if(op==='save'&&b.kind==='workers'&&b.record?.createAccess!==false){managerOnly(actor);b.onboardingPassword=random().slice(0,32);b.onboardingPasswordFields=await passwordFields(b.onboardingPassword);}
-  const pushEvents=[];
+  const pushEvents=[];let aiKick=false;
   const result=await storage.transaction(async db0=>{const db=watchDb(db0,pushEvents);
    const currentActor=await record(db,'users',actor.id);if(!currentActor.active||currentActor.version!==actor.version)fail('La sesión ha cambiado. Inicia sesión de nuevo.',401);
    if(actor.role==='client'&&op!=='client-geocode')return await clientArea.op(db,actor,op,b);
@@ -1081,7 +1095,10 @@ export function createOfficeApi(storage,env={},ctx=null){
       if(tariff.id===target.categoryId)fail('El trabajador ya tiene esa categoría.',409);
       assignmentId=target.id;requestedCategoryId=tariff.id;requestedCategory=tariff.name;currentCategory=target.role||target.categoryId||'';
      }
-     const id=uid(),value={id,serviceId:service.id,workerId,type,severity,measure:text(b.measure,1000),assignmentId,requestedCategoryId,requestedCategory,currentCategory,description:required(b.description,'la incidencia').slice(0,2000),status:'open',createdAt:now(),createdBy:actor.id,revision:1};
+     /* v202 · retraso: hora a la que ha llegado y minutos tarde respecto a su entrada prevista */
+     const late=type==='delay'&&workerId?await lateInfo(db,service.id,workerId,b.arrivedAt,b.serviceDate):{};
+     if(type==='delay'&&workerId&&!late.arrivedAt)fail('Indica la hora a la que ha llegado.');
+     const id=uid(),value={id,serviceId:service.id,workerId,type,severity,measure:text(b.measure,1000),assignmentId,requestedCategoryId,requestedCategory,currentCategory,description:required(b.description,'la incidencia').slice(0,2000),...late,status:'open',createdAt:now(),createdBy:actor.id,revision:1};aiKick=true;
      await db.put(key('incidents',id),value);await audit(db,actor,'incident-report','incidents',id);return {record:value};
     }
     if(op==='responsible-set'){
@@ -1337,6 +1354,15 @@ export function createOfficeApi(storage,env={},ctx=null){
      managerOnly(actor);const service=await record(db,'services',required(b.serviceId,'el servicio')),day=date(b.date);
      const closureKey=key('crewDayClosures',service.id+'_'+day);if(!await db.get(closureKey))fail('El día no está cerrado.',409);
      await db.delete(closureKey);await audit(db,actor,'crew-day-reopen','services',service.id);return {};
+    }
+    if(op==='incident-ai-answer'){
+     /* v202 · respuesta del coordinador a la pregunta del bot NOVA IA: se guarda y la incidencia se vuelve a analizar */
+     const inc=await record(db,'incidents',required(b.id,'la incidencia'));
+     if(inc.createdBy!==actor.id&&actor.role!=='manager')fail('Solo quien registró la incidencia puede responder.',403);
+     if(inc.ai?.state!=='asked')fail('Esta incidencia ya no espera respuesta.',409);
+     const answer=required(b.answer,'la respuesta').slice(0,1500);
+     const value={...inc,ai:{...inc.ai,answer,answeredAt:now(),answeredBy:actor.id,state:'answered'},revision:(inc.revision||1)+1};
+     await db.put(key('incidents',inc.id),value);await audit(db,actor,'incident-ai-answer','incidents',inc.id);aiKick=true;return {record:value};
     }
     if(op==='incident-resolve'){
      managerOnly(actor);const incident=await record(db,'incidents',b.id);revision(incident,b);
@@ -2160,7 +2186,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     const id=uid(),chunks=Math.ceil(content.length/60000);for(let i=0;i<chunks;i++)await db.put(`office/file/${id}/${i}`,content.slice(i*60000,(i+1)*60000));const d={id,name,size,chunks,workerId,clientId,serviceId,shareWithStaff:!personal&&!!serviceId&&!workerId&&(b.shareWithStaff===true||b.shareWithStaff==='on'),type:personal?text(b.type):(text(b.type)||'contract'),expires:b.expires?date(b.expires):'',...(!personal&&(text(b.type)||'contract')==='contract'?{contractKind:text(b.contractKind,80),periodStart:b.periodStart?date(b.periodStart):'',periodEnd:b.periodEnd?date(b.periodEnd):''}:{}),notes:text(b.notes,2000),...(dk?{docKey:String(b.docKey),docGroup:dk.group}:{}),source:personal?'employee':'manager',createdAt:now(),createdBy:actor.id,revision:1};await db.put(key('documents',id),d);await audit(db,actor,'upload','documents',id);return {record:d};
    }
    fail('Operación desconocida.',404);
-  });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);return reply({ok:true,...result});
+  });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);if(aiKick||op==='crew-snapshot')await kickAi();return reply({ok:true,...result});
  }catch(e){if(!e.status)console.error('NOVA Office request failed',e.name);return reply({ok:false,error:e.status?e.message:'No se ha podido guardar. Inténtalo de nuevo.'},e.status||500);}}
 }
 export class OfficeState {

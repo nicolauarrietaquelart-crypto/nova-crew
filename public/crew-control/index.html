@@ -11911,6 +11911,11 @@ body.crew-day-closed #initialPdfUploadPanel .file-button{pointer-events:none;opa
             </select>
           </div>
 
+          <div id="incidentArrivalWrap" class="hidden">
+            <label class="field">Hora a la que ha llegado</label>
+            <input id="incidentArrival" type="time" step="60">
+          </div>
+
           <div>
             <label class="field">Gravedad</label>
             <select id="incidentSeverity">
@@ -13883,7 +13888,8 @@ async function crewD1Dispatch(method,args){
         newCategory:category==='CAMBIO CATEGORIA'?newCategory:'',
         description:String(payload.description||'').trim(),
         actionTaken:String(payload.actionTaken||'').trim(),
-        status:String(payload.status||'ABIERTA')
+        status:String(payload.status||'ABIERTA'),
+        arrivedAt:category==='RETRASO'?String(payload.arrivedAt||current?.arrivedAt||''):''
       };
       let workers=remote.workers;
       savedWorker=null;
@@ -20211,6 +20217,7 @@ function openIncidentModal(workerId='',presetCategory=''){
   document.getElementById('incidentAction').value='';
   document.getElementById('incidentStatus').value='ABIERTA';
   document.getElementById('incidentNewCategory').value='';
+  document.getElementById('incidentArrival').value='';
 
   updateIncidentModalFields();
   document.getElementById('incidentModal').classList.remove('hidden');
@@ -20232,6 +20239,11 @@ function updateIncidentModalFields(){
 
   const finalCategory=document.getElementById('incidentCategory').value;
   const showCategoryChange=isWorker&&finalCategory==='CAMBIO CATEGORIA';
+  // v202 · retraso: hora a la que ha llegado
+  const showArrival=isWorker&&finalCategory==='RETRASO';
+  document.getElementById('incidentArrivalWrap').classList.toggle('hidden',!showArrival);
+  const arr=document.getElementById('incidentArrival');
+  if(showArrival&&!arr.value){const n=new Date();arr.value=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');}
 
   document.getElementById('incidentCategoryChangeWrap')
     .classList.toggle('hidden',!showCategoryChange);
@@ -20307,8 +20319,14 @@ function saveIncidentModal(){
     newCategory,
     description:document.getElementById('incidentDescription').value.trim(),
     actionTaken:document.getElementById('incidentAction').value.trim(),
-    status:document.getElementById('incidentStatus').value
+    status:document.getElementById('incidentStatus').value,
+    arrivedAt:(isWorker&&category==='RETRASO')?document.getElementById('incidentArrival').value:''
   };
+
+  if(isWorker&&category==='RETRASO'&&!payload.arrivedAt){
+    alert('Indica la hora a la que ha llegado.');
+    return;
+  }
 
   if(!payload.description){
     alert('Describe la incidencia.');
@@ -20353,7 +20371,8 @@ function saveIncidentModal(){
     newCategory:category==='CAMBIO CATEGORIA'?newCategory:'',
     description:payload.description,
     actionTaken:payload.actionTaken,
-    status:payload.status
+    status:payload.status,
+    arrivedAt:payload.arrivedAt||''
   };
 
   if(category==='CAMBIO CATEGORIA'&&worker){
