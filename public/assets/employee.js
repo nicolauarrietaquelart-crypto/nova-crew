@@ -1131,16 +1131,21 @@ function companyPage(){
 }
 /* v204 · Formación: cursos asignados con presentación y test final */
 const myCourseRes=id=>(state.courseResults||[]).find(r=>r.courseId===id);
-function courseState(c){const r=myCourseRes(c.id);if(r?.passedAt)return ['ok','Aprobado · '+r.bestScore+' %'];const last=(r?.attempts||[]).at(-1);if(last)return ['bad','No superado · '+last.score+' %'];if(r?.viewedAt)return ['seen','Falta el test'];return ['todo','Pendiente'];}
+const courseAppt=c=>c.kind&&c.kind!=='online';
+const courseWhenTxt=c=>c.date?new Date(c.date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+(c.start?' · '+c.start+(c.end?'–'+c.end:''):''):'';
+function courseState(c){const r=myCourseRes(c.id);if(courseAppt(c)){if(r?.attendedAt)return ['ok','Completada'];if(r?.noShowAt)return ['bad','No asististe'];if(r?.rsvp==='yes')return ['seen','Asistencia confirmada'];if(r?.rsvp==='no')return ['bad','Has dicho que no puedes'];return ['todo','Confirma tu asistencia'];}if(r?.passedAt)return ['ok','Aprobado · '+r.bestScore+' %'];const last=(r?.attempts||[]).at(-1);if(last)return ['bad','No superado · '+last.score+' %'];if(r?.viewedAt)return ['seen','Falta el test'];return ['todo','Pendiente'];}
 function pendingCourses(){return (state.courses||[]).filter(c=>!myCourseRes(c.id)?.passedAt);}
 function trainingPage(){
  const cs=(state.courses||[]).slice().sort((a,b)=>(myCourseRes(a.id)?.passedAt?1:0)-(myCourseRes(b.id)?.passedAt?1:0)||(b.default?1:0)-(a.default?1:0));
  const docs=list('documents').filter(d=>d.type==='training'),acks=state.trainingAcks||[];
  $('#employee-content').innerHTML='<div class="section-title"><h2>Formación</h2></div>'+
-  (cs.length?'<div class="tc-list">'+cs.map(c=>{const [k,l]=courseState(c),r=myCourseRes(c.id);return '<button type="button" class="tc-card '+k+'" data-action="course-open" data-id="'+esc(c.id)+'"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z M6 11.2v4.8c3.5 2.6 8.5 2.6 12 0v-4.8 M22 9v6"/></svg></span><span class="grow"><b>'+esc(c.name)+'</b><small>'+(c.default?'Obligatorio · ':'')+(c.questions||[]).length+((c.questions||[]).length===1?' pregunta':' preguntas')+' · aprueba con '+(c.passScore||70)+' %</small><span class="tc-st '+k+'">'+esc(l)+'</span></span><span class="tc-go">'+(k==='ok'?'✓':'›')+'</span></button>';}).join('')+'</div>':'<div class="empty">No tienes cursos asignados.</div>')+
+  (cs.length?'<div class="tc-list">'+cs.map(c=>{const [k,l]=courseState(c),r=myCourseRes(c.id);return '<button type="button" class="tc-card '+k+'" data-action="course-open" data-id="'+esc(c.id)+'"><span class="tc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z M6 11.2v4.8c3.5 2.6 8.5 2.6 12 0v-4.8 M22 9v6"/></svg></span><span class="grow"><b>'+(c.kind==='medical'?'🩺 ':'')+esc(c.name)+'</b><small>'+(courseAppt(c)?esc((c.kind==='medical'?'Cita médica · ':'Presencial · ')+courseWhenTxt(c)+(c.place?' · '+c.place:'')):(c.default?'Obligatorio · ':'')+(c.questions||[]).length+((c.questions||[]).length===1?' pregunta':' preguntas')+' · aprueba con '+(c.passScore||70)+' %')+'</small>'+((c.categories||[]).length&&k!=='ok'?'<small class="tc-unlock">Desbloquea: '+esc(c.categories.join(', '))+'</small>':'')+'<span class="tc-st '+k+'">'+esc(l)+'</span></span><span class="tc-go">'+(k==='ok'?'✓':'›')+'</span></button>';}).join('')+'</div>':'<div class="empty">No tienes cursos asignados.</div>')+
   (docs.length?box('Documentos de formación',docs.map(d=>'<div class="document"><div><strong>'+esc(d.name)+'</strong><br><small>'+human(d.createdAt.slice(0,10))+' · '+(acks.some(a=>a.documentId===d.id)?'Leída':'Pendiente')+'</small></div><div class="actions-row"><a class="secondary" style="display:inline-flex;align-items:center" href="/api/office/document?id='+encodeURIComponent(d.id)+'">Descargar</a>'+(!acks.some(a=>a.documentId===d.id)?btn('training-ack','Marcar como leída',d.id,'primary'):'')+'</div></div>').join('')):'');
 }
-function courseOpen(id){const c=(state.courses||[]).find(x=>x.id===id);if(!c)return;const r=myCourseRes(c.id),[k,l]=courseState(c),seen=!!r?.viewedAt;
+function courseOpen(id){const c=(state.courses||[]).find(x=>x.id===id);if(!c)return;
+ if(courseAppt(c)){const r=myCourseRes(c.id),[k,l]=courseState(c),maps=c.address||c.place?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([c.place,c.address].filter(Boolean).join(', ')):'';
+  return modal(c.name,'<div class="tc-detail"><div class="tc-appt"><span class="tc-appt-ic">'+(c.kind==='medical'?'🩺':'🎓')+'</span><div class="grow"><b>'+esc(c.kind==='medical'?'Cita médica':'Formación presencial')+'</b><small>'+esc(courseWhenTxt(c))+'</small>'+(c.place?'<small>'+esc(c.place)+'</small>':'')+(c.address?'<small>'+esc(c.address)+'</small>':'')+'</div></div>'+(c.description?'<p class="tc-desc">'+esc(c.description)+'</p>':'')+((c.categories||[]).length?'<p class="tc-unlock">Al completarla se te abrirán: <b>'+esc(c.categories.join(', '))+'</b></p>':'')+
+   '<div class="actions-row tc-rsvp">'+(r?.attendedAt?'':btn('course-rsvp-no','No puedo ir',c.id,r?.rsvp==='no'?'danger':'')+btn('course-rsvp-yes',r?.rsvp==='yes'?'✓ Asistiré':'Confirmar asistencia',c.id,'primary'))+(maps?'<a class="secondary" href="'+esc(maps)+'" target="_blank" rel="noopener">Cómo llegar</a>':'')+'</div><p class="tc-status '+k+'">'+esc(l)+'</p></div>');}const r=myCourseRes(c.id),[k,l]=courseState(c),seen=!!r?.viewedAt;
  modal(c.name,'<div class="tc-detail">'+(c.description?'<p class="tc-desc">'+esc(c.description)+'</p>':'')+
   '<div class="tc-step '+(seen?'done':'cur')+'"><span class="tc-n">'+(seen?'✓':'1')+'</span><div class="grow"><b>Mira la presentación</b><small>'+(c.file?esc(c.file.name):'Este curso aún no tiene presentación')+'</small></div>'+(c.file?'<a class="'+(seen?'secondary':'primary')+'" href="/api/office/course-file?id='+encodeURIComponent(c.id)+'" target="_blank" rel="noopener" data-course-view="'+esc(c.id)+'">'+(seen?'Volver a ver':'Abrir')+'</a>':'')+'</div>'+
   '<div class="tc-step '+(k==='ok'?'done':(seen||!c.file)?'cur':'')+'"><span class="tc-n">'+(k==='ok'?'✓':'2')+'</span><div class="grow"><b>Haz el test</b><small>'+(c.questions||[]).length+((c.questions||[]).length===1?' pregunta':' preguntas')+' · necesitas un '+(c.passScore||70)+' %'+(r?.attempts?.length?' · '+r.attempts.length+' intento(s)':'')+'</small></div>'+((c.questions||[]).length?btn('course-test',k==='ok'?'Repetir':k==='bad'?'Reintentar':'Empezar',c.id,(seen||!c.file)?'primary':''):'')+'</div>'+
@@ -1150,7 +1155,7 @@ function courseTest(id){const c=(state.courses||[]).find(x=>x.id===id);if(!c)ret
  modal('Test · '+c.name,'<form id="course-test" class="tc-test">'+c.questions.map((q,i)=>'<fieldset class="tc-q"><legend><span>'+(i+1)+'</span>'+esc(q.q)+'</legend>'+q.options.map((o,j)=>'<label class="tc-opt"><input type="radio" name="q'+i+'" value="'+j+'" required><span>'+esc(o)+'</span></label>').join('')+'</fieldset>').join('')+'<button class="primary tc-send" type="submit">Enviar respuestas</button></form>');
  const f=$('#course-test');f.onsubmit=async e=>{e.preventDefault();const answers=c.questions.map((q,i)=>Number((f.querySelector('input[name=q'+i+']:checked')||{}).value));const b=f.querySelector('.tc-send');b.disabled=true;
   try{const r=await api('course-submit',{courseId:c.id,answers});const g=r.result;await load();
-   modal(g.passed?'¡Aprobado! 🎉':'Casi…','<div class="tc-result '+(g.passed?'ok':'bad')+'"><div class="tc-score">'+g.score+' %</div><p>'+g.correctCount+' de '+g.total+' respuestas correctas.'+(g.passed?' Has superado el curso «'+esc(c.name)+'».':' Necesitas un '+(c.passScore||70)+' %. Repasa la presentación y vuelve a intentarlo.')+'</p>'+(g.wrong.length&&!g.passed?'<small>Revisa las preguntas: '+g.wrong.map(i=>i+1).join(', ')+'</small>':'')+'<div class="actions-row">'+(g.passed?btn('go-training','Ver mis cursos','','primary'):btn('course-open','Volver al curso',c.id)+btn('course-test','Reintentar',c.id,'primary'))+'</div></div>');
+   modal(g.passed?'¡Aprobado! 🎉':'Casi…','<div class="tc-result '+(g.passed?'ok':'bad')+'"><div class="tc-score">'+g.score+' %</div><p>'+g.correctCount+' de '+g.total+' respuestas correctas.'+(g.passed?' Has superado el curso «'+esc(c.name)+'».':' Necesitas un '+(c.passScore||70)+' %. Repasa la presentación y vuelve a intentarlo.')+'</p>'+(g.passed&&g.unlocked?.length?'<p class="tc-unlock">🎉 Se te han abierto: <b>'+esc(g.unlocked.join(', '))+'</b></p>':'')+(g.wrong.length&&!g.passed?'<small>Revisa las preguntas: '+g.wrong.map(i=>i+1).join(', ')+'</small>':'')+'<div class="actions-row">'+(g.passed?btn('go-training','Ver mis cursos','','primary'):btn('course-open','Volver al curso',c.id)+btn('course-test','Reintentar',c.id,'primary'))+'</div></div>');
   }catch(ex){b.disabled=false;error(ex);}};}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-course-view]');if(!a)return;const id=a.dataset.courseView;if(!myCourseRes(id)?.viewedAt)api('course-view',{courseId:id}).then(()=>load()).catch(()=>{});},true);
 function contractsPage(){
@@ -1336,10 +1341,18 @@ const NOVA_SUGG=['¿Cuándo es mi próximo servicio?','¿Qué tengo que llevar?'
 let novaMsgs=null,novaBusy=false;
 function novaFmt(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)[-•*] (.+)/g,'$1<span class="nv-li">• $2</span>').replace(/\n/g,'<br>');}
 function novaFirst(){const n=String(state.user?.name||'').trim().split(' ')[0]||'';return n.charAt(0)+n.slice(1).toLowerCase();}
+/* v206 · acciones rápidas bajo la respuesta de Nova (según tus datos: confirmar turno, fichar, cómo llegar, formación) */
+function novaActions(){const out=[],as=myAssignments().filter(a=>a.status!=='rejected'&&!shiftClosed(a));
+ const pend=as.filter(a=>a.status==='pending'&&endMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b))[0];if(pend)out.push(['detail',pend.id,'✅ Confirmar turno de '+(service(pend.serviceId).name||'servicio')]);
+ const clk=as.find(a=>a.status==='confirmed'&&canClock(a)&&!a.checkOut);if(clk)out.push(['open-clock',clk.id,clk.checkIn?'⏱️ Fichar salida':'⏱️ Fichar entrada']);
+ const nx=as.filter(a=>['upcoming','live'].includes(shiftState(a))).sort((a,b)=>startMs(a)-startMs(b))[0];const ml=nx&&mapsLink(nx);if(ml)out.push(['maps',ml,'📍 Cómo llegar a '+(service(nx.serviceId).name||'tu turno')]);
+ if(pendingTraining().length)out.push(['page','training','🎓 Ir a Formación']);
+ return out.slice(0,3);}
 function novaRender(){const box=$('#nova-msgs');if(!box)return;const ms=novaMsgs||[];
  box.innerHTML=(ms.length?'':'<div class="nv-hello"><img src="/assets/nova-bot.svg" alt=""><b>¡Hola, '+esc(novaFirst())+'! Soy Nova 👋</b><p>Tu asistente en NOVA Crew. Pregúntame por tus turnos, horarios, qué llevar o cómo hacer algo en la app.</p></div>')+
   ms.map(m=>'<div class="nv-row '+(m.role==='assistant'?'bot':'me')+'">'+(m.role==='assistant'?'<img class="nv-av" src="/assets/nova-bot.svg" alt="">':'')+'<div class="nv-b">'+novaFmt(m.content)+'</div></div>').join('')+
   (novaBusy?'<div class="nv-row bot"><img class="nv-av" src="/assets/nova-bot.svg" alt=""><div class="nv-b nv-typing"><i></i><i></i><i></i></div></div>':'')+
+  (!novaBusy&&ms.length>=2&&ms.at(-1).role==='assistant'?'<div class="nv-acts">'+novaActions().map(([t,v,l])=>t==='maps'?'<a href="'+esc(v)+'" target="_blank" rel="noopener">'+esc(l)+'</a>':'<button type="button" data-nova-act="'+t+'" data-v="'+esc(v)+'">'+esc(l)+'</button>').join('')+'</div>':'')+
   (!novaBusy&&ms.length<2?'<div class="nv-sugg">'+NOVA_SUGG.map(q=>'<button type="button" data-nova-q="'+esc(q)+'">'+esc(q)+'</button>').join('')+'</div>':'');
  box.scrollTop=box.scrollHeight;}
 async function novaSend(q){q=String(q||'').trim();if(!q||novaBusy)return;novaMsgs=[...(novaMsgs||[]),{role:'user',content:q}];novaBusy=true;novaRender();
@@ -1355,6 +1368,7 @@ async function openNova(q){
   ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px';});
   p.addEventListener('click',async e=>{if(e.target.closest('[data-nova-close]')){p.classList.remove('open');document.body.classList.remove('nova-open');return;}
    const sq=e.target.closest('[data-nova-q]');if(sq)return novaSend(sq.dataset.novaQ);
+   const na=e.target.closest('[data-nova-act]');if(na){p.classList.remove('open');document.body.classList.remove('nova-open');const t=na.dataset.novaAct,v=na.dataset.v;if(t==='page'){page=v;return render();}const fake=document.createElement('button');fake.dataset.action=t;fake.dataset.id=v;fake.hidden=true;document.body.appendChild(fake);fake.click();fake.remove();return;}
    if(e.target.closest('[data-nova-reset]')){try{await api('assistant',{reset:true});}catch{}novaMsgs=[];novaRender();}});}
  p.classList.add('open');document.body.classList.add('nova-open');
  if(novaMsgs===null){novaMsgs=[];novaRender();try{const r=await api('assistant');novaMsgs=r.messages||[];}catch{}}
@@ -1377,6 +1391,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest&&e.target.
 function render(){
  if(!state.user)return;
  if(location.hash.startsWith('#incidencia=')){history.replaceState(null,'',location.pathname);page='dashboard';}
+ if(location.hash==='#formacion'){history.replaceState(null,'',location.pathname);page='training';}
  if(page==='crewControl'&&!isCrewHead())page='dashboard';if(page==='coordination'&&!hasCoordination()&&!coordKey)page='dashboard';
  renderNav();renderBell();renderOnCallBtn();renderTopAvatar();$('#page-title').textContent=names[page];$('#employee-name').textContent=state.user.name;
  $('#employee-avatar').innerHTML=state.hasProfilePhoto?'<img alt="Foto de perfil" src="'+photoUrl()+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">':esc(state.user.name.split(' ').slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase());
@@ -1539,6 +1554,7 @@ document.addEventListener('click',async ev=>{
  if(action==='document-upload')return uploadPersonalDocument();
  if(action==='payroll-month'){selectedPayrollMonth=el.dataset.month;return settlementsPage()}
  if(action==='download-payroll')return downloadPayroll();
+ if(action==='course-rsvp-yes'||action==='course-rsvp-no'){return api('course-rsvp',{courseId:id,going:action==='course-rsvp-yes'}).then(()=>load()).then(()=>{notice(action==='course-rsvp-yes'?'Asistencia confirmada':'Avisado: no puedes ir');courseOpen(id);}).catch(error);}
  if(action==='course-open')return courseOpen(id);
  if(action==='course-test')return courseTest(id);
  if(action==='go-training'){$('#employee-modal').close();page='training';return render();}

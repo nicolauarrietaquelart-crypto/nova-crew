@@ -589,3 +589,25 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 .tc-score{font-size:54px;font-weight:900;letter-spacing:-1px}.tc-result.ok .tc-score{color:#167a4c}.tc-result.bad .tc-score{color:#c0392b}
 .tc-result p{margin:0;color:#5b616b}
 .course-form .tr-pass{display:flex !important;flex-direction:row !important;align-items:center !important;gap:8px}.course-form .tr-pass input{width:90px !important;flex:none}
+/* v206 · formación ligada a categorías, presencial y citas médicas */
+.tr-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tr-kopt{display:flex;gap:8px;align-items:flex-start;border:1px solid #e3e5e9;border-radius:12px;padding:10px;cursor:pointer}
+.tr-kopt:has(input:checked){border-color:#f47a35;background:#fff6ef}.tr-kopt span{display:grid}.tr-kopt small{color:#7a808a;font-size:12px}
+.tr-appt{margin-top:10px}
+.tr-note{margin:-4px 0 8px;font-size:12.5px}
+.tr-catpick{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto}
+.tr-catpick label{display:inline-flex;align-items:center;gap:5px;border:1px solid #e3e5e9;border-radius:99px;padding:5px 11px;font-size:12.5px;cursor:pointer;background:#fff}
+.tr-catpick label.on{background:#fff1e3;border-color:#ffb27a;color:#b85b0c;font-weight:700}
+.tr-catpick input{display:none}
+.tr-kind{font-weight:800;color:#6d4bd8}.tr-kind.medical{color:#c0392b}.tr-kind.presencial{color:#167a4c}
+.tr-cats b{display:inline-block;background:#fff1e3;color:#b85b0c;border-radius:99px;padding:1px 8px;margin:1px 2px;font-size:11.5px}
+.tr-att{display:flex;gap:4px}
+.tr-rrow{grid-template-columns:1fr auto auto auto}
+.tc-unlock{color:#b85b0c;font-size:12px;font-weight:700}
+.tc-appt{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:16px;background:#f6f7f9}
+.tc-appt-ic{font-size:28px;line-height:1}.tc-appt .grow{display:grid;gap:2px}.tc-appt small{color:#5b616b}
+.tc-rsvp{display:flex;flex-wrap:wrap;gap:8px}.tc-rsvp>*{flex:1 1 auto;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;text-decoration:none}
+@media(max-width:640px){.tr-kinds{grid-template-columns:1fr}.tr-rrow{grid-template-columns:1fr auto}.tr-att{grid-column:1/-1}}
+.nv-acts{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 4px 36px}
+.nv-acts button,.nv-acts a{border:0;background:#1d2030;color:#fff;border-radius:99px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
+.course-form .tr-kopt{flex-direction:row !important;display:flex !important}.course-form .tr-kopt input{width:18px !important;height:18px !important;flex:none;margin:2px 0 0 !important}

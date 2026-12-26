@@ -3,7 +3,7 @@ import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {aiIncidents,aiProvider} from './incident-ai.mjs';
 import {assistantAnswer} from './assistant.mjs';
-import {DEFAULT_COURSE,DEFAULT_COURSE_ID,coursesFor,assignedTo,normalizeQuestions,grade,storePart,fileKind,CONTENT_TYPE,PART,MAX_COURSE_FILE} from './training.mjs';
+import {DEFAULT_COURSE,DEFAULT_COURSE_ID,coursesFor,assignedTo,unlockCategories,KINDS,normalizeQuestions,grade,storePart,fileKind,CONTENT_TYPE,PART,MAX_COURSE_FILE} from './training.mjs';
 import {createClientArea} from './client-area.mjs';
 import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending,shiftReminders} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
@@ -385,7 +385,7 @@ async function view(db,actor){
   const scannerOther=a=>{const sv=allServices.find(x=>x.id===a.serviceId);const sc=sv?.coordinatorId||allCoordinators.find(c=>c.serviceId===a.serviceId&&!c.archived)?.userId;if(sc)return sc!==actor.id;const days=assignmentDates(a);return chRows.some(x=>x.serviceId===a.serviceId&&x.workerId!==a.workerId&&assignmentDates(x).some(d=>days.includes(d)));};
   const fallbackCoord=a=>{const sv=allServices.find(x=>x.id===a.serviceId);const sc=sv?.coordinatorId||allCoordinators.find(c=>c.serviceId===a.serviceId&&!c.archived)?.userId;if(sc){const p=personOf(sc);if(p)return p;}
    const days=assignmentDates(a);const ch=chRows.find(x=>x.serviceId===a.serviceId&&x.workerId!==a.workerId&&assignmentDates(x).some(d=>days.includes(d)));if(ch){const w=allWorkersRaw.find(x=>x.id===ch.workerId);if(w)return {name:w.name,phone:w.phone||'',crewHead:true};}return undefined;};
-  const result={ok:true,aiIncidents:aiProvider(globalThis.__novaEnv||{})||'',coordinatorVacancies,officeMode:actor.actingFrom==='manager',user:cleanUser(actor),company:{name:companySettings.name,phone:companySettings.phone,address:companySettings.address,email:companySettings.email,staffNotice:companySettings.staffNotice||'',emergencyPhone:companySettings.emergencyPhone||''},users:directory,workers,services,assignments:assignments.map(a=>{const p=publicAssignment(a,actor);if(actor.role==='manager')p.coordPlusRate=a.settlementStatus==='confirmed'?(a.coordPlusRate||0):(plusIds.has(a.id)?COORD_PLUS:0);p.closed=isClosedA(a);if(actor.role!=='manager'&&a.orderLineId){const slot=allSlots.find(l=>l.id===a.orderLineId);if(slot){p.serviceType=slot.serviceType||'';const blk=allBlocks.find(x=>x.id===slot.blockId&&!x.archived);if(blk)p.blockInfo={serviceType:blk.serviceType||'',clientCatering:!!blk.clientCatering,hasPause:!!blk.hasPause,uniform:blk.uniform||'Uniformidad PW',epi:blk.epi||EPI_DEFAULT,notes:blk.notes||''};const cid=blk?.coordinatorId||allOperators.find(o=>o.blockId===slot.blockId&&o.kind==='coordinator'&&!o.archived)?.userId;p.geoClock=!cid||cid===actor.id;if(cid){const cu=allUsers.find(u=>u.id===cid),cw=cu?.workerId?allWorkersRaw.find(w=>w.id===cu.workerId):null;if(cu)p.coordinator={name:cw?.name||cu.name,phone:cw?.phone||''};}}}if(actor.role!=='manager'&&!p.coordinator)p.coordinator=fallbackCoord(a);if(actor.role==='worker'&&a.workerId===actor.workerId&&p.geoClock!==false)p.geoClock=!scannerOther(a);return p;}),coordinatorRoster,coordinatorBlocks,coordinatorWorkers,coordinatorCandidates,coordinatorServiceIds:assignedServices,normalCoordinationServiceIds:[...new Set([...allServices.filter(x=>x.coordinatorId===actor.id&&!x.archived).map(x=>x.id),...allCoordinators.filter(c=>c.userId===actor.id&&!c.archived).map(c=>c.serviceId),...allBlocks.filter(c=>c.coordinatorId===actor.id&&!c.archived).map(c=>c.serviceId),...allOperators.filter(o=>o.userId===actor.id&&!o.archived&&o.kind!=='crew_head').map(o=>o.serviceId)])],crewTeams:(await rows(db,'crewTeams')).filter(t=>!t.archived&&actor.role!=='manager'&&coordinatorBlocks.some(b=>b.id===t.blockId)),crewHeadDays:[...crewDays].map(x=>{const [serviceId,date]=x.split('|');return {serviceId,date};}),crewDayClosures:(await rows(db,'crewDayClosures')).filter(c=>actor.role==='manager'||crewDays.has(c.serviceId+'|'+c.date)),categoryOptions:crewDays.size?(await tariffCatalog(db)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name,schedule:t.schedule||'Tarifa estándar 2026'})):[],documents,availability,weeklyAvailability,messages,serviceChats,groupMessages,chatMutes,profile,hasProfilePhoto,photoVersion,trainingAcks,courses:coursesFor(await allCourses(db),actor),courseResults:(await rows(db,'courseResults')).filter(r=>actor.role==='manager'||r.workerId===actor.workerId),incidents,servicePlaces:(await rows(db,'servicePlaces')).filter(p=>!p.archived&&(!serviceScope||serviceScope.has(p.serviceId)))};
+  const result={ok:true,aiIncidents:aiProvider(globalThis.__novaEnv||{})||'',coordinatorVacancies,officeMode:actor.actingFrom==='manager',user:cleanUser(actor),company:{name:companySettings.name,phone:companySettings.phone,address:companySettings.address,email:companySettings.email,staffNotice:companySettings.staffNotice||'',emergencyPhone:companySettings.emergencyPhone||''},users:directory,workers,services,assignments:assignments.map(a=>{const p=publicAssignment(a,actor);if(actor.role==='manager')p.coordPlusRate=a.settlementStatus==='confirmed'?(a.coordPlusRate||0):(plusIds.has(a.id)?COORD_PLUS:0);p.closed=isClosedA(a);if(actor.role!=='manager'&&a.orderLineId){const slot=allSlots.find(l=>l.id===a.orderLineId);if(slot){p.serviceType=slot.serviceType||'';const blk=allBlocks.find(x=>x.id===slot.blockId&&!x.archived);if(blk)p.blockInfo={serviceType:blk.serviceType||'',clientCatering:!!blk.clientCatering,hasPause:!!blk.hasPause,uniform:blk.uniform||'Uniformidad PW',epi:blk.epi||EPI_DEFAULT,notes:blk.notes||''};const cid=blk?.coordinatorId||allOperators.find(o=>o.blockId===slot.blockId&&o.kind==='coordinator'&&!o.archived)?.userId;p.geoClock=!cid||cid===actor.id;if(cid){const cu=allUsers.find(u=>u.id===cid),cw=cu?.workerId?allWorkersRaw.find(w=>w.id===cu.workerId):null;if(cu)p.coordinator={name:cw?.name||cu.name,phone:cw?.phone||''};}}}if(actor.role!=='manager'&&!p.coordinator)p.coordinator=fallbackCoord(a);if(actor.role==='worker'&&a.workerId===actor.workerId&&p.geoClock!==false)p.geoClock=!scannerOther(a);return p;}),coordinatorRoster,coordinatorBlocks,coordinatorWorkers,coordinatorCandidates,coordinatorServiceIds:assignedServices,normalCoordinationServiceIds:[...new Set([...allServices.filter(x=>x.coordinatorId===actor.id&&!x.archived).map(x=>x.id),...allCoordinators.filter(c=>c.userId===actor.id&&!c.archived).map(c=>c.serviceId),...allBlocks.filter(c=>c.coordinatorId===actor.id&&!c.archived).map(c=>c.serviceId),...allOperators.filter(o=>o.userId===actor.id&&!o.archived&&o.kind!=='crew_head').map(o=>o.serviceId)])],crewTeams:(await rows(db,'crewTeams')).filter(t=>!t.archived&&actor.role!=='manager'&&coordinatorBlocks.some(b=>b.id===t.blockId)),crewHeadDays:[...crewDays].map(x=>{const [serviceId,date]=x.split('|');return {serviceId,date};}),crewDayClosures:(await rows(db,'crewDayClosures')).filter(c=>actor.role==='manager'||crewDays.has(c.serviceId+'|'+c.date)),categoryOptions:crewDays.size?(await tariffCatalog(db)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name,schedule:t.schedule||'Tarifa estándar 2026'})):[],documents,availability,weeklyAvailability,messages,serviceChats,groupMessages,chatMutes,profile,hasProfilePhoto,photoVersion,trainingAcks,courses:coursesFor(await allCourses(db),actor,actor.workerId?await db.get(key('workers',actor.workerId)):null),courseResults:(await rows(db,'courseResults')).filter(r=>actor.role==='manager'||r.workerId===actor.workerId),incidents,servicePlaces:(await rows(db,'servicePlaces')).filter(p=>!p.archived&&(!serviceScope||serviceScope.has(p.serviceId)))};
  {const offs=(await rows(db,'offers'));result.offers=actor.role==='manager'?offs.filter(o=>o.status==='open'||o.closedAt>new Date(Date.now()-14*86400000).toISOString()):offs.filter(o=>o.status==='open'&&o.targets.includes(actor.workerId)&&(o.info.endDate||o.info.date)>=new Date().toISOString().slice(0,10)).map(o=>({id:o.id,info:o.info,message:o.message,urgent:!!o.urgent,status:o.status,createdAt:o.createdAt,myAnswer:o.responses[actor.workerId]?.answer||''}));}
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
@@ -870,7 +870,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     }
     if(op==='course-file'){
      const c=(await allCourses(storage)).find(x=>x.id===url.searchParams.get('id'));if(!c?.file)fail('Este curso no tiene presentación.',404);
-     if(actor.role!=='manager'&&!assignedTo(c,actor.workerId))fail('Curso no asignado.',403);
+     if(actor.role!=='manager'&&!assignedTo(c,actor.workerId,actor.workerId?await storage.get(key('workers',actor.workerId)):null))fail('Curso no asignado.',403);
      const meta=await storage.get('office/courseFiles/'+c.file.id);if(!meta)fail('Presentación no encontrada.',404);
      const parts=[];for(let i=0;i<meta.chunks;i++){const x=await storage.get(`office/file/${meta.id}/${i}`);if(typeof x!=='string')fail('Presentación incompleta.',500);parts.push(x);}
      const bytes=Uint8Array.from(atob(parts.join('')),ch=>ch.charCodeAt(0)),ct=CONTENT_TYPE[meta.kind]||'application/octet-stream';
@@ -897,7 +897,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='workers-import'){managerOnly(actor);const list=Array.isArray(b.rows)?b.rows.slice(0,25):[];if(!list.length)fail('No hay personas para importar.');b.importRows=[];for(const r of list){const name=upperName(text(r.name,120));if(name.length<3)continue;b.importRows.push({name,phone:text(r.phone,30).replace(/[^0-9+]/g,''),username:loginName(name),fields:await passwordFields(String(b.password||''))});}}
    if(op==='save'&&b.kind==='workers'&&b.record&&(b.record.external===true||b.record.external==='true'))b.record.createAccess=false;
    if(op==='save'&&b.kind==='workers'&&b.record?.createAccess!==false){managerOnly(actor);b.onboardingPassword=random().slice(0,32);b.onboardingPasswordFields=await passwordFields(b.onboardingPassword);}
-  const pushEvents=[];let aiKick=false;
+  const pushEvents=[];let aiKick=false;const extraNotes=[];
   const result=await storage.transaction(async db0=>{const db=watchDb(db0,pushEvents);
    const currentActor=await record(db,'users',actor.id);if(!currentActor.active||currentActor.version!==actor.version)fail('La sesión ha cambiado. Inicia sesión de nuevo.',401);
    if(actor.role==='client'&&op!=='client-geocode')return await clientArea.op(db,actor,op,b);
@@ -1413,11 +1413,22 @@ export function createOfficeApi(storage,env={},ctx=null){
      managerOnly(actor);const id=text(b.id)||'course-'+uid(),old=(await allCourses(db)).find(c=>c.id===id);
      const fileId=text(b.fileId);let file=old?.file||null;
      if(b.removeFile)file=null;if(fileId){const meta=await db.get('office/courseFiles/'+fileId);if(!meta)fail('La presentación no se ha subido entera. Vuelve a subirla.');file={id:meta.id,name:meta.name,size:meta.size,kind:meta.kind};}
-     const workers=new Set((await rows(db,'workers')).map(w=>w.id));
-     const value={...(old||{}),id,name:required(b.name,'el nombre del curso').slice(0,140),description:text(b.description,2000),assignAll:old?.default?true:b.assignAll===true,workerIds:(Array.isArray(b.workerIds)?b.workerIds:[]).map(String).filter(w=>workers.has(w)),
+     const workerRows=await rows(db,'workers'),workers=new Set(workerRows.map(w=>w.id));
+     const kind=KINDS.includes(b.kind)?b.kind:(old?.kind||'online');if(old?.default&&kind!=='online')fail('El curso de Montaje y eventos es online.');
+     const catalog=new Map((await tariffCatalog(db)).filter(t=>t.active!==false).map(t=>[categoryKey(t.name),t.name]));
+     const categories=[...new Set((Array.isArray(b.categories)?b.categories:[]).map(c=>catalog.get(categoryKey(c))).filter(Boolean))].slice(0,20);
+     const appt=kind==='online'?{date:'',start:'',end:'',place:'',address:''}:{date:date(required(b.date,'la fecha')),start:/^\d{2}:\d{2}$/.test(b.start||'')?b.start:'',end:/^\d{2}:\d{2}$/.test(b.end||'')?b.end:'',place:text(b.place,160),address:text(b.address,300)};
+     const prevAssigned=old?new Set(workerRows.filter(w=>assignedTo(old,w.id,w)).map(w=>w.id)):new Set();
+     const value={...(old||{}),id,kind,categories,...appt,name:required(b.name,'el nombre del curso').slice(0,140),description:text(b.description,2000),assignAll:old?.default?true:b.assignAll===true,workerIds:(Array.isArray(b.workerIds)?b.workerIds:[]).map(String).filter(w=>workers.has(w)),
       passScore:Math.max(10,Math.min(100,Math.round(Number(b.passScore)||70))),questions:normalizeQuestions(b.questions,fail),file,active:b.active!==false,default:!!old?.default,createdAt:old?.createdAt||now(),updatedAt:now(),updatedBy:actor.id,revision:(old?.revision||0)+1};
-     if(!value.questions.length)fail('Añade al menos una pregunta al test.');
-     await db.put(key('courses',id),value);await audit(db,actor,old?'course-update':'course-create','courses',id,value.name);return {record:value};
+     if(kind==='online'&&!value.questions.length)fail('Añade al menos una pregunta al test.');
+     if(kind!=='online'){value.questions=[];value.file=b.removeFile?null:value.file;}
+     await db.put(key('courses',id),value);
+     /* avisa a quien se le acaba de asignar (cita médica, formación presencial o curso) */
+     const fresh=workerRows.filter(w=>!w.archived&&assignedTo(value,w.id,w)&&!prevAssigned.has(w.id)).map(w=>w.id);
+     if(fresh.length&&value.active!==false){const us=(await rows(db,'users')).filter(u=>u.workerId&&fresh.includes(u.workerId)&&u.active!==false).map(u=>u.id);
+      const when=value.date?' · '+value.date.split('-').reverse().join('/')+(value.start?' '+value.start:''):'';
+      if(us.length)extraNotes.push({userIds:us,title:kind==='medical'?'🩺 Cita médica'+when:kind==='presencial'?'🎓 Formación presencial'+when:'🎓 Nuevo curso de formación',body:value.name+(value.place?' · '+value.place:''),url:'/empleado#formacion',tag:'course-'+id});}await audit(db,actor,old?'course-update':'course-create','courses',id,value.name);return {record:value};
     }
     if(op==='course-delete'){
      managerOnly(actor);const id=required(b.id,'el curso');if(id===DEFAULT_COURSE_ID)fail('El curso de Montaje y eventos es obligatorio y no se puede borrar.',409);
@@ -1434,14 +1445,27 @@ export function createOfficeApi(storage,env={},ctx=null){
      if(chunks!=null){const size=(total-1)*PART*3/4+Math.floor(content.length*3/4)-(content.endsWith('==')?2:content.endsWith('=')?1:0);await db.put('office/courseFiles/'+id,{id,name,size,chunks,kind,createdAt:now(),by:actor.id});return {fileId:id,done:true,name,size,kind};}
      return {uploadId:id,done:false};
     }
-    if(op==='course-view'||op==='course-submit'){
+    if(op==='course-view'||op==='course-submit'||op==='course-rsvp'){
      if(!actor.workerId)fail('No tienes ficha de trabajador.',403);
-     const c=(await allCourses(db)).find(x=>x.id===text(b.courseId));if(!c||!assignedTo(c,actor.workerId))fail('Curso no asignado.',403);
+     const me=await db.get(key('workers',actor.workerId)),c=(await allCourses(db)).find(x=>x.id===text(b.courseId));if(!c||!assignedTo(c,actor.workerId,me))fail('Curso no asignado.',403);
      const rid=actor.workerId+'_'+c.id,old=await db.get(key('courseResults',rid))||{id:rid,courseId:c.id,workerId:actor.workerId,attempts:[]};
      if(op==='course-view'){const v={...old,viewedAt:old.viewedAt||now()};await db.put(key('courseResults',rid),v);return {record:v};}
+     if(op==='course-rsvp'){if(c.kind==='online')fail('Este curso no tiene cita.');const v={...old,rsvp:b.going===false?'no':'yes',rsvpAt:now()};await db.put(key('courseResults',rid),v);await audit(db,actor,'course-rsvp','courses',c.id,v.rsvp);return {record:v};}
+     if(c.kind&&c.kind!=='online')fail('Esta formación se completa con la asistencia.');
      const g=grade(c,b.answers),at=now();
      const v={...old,viewedAt:old.viewedAt||at,attempts:[...(old.attempts||[]),{at,score:g.score,passed:g.passed}].slice(-20),bestScore:Math.max(old.bestScore||0,g.score),passedAt:old.passedAt||(g.passed?at:'')};
-     await db.put(key('courseResults',rid),v);await audit(db,actor,'course-test','courses',c.id,g.score+'%');return {record:v,result:g};
+     await db.put(key('courseResults',rid),v);await audit(db,actor,'course-test','courses',c.id,g.score+'%');
+     let unlocked=[];if(g.passed&&me){const nw=unlockCategories(me,c);if(nw){unlocked=nw.categories.filter(x=>!(me.categories||[]).includes(x));await db.put(key('workers',me.id),nw);}}
+     return {record:v,result:{...g,unlocked}};
+    }
+    if(op==='course-attendance'){
+     /* v206 · formación presencial / cita médica: Gestoría marca quién asistió; al asistir se abren las categorías del curso */
+     managerOnly(actor);const c=(await allCourses(db)).find(x=>x.id===text(b.courseId));if(!c||c.kind==='online')fail('Formación no encontrada.',404);
+     const w=await record(db,'workers',required(b.workerId,'el trabajador'));if(!assignedTo(c,w.id,w))fail('Este trabajador no tiene esta formación asignada.',409);
+     const rid=w.id+'_'+c.id,old=await db.get(key('courseResults',rid))||{id:rid,courseId:c.id,workerId:w.id,attempts:[]},at=now();
+     const v=b.attended===false?{...old,attendedAt:'',passedAt:'',noShowAt:at}:{...old,attendedAt:at,passedAt:old.passedAt||at,noShowAt:''};
+     await db.put(key('courseResults',rid),v);let unlocked=[];if(b.attended!==false){const nw=unlockCategories(w,c);if(nw){unlocked=nw.categories.filter(x=>!(w.categories||[]).includes(x));await db.put(key('workers',w.id),nw);}}
+     await audit(db,actor,'course-attendance','courses',c.id,w.name+(b.attended===false?' · no asistió':' · asistió'));return {record:v,unlocked};
     }
     if(op==='training-ack'){
      if(!actor.workerId)fail('No tienes ficha de trabajador.',403);
@@ -2244,7 +2268,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     const id=uid(),chunks=Math.ceil(content.length/60000);for(let i=0;i<chunks;i++)await db.put(`office/file/${id}/${i}`,content.slice(i*60000,(i+1)*60000));const d={id,name,size,chunks,workerId,clientId,serviceId,shareWithStaff:!personal&&!!serviceId&&!workerId&&(b.shareWithStaff===true||b.shareWithStaff==='on'),type:personal?text(b.type):(text(b.type)||'contract'),expires:b.expires?date(b.expires):'',...(!personal&&(text(b.type)||'contract')==='contract'?{contractKind:text(b.contractKind,80),periodStart:b.periodStart?date(b.periodStart):'',periodEnd:b.periodEnd?date(b.periodEnd):''}:{}),notes:text(b.notes,2000),...(dk?{docKey:String(b.docKey),docGroup:dk.group}:{}),source:personal?'employee':'manager',createdAt:now(),createdBy:actor.id,revision:1};await db.put(key('documents',id),d);await audit(db,actor,'upload','documents',id);return {record:d};
    }
    fail('Operación desconocida.',404);
-  });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);if(aiKick||op==='crew-snapshot')await kickAi();return reply({ok:true,...result});
+  });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);if(extraNotes.length){try{await deliver(storage,env,extraNotes,env.__pushFetch||globalThis.fetch);}catch{}}if(aiKick||op==='crew-snapshot')await kickAi();return reply({ok:true,...result});
  }catch(e){if(!e.status)console.error('NOVA Office request failed',e.name);return reply({ok:false,error:e.status?e.message:'No se ha podido guardar. Inténtalo de nuevo.'},e.status||500);}}
 }
 export class OfficeState {

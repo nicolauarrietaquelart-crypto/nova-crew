@@ -39,13 +39,23 @@ export function normalizeQuestions(list, fail) {
   return out;
 }
 
-export const assignedTo = (c, workerId) => !!workerId && c.active !== false && !c.archived && (c.assignAll || (c.workerIds || []).includes(workerId));
+const catKey = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
+/* v206 · un curso ligado a categorías se asigna solo a quien tenga abierta alguna de ellas (y tiene que hacerlo) */
+export const byCategory = (c, worker) => !!worker && (c.categories || []).length > 0 && (worker.categories || []).some(x => (c.categories || []).some(k => catKey(k) === catKey(x)));
+export const assignedTo = (c, workerId, worker = null) => !!workerId && c.active !== false && !c.archived && (c.assignAll || (c.workerIds || []).includes(workerId) || byCategory(c, worker));
+export const KINDS = ['online', 'presencial', 'medical'];
+/* Al aprobar (test o asistencia) se abren las categorías del curso en la ficha del trabajador. */
+export function unlockCategories(worker, course) {
+  const own = Array.isArray(worker.categories) ? worker.categories : [], keys = new Set(own.map(catKey));
+  const add = (course.categories || []).filter(c => !keys.has(catKey(c)));
+  return add.length ? { ...worker, categories: [...own, ...add], defaultCatsApplied: worker.defaultCatsApplied ?? false, revision: (worker.revision || 0) + 1, updatedAt: new Date().toISOString() } : null;
+}
 
 /* Lo que ve cada persona: Gestoría todo; el trabajador sus cursos sin las respuestas correctas. */
-export function coursesFor(courses, actor) {
+export function coursesFor(courses, actor, worker = null) {
   const list = courses.filter(c => !c.archived);
   if (actor.role === 'manager') return list;
-  return list.filter(c => assignedTo(c, actor.workerId)).map(({ questions, workerIds, ...c }) => ({ ...c, questions: (questions || []).map(({ correct, ...q }) => q) }));
+  return list.filter(c => assignedTo(c, actor.workerId, worker)).map(({ questions, workerIds, ...c }) => ({ ...c, questions: (questions || []).map(({ correct, ...q }) => q) }));
 }
 
 export function grade(course, answers) {

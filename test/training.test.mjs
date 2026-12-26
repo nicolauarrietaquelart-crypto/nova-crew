@@ -35,3 +35,24 @@ test('v204 · curso nuevo con presentación en partes, asignación y test correg
  const ok=await f.call('course-submit',{courseId:id,answers:[0,1]},f.a.c);assert.equal(ok.body.result.passed,true);assert.equal(ok.body.record.attempts.length,2);assert.ok(ok.body.record.passedAt);
  assert.equal((await f.call('course-save',{name:'X',questions:[{q:'a',options:['1','2'],correct:5}]},f.g)).status,400);
 });
+test('v206 · curso ligado a categoría: quien tiene la categoría lo tiene asignado y al aprobar se abre la categoría', async()=>{
+ const f=await setup();
+ const r=await f.call('course-save',{name:'Carretillero',assignAll:false,workerIds:[f.a.w.id],categories:['Operador/a Carretilla Elevadora'],passScore:50,questions:[{q:'¿Cinturón?',options:['Sí','No'],correct:0}]},f.g);
+ assert.equal(r.status,200,JSON.stringify(r.body));assert.deepEqual(r.body.record.categories,['OPERADOR/A CARRETILLA ELEVADORA']);const id=r.body.record.id;
+ const ok=await f.call('course-submit',{courseId:id,answers:[0]},f.a.c);assert.equal(ok.body.result.passed,true);assert.deepEqual(ok.body.result.unlocked,['OPERADOR/A CARRETILLA ELEVADORA']);
+ const m=(await f.call('state',null,f.g)).body;assert.ok(m.workers.find(w=>w.id===f.a.w.id).categories.includes('OPERADOR/A CARRETILLA ELEVADORA'));
+ // a BEA se le abre la categoría desde la ficha → el curso le aparece para hacerlo
+ assert.ok(!(await f.call('state',null,f.b.c)).body.courses.some(c=>c.id===id));
+ const bw=m.workers.find(w=>w.id===f.b.w.id);await f.call('save',{kind:'workers',record:{...bw,categories:[...(bw.categories||[]),'Operador/a Carretilla Elevadora'],createAccess:false}},f.g);
+ assert.ok((await f.call('state',null,f.b.c)).body.courses.some(c=>c.id===id));
+});
+test('v206 · cita médica / formación presencial: confirmación del trabajador y asistencia marcada por Gestoría', async()=>{
+ const f=await setup();
+ const r=await f.call('course-save',{name:'Reconocimiento médico',kind:'medical',assignAll:false,workerIds:[f.a.w.id],date:'2099-02-03',start:'09:30',place:'Clínica Sant Pau',address:'C/ Mallorca 1',categories:['Climber']},f.g);
+ assert.equal(r.status,200,JSON.stringify(r.body));const id=r.body.record.id;assert.equal(r.body.record.kind,'medical');
+ const st=(await f.call('state',null,f.a.c)).body.courses.find(c=>c.id===id);assert.equal(st.date,'2099-02-03');assert.equal(st.place,'Clínica Sant Pau');
+ assert.equal((await f.call('course-rsvp',{courseId:id,going:true},f.a.c)).body.record.rsvp,'yes');
+ assert.equal((await f.call('course-submit',{courseId:id,answers:[]},f.a.c)).status,400);
+ const at=await f.call('course-attendance',{courseId:id,workerId:f.a.w.id,attended:true},f.g);assert.equal(at.status,200,JSON.stringify(at.body));assert.ok(at.body.record.passedAt);assert.deepEqual(at.body.unlocked,['CLIMBER']);
+ assert.equal((await f.call('course-attendance',{courseId:id,workerId:f.b.w.id,attended:true},f.g)).status,409);
+});
