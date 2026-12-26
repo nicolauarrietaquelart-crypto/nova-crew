@@ -2,7 +2,7 @@
    Responde a cada trabajador con SUS datos (lo mismo que ya ve en la app): próximos servicios, horarios, lugar, qué llevar,
    coordinador, ofertas abiertas y contacto de la oficina. No ve datos de otros trabajadores.
    Proveedor: ANTHROPIC_API_KEY (Claude) o Workers AI (binding AI); sin ninguno, respuestas básicas por reglas. */
-import { aiProvider } from './incident-ai.mjs';
+import { aiProvider, WF_SMALL } from './incident-ai.mjs';
 
 const MODEL_WF = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const TZ = 'Europe/Madrid';
@@ -76,7 +76,8 @@ export async function assistantAnswer(env, st, history, question, fetchImpl = gl
     const d = await r.json(); return (d.content || []).map(c => c.text || '').join('').trim();
   }
   if (provider === 'workers-ai') {
-    const d = await env.AI.run(env.NOVA_AI_MODEL || MODEL_WF, { messages: [{ role: 'system', content: system }, ...msgs], max_tokens: 500, temperature: 0.3 });
+    const input = { messages: [{ role: 'system', content: system }, ...msgs], max_tokens: 500, temperature: 0.3 };
+    let d; try { d = await env.AI.run(env.NOVA_AI_MODEL || MODEL_WF, input); } catch { d = await env.AI.run(WF_SMALL, input); }
     return String(d?.response ?? '').trim();
   }
   return rules(question, st);

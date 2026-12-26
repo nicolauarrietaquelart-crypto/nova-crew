@@ -11,6 +11,7 @@ const MADRID_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid',
 const TYPE_ES = { general: 'General', delay: 'Retraso', absence: 'Ausencia', behaviour: 'Comportamiento', safety: 'Seguridad / PRL', material: 'Material / daños', category_change: 'Cambio de categoría', other: 'Otra' };
 const SEV_ES = { low: 'leve', medium: 'media', high: 'grave' };
 const WF_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+export const WF_SMALL = '@cf/meta/llama-3.1-8b-instruct-fast';
 const all = async (storage, kind) => [...(await storage.list({ prefix: `office/${kind}/` })).values()].filter(Boolean);
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fmtDay = iso => { const d = String(iso || '').slice(0, 10).split('-'); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : ''; };
@@ -75,7 +76,8 @@ async function askModel(env, prompt, fetchImpl) {
     return { out: parseJson((d.content || []).map(c => c.text || '').join('')), model: d.model || 'claude' };
   }
   if (provider === 'workers-ai') {
-    const d = await env.AI.run(env.NOVA_AI_MODEL || WF_MODEL, { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], max_tokens: 700, temperature: 0.2 });
+    const input = { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], max_tokens: 700, temperature: 0.2 };
+    let d; try { d = await env.AI.run(env.NOVA_AI_MODEL || WF_MODEL, input); } catch { /* v205 · modelo más pequeño si el grande no está en el plan de Cloudflare */ d = await env.AI.run(WF_SMALL, input); }
     return { out: parseJson(d?.response ?? d), model: env.NOVA_AI_MODEL || WF_MODEL };
   }
   return null;
