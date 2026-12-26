@@ -2,6 +2,7 @@ import {NOVA_VERSION} from './version.mjs';
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {aiIncidents,aiProvider} from './incident-ai.mjs';
+import {assistantAnswer} from './assistant.mjs';
 import {createClientArea} from './client-area.mjs';
 import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending,shiftReminders} from './push.mjs';
 /* NOVA Crew operations. Persistent, isolated from legacy demonstration data. */
@@ -835,6 +836,18 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(req.method==='GET'&&op==='rev')return reply({ok:true,role:actor.role,user:actor.id,rev:Number(await storage.get('office/meta/rev')||0)});
    if(!(req.method==='POST'&&(op==='logout'||op==='password'||op.startsWith('client-'))))fail('Esta sección no está disponible en el área de cliente.',403);
    if(op==='client-geocode')await rate('geo/'+actor.id,120);
+  }
+  /* v203 · Nova, asistente virtual: historial por persona (últimos 40 mensajes) y respuesta con sus propios datos */
+  if(op==='assistant'){
+   const K='office/assistant/'+actor.id,conv=(await storage.get(K))||{messages:[]};
+   if(req.method==='GET')return reply({ok:true,messages:conv.messages.slice(-40),ai:aiProvider(env)||''});
+   if(b.reset){await storage.put(K,{messages:[]});return reply({ok:true,messages:[]});}
+   const q=required(b.message,'la pregunta').slice(0,1500);await rate('assistant/'+actor.id,60);
+   const st=await view(readOnce(storage),actor);let answer;
+   try{answer=await assistantAnswer(env,st,conv.messages,q,env.__aiFetch||globalThis.fetch);}catch(e){console.error('NOVA asistente',e?.message);answer='';}
+   if(!answer)answer='Uy, ahora mismo no puedo responder 😓. Prueba en un momento o escribe a tu coordinador desde «Mensajes».';
+   const at=now(),messages=[...conv.messages,{role:'user',content:q,at},{role:'assistant',content:answer.slice(0,4000),at:now()}].slice(-40);
+   await storage.put(K,{messages,updatedAt:at});return reply({ok:true,answer,messages});
   }
   if(req.method==='GET'){
    if(op==='state'&&actor.role==='manager'&&!(await storage.get('office/meta/refsBackfilled')))await storage.transaction(db=>backfillRefs(db));
