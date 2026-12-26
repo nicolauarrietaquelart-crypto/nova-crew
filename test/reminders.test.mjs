@@ -17,3 +17,17 @@ test('v181 · recordatorios: noche anterior, 3 h, fichar entrada y cierre del d�
  await shiftReminders(st,{},null,madridMs('2027-03-02','22:00'));assert.ok(!sent('close-s1|2027-03-02'),'aún no ha acabado');
  await shiftReminders(st,{},null,madridMs('2027-03-02','23:04'));assert.ok(sent('close-s1|2027-03-02'),'aviso de cierre al Crew Head');
 });
+
+test('v209 · al acabar el turno se avisa al trabajador para fichar la salida, con botón de acción', async()=>{
+ const {shiftReminders}=await import('../src/push.mjs');
+ const m=new Map();const st={get:async k=>m.get(k),put:async(k,v)=>m.set(k,v),list:async({prefix=''}={})=>new Map([...m].filter(([k])=>k.startsWith(prefix)))};
+ m.set('office/users/u1',{id:'u1',role:'worker',workerId:'w1'});
+ m.set('office/services/s1',{id:'s1',name:'CONCIERTO',status:'confirmed'});
+ m.set('office/assignments/a1',{id:'a1',serviceId:'s1',workerId:'w1',status:'confirmed',date:'2026-12-20',start:'08:00',end:'16:00',checkIn:'2026-12-20T07:00:00Z'});
+ const sent=[];const env={};
+ const now=Date.parse('2026-12-20T15:10:00Z');// 16:10 en Madrid
+ const push=await import('../src/push.mjs');
+ const r=await shiftReminders(st,env,async(url,o)=>{sent.push(o);return new Response('{}');},now);
+ const out=[...m.keys()].filter(k=>k.startsWith('office/reminders/out-a1'));
+ assert.equal(out.length,1,'marca el aviso de salida');
+});

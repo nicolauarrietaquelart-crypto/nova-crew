@@ -59,7 +59,8 @@ self.addEventListener('fetch',e=>{
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
-  const url=(e.notification.data&&e.notification.data.url)||'/';
+  /* v209 · botón de acción del aviso (p. ej. «Fichar salida») → abre NOVA directamente en el fichaje */
+  const dd=e.notification.data||{},url=(e.action&&dd.actions&&dd.actions[e.action])||dd.url||'/';
   /* v98 · siempre se abre NOVA: si ya hay una ventana se trae al frente (y va al chat del aviso);
      si traerla falla (pasa en algunos móviles) o no hay ninguna, se abre una nueva. */
   e.waitUntil((async()=>{
@@ -78,7 +79,7 @@ self.addEventListener('notificationclick',e=>{
 /* v87 · avisos push: llegan aunque NOVA esté cerrada (Android y iPhone con NOVA en la pantalla de inicio). */
 self.addEventListener('push',e=>{
   let d={};try{d=e.data?e.data.json():{};}catch{try{d={body:e.data&&e.data.text()};}catch{}}
-  const title=d.title||'NOVA',opts={body:d.body||'Tienes novedades en NOVA.',tag:d.tag||undefined,renotify:!!d.tag,icon:'/assets/icon-192.png',badge:'/assets/icon-192.png',data:{url:d.url||'/'},requireInteraction:true,silent:false,vibrate:[300,120,300,120,300]};
+  const title=d.title||'NOVA',opts={body:d.body||'Tienes novedades en NOVA.',tag:d.tag||undefined,renotify:!!d.tag,icon:'/assets/icon-192.png',badge:'/assets/icon-192.png',data:{url:d.url||'/',actions:Object.fromEntries((d.actions||[]).map(x=>[x.action,x.url||d.url||'/']))},...(Array.isArray(d.actions)&&d.actions.length?{actions:d.actions.slice(0,2).map(x=>({action:x.action,title:x.title}))}:{}),requireInteraction:true,silent:false,vibrate:[300,120,300,120,300]};
   e.waitUntil((async()=>{await self.registration.showNotification(title,opts);try{await catchUp(d);}catch{}})());
 });
 /* v120 · avisos perdidos con el móvil apagado o sin cobertura: Apple/Google solo guardan el último. Al llegar ese,

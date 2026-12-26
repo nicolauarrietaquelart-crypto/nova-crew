@@ -98,7 +98,7 @@ export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch,
         try { await storage.put(retryKey(id), { id, at: Date.now() + RETRY_DELAYS[attempt], subId: s.id, userId, status, note: { id: n.id, title: n.title, body: n.body, url: n.url, tag: n.tag, urgent: !!n.urgent, attempt: attempt + 1 } }); retries++; } catch {}
       };
       try {
-        const body = await encryptPayload(s, JSON.stringify({ id: n.id || '', at: Date.now(), title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent }));
+        const body = await encryptPayload(s, JSON.stringify({ id: n.id || '', at: Date.now(), title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '', urgent: !!n.urgent, ...(n.actions?.length ? { actions: n.actions.slice(0, 2) } : {}) }));
         const res = await fetchImpl(s.endpoint, { method: 'POST', headers: { TTL: '345600', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await vapidHeader(s.endpoint, keys, env.VAPID_SUBJECT) }, body });
         let detail = ''; if (!res.ok) { try { detail = (await res.text()).slice(0, 160); } catch {} }
         log.push({ at: new Date().toISOString(), userId, title: n.title, host: new URL(s.endpoint).host, status: res.status, detail });
@@ -313,6 +313,15 @@ export async function shiftReminders(storage, env, fetchImpl = globalThis.fetch,
   const notes = [];
   for (const a of all) {
     const s = await svc(a.serviceId); if (!s || s.archived || ['cancelled', 'completed'].includes(s.status)) continue;
+    /* v209 · al acabar el turno: aviso al trabajador para que fiche la salida (con botón de acción en Android) */
+    if (a.checkIn && !a.checkOut && !a.noShow) {
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(Date.parse(a.checkIn)));
+      let e = madridMs(day, a.end); if (e <= madridMs(day, a.start)) e += 86400000;
+      if (Number.isFinite(e) && nowMs >= e && nowMs < e + 4 * 3600000) {
+        const ids0 = ofWorker(a.workerId);
+        if (ids0.length && !(await sent('out-' + a.id + '-' + day))) { notes.push({ userIds: ids0, title: '🏁 Tu turno ha terminado: ficha la salida', body: clip((s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + '. Toca para fichar la salida.'), url: '/empleado#go=clock:' + a.id, tag: 'out-' + a.id, urgent: true, actions: [{ action: 'clock', title: '⏱️ Fichar salida', url: '/empleado#go=clock:' + a.id }] }); await mark('out-' + a.id + '-' + day); }
+      }
+    }
     const st = madridMs(a.date, a.start); if (!Number.isFinite(st) || nowMs > st + 30 * 60000) continue;
     const ids = ofWorker(a.workerId); if (!ids.length) continue;
     const place = a.placeId ? (await storage.get('office/servicePlaces/' + a.placeId))?.name : '';
@@ -321,7 +330,7 @@ export async function shiftReminders(storage, env, fetchImpl = globalThis.fetch,
     const eve = madridMs(addDay(a.date, -1), '22:00');
     if (nowMs >= eve && nowMs < st - 3 * 3600000 && !(await sent('eve-' + a.id))) { notes.push({ userIds: ids, title: '🗓️ Mañana tienes servicio', body: clip(what), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('eve-' + a.id); }
     if (nowMs >= st - 3 * 3600000 && nowMs < st - 15 * 60000 && !(await sent('h3-' + a.id))) { notes.push({ userIds: ids, title: '⏰ Tu servicio empieza en 3 horas', body: clip(what), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('h3-' + a.id); }
-    if (nowMs >= st - 15 * 60000 && nowMs < st + 30 * 60000 && !a.checkIn && !a.noShow && !(await sent('in15-' + a.id))) { notes.push({ userIds: ids, title: '📍 Ficha tu entrada', body: clip((s.name || 'Tu servicio') + ' empieza a las ' + a.start + '. Recuerda fichar la entrada.'), url: '/empleado#go=clock:', tag: 'rem-' + a.id, urgent: true }); await mark('in15-' + a.id); }
+    if (nowMs >= st - 15 * 60000 && nowMs < st + 30 * 60000 && !a.checkIn && !a.noShow && !(await sent('in15-' + a.id))) { notes.push({ userIds: ids, title: '📍 Ficha tu entrada', body: clip((s.name || 'Tu servicio') + ' empieza a las ' + a.start + '. Recuerda fichar la entrada.'), url: '/empleado#go=clock:' + a.id, tag: 'rem-' + a.id, urgent: true , actions: [{ action: 'clock', title: '⏱️ Fichar entrada', url: '/empleado#go=clock:' + a.id }]}); await mark('in15-' + a.id); }
   }
   // Fin del día de servicio: aviso a coordinadores y Crew Head que aún no lo han cerrado.
   const days = new Map();

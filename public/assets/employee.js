@@ -1422,7 +1422,8 @@ async function load(){
   let goOffer='';{const g=window.WaChat&&WaChat.takeGo&&WaChat.takeGo();if(g){const [k,id]=[g.slice(0,g.indexOf(':')),g.slice(g.indexOf(':')+1)];
    /* v136 · el aviso lleva a lo suyo */
    const mine=myAssignments().filter(a=>a.status!=='rejected');
-   if(k==='shift'&&mine.some(a=>a.id===id)){if(page!=='service')servicePrev=page;serviceDetailId=id;page='service';}
+   if(k==='clock'&&mine.some(a=>a.id===id)){page='dashboard';setTimeout(()=>openClockModal(id),350);}
+   else if(k==='shift'&&mine.some(a=>a.id===id)){if(page!=='service')servicePrev=page;serviceDetailId=id;page='service';}
    else if(k==='svc'){const a=mine.filter(a=>a.serviceId===id).sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start)).find(a=>a.date>=today())||mine.find(a=>a.serviceId===id);if(a){if(page!=='service')servicePrev=page;serviceDetailId=a.id;page='service';}else page='services';}
    else if(k==='offer'){page='dashboard';goOffer=id;}
    else if(names[k])page=k;}}
