@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dailyFacts,dailySummary,settlementCheck,quoteDraft,workerFacts,workerReport,writeMessage} from '../src/office-ai.mjs';
+const T='2026-12-27';
+const data={services:[{id:'s1',name:'CONCIERTO',clientId:'c1',date:T,endDate:T,status:'confirmed'}],orderLines:[{id:'l1',serviceId:'s1',date:T},{id:'l2',serviceId:'s1',date:T}],
+ assignments:[{id:'a1',serviceId:'s1',orderLineId:'l1',workerId:'w1',status:'confirmed',date:'2026-12-20',start:'08:00',end:'16:00',checkIn:'2026-12-20T07:00:00Z',checkOut:'2026-12-21T00:30:00Z',costRate:9.3,chargeRate:18,workerHours:16,clientHours:8,ratingPuntualidad:2,ratingActitud:4,ratingUniformidad:4},
+  {id:'a2',serviceId:'s1',orderLineId:'x',workerId:'w1',status:'confirmed',date:'2026-12-20',start:'10:00',end:'12:00',costRate:0,chargeRate:18}],
+ incidents:[{id:'i1',workerId:'w1',type:'delay',lateMinutes:20,createdAt:'2026-12-10T08:00:00Z',description:'tarde',status:'open'}],documents:[],clientRequests:[{id:'r1',status:'pending',type:'quote',title:'Feria',clientId:'c1'}],invoices:[{id:'f1',status:'issued',dueDate:'2026-12-01',number:'F-1',clientId:'c1'}],
+ workers:[{id:'w1',name:'LAURA'}],clients:[{id:'c1',name:'LIVE'}],offers:[],tariffs:[]};
+const R=async k=>structuredClone(data[k]||[]);
+test('v207 · resumen diario: huecos, peticiones y facturas vencidas (sin IA, texto calculado)', async()=>{
+ const f=await dailyFacts(R,T);assert.equal(f.uncovered[0].count,1);assert.equal(f.requests.length,1);assert.equal(f.overdue.length,1);
+ const t=await dailySummary({},f);assert.match(t,/CONCIERTO/);assert.match(t,/F-1/);
+});
+test('v207 · revisión de liquidación: fichaje largo, horas pagadas > facturadas, tarifa 0 y solape', async()=>{
+ const r=await settlementCheck({},R,'s1');const txt=r.issues.map(i=>i.text).join(' | ');
+ assert.match(txt,/posible salida olvidada/);assert.match(txt,/solo se facturan 8/);assert.match(txt,/Tarifa del trabajador a 0/);assert.match(txt,/Solapa/);assert.equal(r.issues[0].level,'high');
+});
+test('v207 · presupuesto desde un mensaje: la IA devuelve líneas válidas del catálogo', async()=>{
+ const env={AI:{run:async()=>({response:'{"nombre":"Montaje feria","lineas":[{"cantidad":2,"categoria":"hand-b","pide":"hands","fecha":"2026-12-28","inicio":"8:00","fin":"18:00","tipo":"montaje"},{"cantidad":1,"categoria":"inventada","fecha":"mal"}],"dudas":["¿Dirección?"]}'})}};
+ const d=await quoteDraft(env,{text:'Necesito dos hands para mañana de 8 a 18h',catalog:[{id:'hand-b',name:'HAND B'}],today:T});
+ assert.equal(d.staffPlan[0].quantity,2);assert.equal(d.staffPlan[0].categoryId,'hand-b');assert.equal(d.staffPlan[0].start,'08:00');assert.equal(d.staffPlan[0].serviceType,'MONTAJE');
+ assert.equal(d.staffPlan[1].categoryId,'');assert.equal(d.staffPlan[1].date,'');assert.deepEqual(d.questions,['¿Dirección?']);
+});
+test('v207 · informe de fiabilidad y redacción de mensajes', async()=>{
+ const f=await workerFacts(R,'w1',T);assert.equal(f.delays,1);const r=await workerReport({},f);assert.ok(['alta','media','baja'].includes(r.level));
+ let seen;const env={AI:{run:async(m,i)=>{seen=i.messages[1].content;return {response:'Hola Laura, ¿puedes venir mañana a las 8?'};}}};
+ const t=await writeMessage(env,{instruction:'pregúntale si puede venir mañana a las 8',recipient:'LAURA',history:[{mine:false,text:'hola'}],mode:'write'});
+ assert.match(t,/mañana/);assert.match(seen,/LAURA/);
+});

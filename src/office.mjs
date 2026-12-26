@@ -3,6 +3,7 @@ import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {aiIncidents,aiProvider} from './incident-ai.mjs';
 import {assistantAnswer} from './assistant.mjs';
+import {dailyFacts,dailySummary,workerFacts,workerReport,teamExplain,settlementCheck,quoteDraft,writeMessage,madridToday} from './office-ai.mjs';
 import {DEFAULT_COURSE,DEFAULT_COURSE_ID,coursesFor,assignedTo,unlockCategories,KINDS,normalizeQuestions,grade,storePart,fileKind,CONTENT_TYPE,PART,MAX_COURSE_FILE} from './training.mjs';
 import {createClientArea} from './client-area.mjs';
 import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending,shiftReminders} from './push.mjs';
@@ -737,7 +738,13 @@ export function createOfficeApi(storage,env={},ctx=null){
   }
   if(op==='status'&&req.method==='GET')return reply({ok:true,version:NOVA_VERSION,configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
   /* v181 · tarea programada (cada 5 min): recordatorios de turno. Solo llega desde el propio Worker (la ruta pública está bloqueada). */
-  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);let ai={};try{ai=await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch);}catch(e){console.error('NOVA IA cron',e?.message);}return reply({ok:true,...r,ai});}
+  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);let ai={};try{ai=await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch);}catch(e){console.error('NOVA IA cron',e?.message);}
+   /* v207 · resumen de la mañana a las 7:30 (hora de Madrid) para la oficina */
+   try{const hhmm=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()),day=madridToday(),F='office/ai/dailyPushed/'+day;
+    if(hhmm>='07:30'&&hhmm<'10:00'&&!(await storage.get(F))){await storage.put(F,{at:now()});const R=kind=>kind==='tariffs'?tariffCatalog(storage):rows(storage,kind),facts=await dailyFacts(R,day),text=await dailySummary(env,facts,env.__aiFetch||globalThis.fetch);
+     await storage.put('office/ai/daily/'+day,{day,facts,text,at:now(),ai:aiProvider(env)||''});
+     const us=(await rows(storage,'users')).filter(u=>u.role==='manager'&&u.active!==false&&!u.archived).map(u=>u.id);
+     if(us.length)await deliver(storage,env,[{userIds:us,title:'☀️ Resumen de hoy · NOVA IA',body:String(text).replace(/^- /gm,'• ').slice(0,220),url:'/#resumen',tag:'daily-'+day}],env.__pushFetch||globalThis.fetch);}}catch(e){console.error('NOVA IA resumen',e?.message);}return reply({ok:true,...r,ai});}
   const raw=req.method==='POST'?await req.text():'';if(raw.length>7500000)fail('Petición demasiado grande.',413);let b={};if(raw){try{b=JSON.parse(raw);}catch{fail('JSON incorrecto.');}}
   const ip=req.headers.get('cf-connecting-ip')||'local';
   if(op==='client-register'){
@@ -839,6 +846,22 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(req.method==='GET'&&op==='rev')return reply({ok:true,role:actor.role,user:actor.id,rev:Number(await storage.get('office/meta/rev')||0)});
    if(!(req.method==='POST'&&(op==='logout'||op==='password'||op.startsWith('client-'))))fail('Esta sección no está disponible en el área de cliente.',403);
    if(op==='client-geocode')await rate('geo/'+actor.id,120);
+  }
+  /* v207 · IA para la oficina: resumen diario, informe de trabajador, equipo, liquidación, presupuesto y mensajes (solo Gestoría) */
+  if(op.startsWith('ai-')&&['ai-daily','ai-worker-report','ai-team-explain','ai-settlement-check','ai-quote-draft','ai-write'].includes(op)){
+   managerOnly(actor);await rate('ai/'+actor.id,150);const ro=readOnce(storage),R=kind=>kind==='tariffs'?tariffCatalog(ro):rows(ro,kind),F=env.__aiFetch||globalThis.fetch;
+   if(op==='ai-daily'){const day=madridToday(),K='office/ai/daily/'+day,cached=await storage.get(K);if(cached&&!b.refresh)return reply({ok:true,...cached});
+    const facts=await dailyFacts(R,day),text=await dailySummary(env,facts,F),v={day,facts,text,at:now(),ai:aiProvider(env)||''};await storage.put(K,v);return reply({ok:true,...v});}
+   if(op==='ai-worker-report'){const id=required(b.workerId,'el trabajador'),K='office/ai/worker/'+id,cached=await storage.get(K);if(cached&&!b.refresh&&Date.now()-Date.parse(cached.at)<864e5)return reply({ok:true,...cached});
+    const facts=await workerFacts(R,id);if(!facts)fail('Trabajador no encontrado.',404);const r=await workerReport(env,facts,F),v={...r,facts,at:now()};await storage.put(K,v);return reply({ok:true,...v});}
+   if(op==='ai-team-explain')return reply({ok:true,...await teamExplain(env,R,required(b.serviceId,'el servicio'),(Array.isArray(b.workerIds)?b.workerIds:[]).map(String),F)});
+   if(op==='ai-settlement-check')return reply({ok:true,...await settlementCheck(env,R,required(b.serviceId,'el servicio'),F)});
+   if(op==='ai-quote-draft'){let txt=text(b.text,4000),lines=[];
+    if(b.requestId){const r=(await rows(ro,'clientRequests')).find(x=>x.id===b.requestId);if(!r)fail('Petición no encontrada.',404);txt=[r.title,r.notes,r.venue&&'Lugar: '+r.venue,r.address].filter(Boolean).join('\n');lines=(r.lines||[]).map(l=>({pide:l.role,cantidad:l.quantity,fecha:l.date,fin:l.end,inicio:l.start,tipo:l.serviceType}));}
+    if(!txt&&!lines.length)fail('No hay texto que interpretar.');
+    const catalog=(await tariffCatalog(ro)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name}));
+    const d=await quoteDraft(env,{text:txt,catalog,lines},F).catch(e=>{console.error('NOVA IA presupuesto',e?.message);return null;});if(!d)fail('La IA no está disponible ahora mismo.',503);return reply({ok:true,...d});}
+   if(op==='ai-write'){const t=await writeMessage(env,{instruction:text(b.instruction,1000),tone:text(b.tone,40),language:text(b.language,30),recipient:text(b.recipient,80),history:Array.isArray(b.history)?b.history.slice(-10):[],mode:['translate','reply','write'].includes(b.mode)?b.mode:'write'},F).catch(()=>null);if(!t)fail('La IA no está disponible ahora mismo.',503);return reply({ok:true,text:String(t).replace(/^["«]|["»]$/g,'').trim()});}
   }
   /* v203 · Nova, asistente virtual: historial por persona (últimos 40 mensajes) y respuesta con sus propios datos */
   if(op==='assistant'){
