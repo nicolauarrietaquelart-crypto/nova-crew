@@ -90,7 +90,7 @@ function rules(inc, ctx) {
     resumen: clip(`${TYPE_ES[inc.type] || 'Incidencia'}${ctx.workerName ? ' · ' + ctx.workerName : ''}: ${inc.description}`, 140),
     pasar_a_oficina: high || pattern, motivo_oficina: pattern ? `${ctx.delays60} retrasos en 60 días` : high ? 'Gravedad alta o daños/seguridad' : '',
     anotar_en_perfil: pattern || (inc.severity === 'high' && !!inc.workerId),
-    nota_perfil: pattern ? `${ctx.delays60} retrasos en los últimos 60 días (último ${fmtDay(inc.createdAt)}${inc.lateMinutes != null ? ', ' + inc.lateMinutes + ' min' : ''}).` : clip(`${fmtDay(inc.createdAt)} · ${TYPE_ES[inc.type] || 'Incidencia'} grave: ${inc.description}`, 220),
+    nota_perfil: pattern ? `${ctx.delays60} retrasos en los últimos 60 días (último ${fmtDay(inc.createdAt)}).` : clip(`${fmtDay(inc.createdAt)} · ${TYPE_ES[inc.type] || 'Incidencia'} grave: ${inc.description}`, 220),
     preguntar: false, pregunta: ''
   };
 }
@@ -100,7 +100,7 @@ async function context(storage, inc) {
   const w = inc.workerId ? workers.find(x => x.id === inc.workerId) : null, s = services.find(x => x.id === inc.serviceId);
   const since180 = Date.now() - 180 * 864e5, since60 = Date.now() - 60 * 864e5;
   const history = w ? incidents.filter(x => x.id !== inc.id && x.workerId === w.id && Date.parse(x.createdAt) > since180 && x.type !== 'category_change').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 15) : [];
-  const delays60 = w ? incidents.filter(x => x.workerId === w.id && x.type === 'delay' && Date.parse(x.createdAt) > since60 && x.createdAt <= inc.createdAt).length : 0;
+  const delays60 = w ? incidents.filter(x => x.workerId === w.id && x.type === 'delay' && Date.parse(x.createdAt) > since60 && (x.createdAt + x.id) <= (inc.createdAt + inc.id)).length : 0;
   const shifts = w ? assignments.filter(a => a.workerId === w.id && a.status !== 'rejected' && !a.archived && a.date && Date.parse(a.date) > since180).length : 0;
   return { worker: w, workerName: w?.name || '', serviceName: s ? [s.ref, s.name].filter(Boolean).join(' · ') : '', history, delays60, shifts, notes: w?.internalNotes || '' };
 }
