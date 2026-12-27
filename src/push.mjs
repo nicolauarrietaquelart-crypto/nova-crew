@@ -310,28 +310,58 @@ export async function shiftReminders(storage, env, fetchImpl = globalThis.fetch,
   const sent = async k => Boolean(await storage.get('office/reminders/' + k));
   const mark = k => storage.put('office/reminders/' + k, new Date(nowMs).toISOString());
   const ofWorker = wid => users.filter(u => u.workerId === wid).map(u => u.id);
-  const notes = [];
+  const notes = [], outLists = {};
+  /* v212 · quién escanea el QR de un turno: coordinador del bloque → del servicio → Crew Head del día. Sin nadie = bolo sin coordinador. */
+  const scOf = {}, lineOf = {}, blkOf = {};
+  const allOps = [...(await storage.list({ prefix: 'office/serviceBlockOperators/' })).values()].filter(o => o && !o.archived && o.kind === 'coordinator');
+  const allSc = [...(await storage.list({ prefix: 'office/serviceCoordinators/' })).values()].filter(c => c && !c.archived);
+  async function whoScans(a, s) {
+    const line = a.orderLineId ? (lineOf[a.orderLineId] ??= await storage.get('office/orderLines/' + a.orderLineId)) : null;
+    const blk = line?.blockId ? (blkOf[line.blockId] ??= await storage.get('office/serviceBlocks/' + line.blockId)) : null;
+    const me = ofWorker(a.workerId), ok = id => id && !me.includes(id);
+    if (blk && !blk.archived) { const c = blk.coordinatorId || allOps.find(o => o.blockId === blk.id)?.userId; if (c) return ok(c) ? [c] : []; }
+    const sc = s.coordinatorId || allSc.find(c => c.serviceId === s.id)?.userId; if (sc) return ok(sc) ? [sc] : [];
+    const heads = all.filter(x => x.serviceId === a.serviceId && x.workerId !== a.workerId && isCrewHeadRole(x.role) && x.date <= (a.endDate || a.date) && (x.endDate || x.date) >= a.date);
+    return [...new Set(heads.flatMap(h => ofWorker(h.workerId)))];
+  }
   for (const a of all) {
     const s = await svc(a.serviceId); if (!s || s.archived || ['cancelled', 'completed'].includes(s.status)) continue;
-    /* v209 · al acabar el turno: aviso al trabajador para que fiche la salida (con botón de acción en Android) */
+    const ids = ofWorker(a.workerId); if (!ids.length) continue;
+    const coords = await whoScans(a, s), solo = !coords.length;
+    const clockAct = [{ action: 'clock', title: '⏱️ Fichar', url: '/empleado#go=clock:' + a.id }];
+    /* v212 · salida: aviso al acabar y repeticiones (+30 min, +2 h; en bolos sin coordinador también +10 min y +1 h). La hora real la ajusta el coordinador. */
     if (a.checkIn && !a.checkOut && !a.noShow) {
       const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(Date.parse(a.checkIn)));
       let e = madridMs(day, a.end); if (e <= madridMs(day, a.start)) e += 86400000;
       if (Number.isFinite(e) && nowMs >= e && nowMs < e + 4 * 3600000) {
-        const ids0 = ofWorker(a.workerId);
-        if (ids0.length && !(await sent('out-' + a.id + '-' + day))) { notes.push({ userIds: ids0, title: '🏁 Tu turno ha terminado: ficha la salida', body: clip((s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + '. Toca para fichar la salida.'), url: '/empleado#go=clock:' + a.id, tag: 'out-' + a.id, urgent: true, actions: [{ action: 'clock', title: '⏱️ Fichar salida', url: '/empleado#go=clock:' + a.id }] }); await mark('out-' + a.id + '-' + day); }
+        const stages = solo ? [0, 10, 30, 60, 120] : [0, 30, 120], late = (nowMs - e) / 60000;
+        const due = stages.filter(m => late >= m).pop();
+        if (due != null && !(await sent('out-' + a.id + '-' + day + '-' + due))) {
+          for (const m of stages) if (m <= due) await mark('out-' + a.id + '-' + day + '-' + m);
+          notes.push({ userIds: ids, title: due ? `⏰ Sigues sin fichar la salida (${due >= 60 ? due / 60 + ' h' : due + ' min'})` : '🏁 Tu turno ha terminado: ficha la salida', body: clip((s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + '. Toca para fichar la salida.' + (solo ? '' : ' La hora la ajusta tu coordinador.')), url: '/empleado#go=clock:' + a.id, tag: 'out-' + a.id, urgent: true, actions: [{ action: 'clock', title: '⏱️ Fichar salida', url: '/empleado#go=clock:' + a.id }] });
+        }
+        /* a los 20 min, el coordinador recibe la lista de quién sigue sin fichar la salida */
+        if (!solo && late >= 20) for (const uid of coords) { const k = 'coordout-' + a.serviceId + '-' + day + '-' + uid; (outLists[k] ??= { uid, s, day, names: [] }).names.push(a.workerName || (await storage.get('office/workers/' + a.workerId))?.name || 'Trabajador'); }
       }
     }
     const st = madridMs(a.date, a.start); if (!Number.isFinite(st) || nowMs > st + 30 * 60000) continue;
-    const ids = ofWorker(a.workerId); if (!ids.length) continue;
     const place = a.placeId ? (await storage.get('office/servicePlaces/' + a.placeId))?.name : '';
     const where = place || s.venue || '';
     const what = (s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + (where ? ' · ' + where : '');
     const eve = madridMs(addDay(a.date, -1), '22:00');
     if (nowMs >= eve && nowMs < st - 3 * 3600000 && !(await sent('eve-' + a.id))) { notes.push({ userIds: ids, title: '🗓️ Mañana tienes servicio', body: clip(what), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('eve-' + a.id); }
-    if (nowMs >= st - 3 * 3600000 && nowMs < st - 15 * 60000 && !(await sent('h3-' + a.id))) { notes.push({ userIds: ids, title: '⏰ Tu servicio empieza en 3 horas', body: clip(what), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('h3-' + a.id); }
-    if (nowMs >= st - 15 * 60000 && nowMs < st + 30 * 60000 && !a.checkIn && !a.noShow && !(await sent('in15-' + a.id))) { notes.push({ userIds: ids, title: '📍 Ficha tu entrada', body: clip((s.name || 'Tu servicio') + ' empieza a las ' + a.start + '. Recuerda fichar la entrada.'), url: '/empleado#go=clock:' + a.id, tag: 'rem-' + a.id, urgent: true , actions: [{ action: 'clock', title: '⏱️ Fichar entrada', url: '/empleado#go=clock:' + a.id }]}); await mark('in15-' + a.id); }
+    if (nowMs >= st - 3 * 3600000 && nowMs < st - 60 * 60000 && !(await sent('h3-' + a.id))) { notes.push({ userIds: ids, title: '⏰ Tu servicio empieza en 3 horas', body: clip(what), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('h3-' + a.id); }
+    if (solo && nowMs >= st - 60 * 60000 && nowMs < st - 15 * 60000 && !(await sent('h1-' + a.id))) { notes.push({ userIds: ids, title: '🚶 Tu servicio empieza en 1 hora', body: clip(what + '. Al llegar, ficha la entrada desde la app.'), url: '/empleado#go=shift:' + a.id, tag: 'rem-' + a.id }); await mark('h1-' + a.id); }
+    /* v212 · entrada: a los −15 min; en bolos sin coordinador también a la hora y a los +10 min si aún no ha fichado */
+    if (!a.checkIn && !a.noShow) {
+      const inStages = solo ? [-15, 0, 10] : [-15], m0 = (nowMs - st) / 60000, due = inStages.filter(m => m0 >= m).pop();
+      if (due != null && m0 < 30 && !(await sent(due === -15 ? 'in15-' + a.id : 'in' + due + '-' + a.id))) {
+        for (const m of inStages) if (m <= due) await mark(m === -15 ? 'in15-' + a.id : 'in' + m + '-' + a.id);
+        notes.push({ userIds: ids, title: due > 0 ? '⚠️ Aún no has fichado la entrada' : due === 0 ? '📍 Empieza tu turno: ficha la entrada' : '📍 Ficha tu entrada', body: clip((s.name || 'Tu servicio') + (due > 0 ? ' empezó a las ' + a.start + '. Ficha la entrada ahora.' : ' empieza a las ' + a.start + '. Recuerda fichar la entrada' + (solo ? ' con la ubicación.' : ' con tu QR.'))), url: '/empleado#go=clock:' + a.id, tag: 'rem-' + a.id, urgent: true, actions: clockAct });
+      }
+    }
   }
+  for (const [k, o] of Object.entries(outLists)) { if (await sent(k)) continue; await mark(k); notes.push({ userIds: [o.uid], title: `🕒 ${o.names.length} sin fichar la salida`, body: clip((o.s.name || 'Servicio') + ' · ' + dmy(o.day) + ': ' + o.names.join(', ') + '. Ciérrales la salida con la hora real.', 200), url: '/empleado#go=coordination:', tag: k, urgent: true }); }
   // Fin del día de servicio: aviso a coordinadores y Crew Head que aún no lo han cerrado.
   const days = new Map();
   for (const a of all) for (let d = a.date; d <= (a.endDate || a.date); d = addDay(d, 1)) { const k = a.serviceId + '|' + d; if (!days.has(k)) days.set(k, []); days.get(k).push(a); if (d > '2100') break; }

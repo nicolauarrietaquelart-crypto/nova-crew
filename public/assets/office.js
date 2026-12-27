@@ -341,7 +341,7 @@ function serviceWizard(quoteId='',refresh=false){
  sf={days:[],lines:[],month:''};
  const fromPlan=()=>!!find('quotes',$('#wizard-quote')?.value)?.staffPlan?.length;
  $('#content').innerHTML=`<form id="service-wizard-form" class="sf-order"><div class="sf-main">
- <section class="panel sf-step"><div class="sf-step-h"><span>1</span><div><h3>¿Qué servicio es?</h3><small>Puedes partir de un presupuesto: sus bloques se pasan a jornadas y puestos.</small></div></div><div class="form-grid">
+ <section class="panel sf-step"><div class="sf-step-h"><span>1</span><div class="grow"><h3>¿Qué servicio es?</h3><small>Puedes partir de un presupuesto: sus bloques se pasan a jornadas y puestos.</small></div><button type="button" class="btn ai-btn" data-sf="ai-fill">${AI_SPARK}Rellenar con IA</button></div><div class="form-grid">
   <label class="wide">Presupuesto existente (opcional)<select name="quoteId" id="wizard-quote">${selectOptions(eligible.map(q=>({id:q.id,name:(q.number||'Presupuesto')+' · '+name('clients',q.clientId)})),quoteId,'Crear sin presupuesto')}</select></label>
   ${field('name','Nombre del servicio *',quote?.serviceName||'','text','required maxlength="200" placeholder="p. ej. Concierto en el Palau Sant Jordi"',true)}
   ${select('clientId','Cliente',clients,quote?.clientId)}${select('tariffSchedule','Tarifa aplicable',quoteScheduleNames().map(n=>({id:n,name:n})),quote?.schedule||quoteScheduleNames()[0]||'Tarifa estándar 2026')}
@@ -367,6 +367,21 @@ function serviceWizard(quoteId='',refresh=false){
   if(a==='day'){const d=b.dataset.d;if(sf.days.includes(d)){if(sf.lines.some(l=>l.date===d)&&!confirm('¿Quitar el '+sfLong(d)+' y sus servicios?'))return;sf.days=sf.days.filter(x=>x!==d);sf.lines=sf.lines.filter(l=>l.date!==d);}else{sf.days=[...sf.days,d].sort();const prev=sf.days.filter(x=>x<d).at(-1),src=sf.lines.filter(l=>l.date===prev);sf.lines.push(...(src.length?src.map(l=>({...structuredClone(l),date:d})):[sfBlank(d)]));}return sfDraw();}
   if(a==='step'){const inp=b.parentElement.querySelector('input');inp.value=Math.max(1,Math.min(100,(Number(inp.value)||1)+Number(b.dataset.d)));sfRead();sfSummary();return;}
   if(a==='xadd'){const l=sf.lines[Number(card.dataset.i)];card.querySelector('.sf-xlist').insertAdjacentHTML('beforeend',sfXRow({categoryId:'',quantity:1,start:l.start,end:l.end,pause:l.pause},l));card.querySelector('.sf-xlist .sf-xrow:last-child select').focus();sfRead();sfSummary();return;}
+  if(a==='ai-fill'){modal('Rellenar el servicio con IA',`<form id="sf-ai" class="form-grid"><p class="footnote wide">Pega el correo, WhatsApp o nota del cliente. NOVA IA rellena el nombre, el lugar, los días y las líneas (perfil, personas, horario y pausa). Las dietas se ponen solas según las horas. Revisa todo antes de crear.</p><label class="wide">Petición del cliente<textarea name="text" rows="9" maxlength="4000" required placeholder="Ej.: Hola, para el sábado 9 necesitamos 6 mozos de 8 a 18 h con 1 h de comida y 2 carretilleros de 7 a 15 en el Palau Sant Jordi…"></textarea></label><div class="form-actions wide"><button type="button" class="btn" data-action="close">Cancelar</button><button class="btn primary ai-btn" type="submit">${AI_SPARK}Rellenar</button></div></form>`);
+   const mf=$('#sf-ai');mf.elements.text.focus();mf.onsubmit=async ev=>{ev.preventDefault();const sb=mf.querySelector('[type=submit]');sb.disabled=true;sb.innerHTML=AI_SPARK+'Leyendo…';
+    try{const d=await api('ai-quote-draft',{text:mf.elements.text.value});const {ts}=sfCats(),all=list('tariffs');
+     const mapCat=id=>{if(!id)return '';if(ts.some(t=>t.id===id))return id;const nm=String(all.find(t=>t.id===id)?.name||'').toUpperCase();return ts.find(t=>String(t.name).toUpperCase()===nm)?.id||'';};
+     const next=dd=>new Date(Date.parse(dd+'T12:00:00Z')+864e5).toISOString().slice(0,10);const lines=[],days=new Set();
+     for(const p of d.staffPlan||[]){if(!p.date)continue;let dd=p.date;const last=p.endDate&&p.endDate>=p.date&&!(p.end<=p.start&&p.endDate===next(p.date))?p.endDate:p.date;for(let k=0;k<31&&dd<=last;k++,dd=next(dd)){days.add(dd);lines.push({...sfBlank(dd),categoryId:mapCat(p.categoryId),quantity:p.quantity||1,start:p.start,end:p.end,pause:Number(p.pause||0),serviceType:SF_TYPES.includes(p.serviceType)?p.serviceType:(p.serviceType&&p.serviceType!=='SERVICIO'?p.serviceType:'MONTAJE'),extra:[]});}}
+     if(!lines.length)throw Error('No he encontrado días ni horarios en el texto. Añade la fecha y el horario.');
+     /* juntar perfiles con el mismo día y horario en un mismo servicio */
+     const merged=[];for(const l of lines){const m=merged.find(x=>x.date===l.date&&x.serviceType===l.serviceType&&x.start===l.start&&x.end===l.end);if(m)m.extra.push({categoryId:l.categoryId,quantity:l.quantity,start:l.start,end:l.end,pause:l.pause});else merged.push(l);}
+     sf.days=[...days].sort();sf.lines=merged;sf.month=sf.days[0].slice(0,7);
+     if(d.serviceName&&!form.elements.name.value.trim())form.elements.name.value=d.serviceName;if(d.venue&&!form.elements.venue.value.trim())form.elements.venue.value=d.venue;
+     $('#modal').close();sfDraw();const miss=merged.flatMap(l=>[l,...l.extra]).filter(x=>!x.categoryId).length;
+     toast(`Rellenado: ${sf.days.length} día${sf.days.length>1?'s':''} y ${merged.length} servicio${merged.length>1?'s':''}.${miss?' Elige el perfil en '+miss+' línea'+(miss>1?'s':'')+'.':''}`);
+     if(d.questions?.length)setTimeout(()=>toast('Dudas: '+d.questions.join(' · '),true),2600);
+    }catch(err){toast(err.message,true);sb.disabled=false;sb.innerHTML=AI_SPARK+'Rellenar';}};return;}
   if(a==='diet'){const r=b.closest('.sf-xrow'),d=r.querySelector('.sf-xdiet'),x={start:r.querySelector('[data-xf=start]').value,end:r.querySelector('[data-xf=end]').value,pause:Number(r.querySelector('[data-xf=pause]').value)||0};const auto=sfHours(x)>=DIET_MIN_H,want=!d.classList.contains('on');d.dataset.dov=want===auto?'':String(want);sfRead();sfSummary();return;}
   if(a==='xdel'){if(card.querySelectorAll('.sf-xrow').length<2){sf.lines.splice(Number(card.dataset.i),1);return sfDraw('days');}b.closest('.sf-xrow').remove();sfRead();sfSummary();return;}
   if(a==='add'){const d=dayEl.dataset.date,last=sf.lines.filter(l=>l.date===d).at(-1);sf.lines.push(last?{...structuredClone(last),categoryId:'',quantity:1,extra:[]}:sfBlank(d));const i=sf.lines.length-1;dayEl.querySelector('.sf-turnos').insertAdjacentHTML('beforeend',sfTurno(sf.lines[i],i));{const n=sf.lines.filter(l=>l.date===d).length;dayEl.querySelector('.sf-day-h .small').textContent=n+(n===1?' servicio':' servicios');}sfSummary();return;}
@@ -883,7 +898,7 @@ function aiWriteOpen(form,ta){let pop=$('#ai-write-pop');if(pop)pop.remove();con
   try{const r=await api('ai-write',{mode,instruction:q.value,tone:pop.querySelector('[data-tone]').value,language:pop.querySelector('[data-lang]').value,recipient:peer,history:aiHistory()});
    if(mode==='translate'){q.value=r.text;b.innerHTML=old;b.disabled=false;return;}ta.value=r.text;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.focus();pop.remove();}
   catch(e){toast(e.message,true);b.innerHTML=old;b.disabled=false;}});}
-new MutationObserver(()=>{if(data?.user&&manager()){aiComposeMount();officeNovaMount();}}).observe(document.body,{childList:true,subtree:true});
+new MutationObserver(()=>{if(data?.user&&manager()){aiComposeMount();}}).observe(document.body,{childList:true,subtree:true});
 function managerIncidentsPage(){
  const all=list('incidents').sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
  const rows=all.filter(i=>incidentTab==='all'||(incidentTab==='open'?i.status!=='resolved':incidentTab==='category'?i.type==='category_change'&&i.status!=='resolved':i.status==='resolved'));
@@ -2358,33 +2373,4 @@ window.addEventListener('nova-go',()=>{if(data.user)load().catch(()=>{});});
 window.addEventListener('nova:refresh',e=>{Promise.resolve().then(()=>load()).catch(()=>{}).finally(()=>e.detail&&e.detail.done&&e.detail.done());});
 
 
-/* v210 · NOVA IA para Gestoría: chat con los datos de la oficina (servicios, personal, disponibilidad, peticiones, facturas, incidencias) */
-let onvMsgs=null,onvBusy=false;
-const ONV_SUGG=['¿Qué servicios de esta semana tienen puestos sin cubrir?','¿Quién está disponible el sábado?','¿Qué facturas están vencidas?','¿Qué liquidaciones tengo pendientes?','Resúmeme las incidencias abiertas'];
-function onvFmt(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)[-•*] (.+)/g,'$1<span class="nv-li">• $2</span>').replace(/\n/g,'<br>');}
-function onvRender(){const box=$('#onv-msgs');if(!box)return;const ms=onvMsgs||[],me=String(data?.user?.name||'').split(' ')[0];
- box.innerHTML=(ms.length?'':`<div class="nv-hello"><img src="/assets/nova-bot.svg" alt=""><b>Hola${me?', '+esc(me):''} 👋 Soy NOVA IA</b><p>Pregúntame lo que quieras sobre servicios, personal, disponibilidad, peticiones de clientes, facturas o incidencias. Respondo con los datos de la oficina.</p></div>`)+
-  ms.map(m=>`<div class="nv-row ${m.role==='assistant'?'bot':'me'}">${m.role==='assistant'?'<img class="nv-av" src="/assets/nova-bot.svg" alt="">':''}<div class="nv-b">${onvFmt(m.content)}</div></div>`).join('')+
-  (onvBusy?'<div class="nv-row bot"><img class="nv-av" src="/assets/nova-bot.svg" alt=""><div class="nv-b nv-typing"><i></i><i></i><i></i></div></div>':'')+
-  (!onvBusy&&ms.length<2?`<div class="nv-sugg">${ONV_SUGG.map(q=>`<button type="button" data-onv-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`:'');
- box.scrollTop=box.scrollHeight;}
-async function onvSend(q){q=String(q||'').trim();if(!q||onvBusy)return;onvMsgs=[...(onvMsgs||[]),{role:'user',content:q}];onvBusy=true;onvRender();
- try{const r=await api('ai-office-assistant',{message:q});onvMsgs=r.messages||[...onvMsgs,{role:'assistant',content:r.answer}];}catch(ex){onvMsgs=[...onvMsgs,{role:'assistant',content:'No he podido responder: '+(ex.message||'sin conexión')}];}
- onvBusy=false;onvRender();}
-async function openOfficeNova(q){let p=$('#onv-panel');
- if(!p){p=document.createElement('div');p.id='onv-panel';p.className='nova-panel office-nova';
-  p.innerHTML='<div class="nv-scrim" data-onv-close></div><section class="nv-sheet" role="dialog" aria-label="NOVA IA"><header class="nv-head"><button type="button" class="nv-back" data-onv-close aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><img src="/assets/nova-bot.svg" alt=""><div class="grow"><b>NOVA IA</b><small><span class="nv-dot"></span>Asistente de la oficina</small></div><button type="button" class="nv-reset" data-onv-reset title="Empezar de nuevo" aria-label="Borrar conversación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></header><div class="nv-msgs" id="onv-msgs"></div><form class="nv-compose" id="onv-form"><textarea name="q" rows="1" maxlength="1500" placeholder="Pregunta a NOVA IA…" enterkeyhint="send"></textarea><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button></form></section>';
-  document.body.appendChild(p);const f=$('#onv-form'),ta=f.elements.q;
-  f.onsubmit=e=>{e.preventDefault();const v=ta.value;ta.value='';ta.style.height='';onvSend(v);};
-  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&innerWidth>760){e.preventDefault();f.requestSubmit();}});
-  ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px';});
-  p.addEventListener('click',async e=>{if(e.target.closest('[data-onv-close]')){p.classList.remove('open');document.body.classList.remove('nova-open');return;}
-   const sq=e.target.closest('[data-onv-q]');if(sq)return onvSend(sq.dataset.onvQ);
-   if(e.target.closest('[data-onv-reset]')){try{await api('ai-office-assistant',{reset:true});}catch{}onvMsgs=[];onvRender();}});}
- p.classList.add('open');document.body.classList.add('nova-open');
- if(onvMsgs===null){onvMsgs=[];onvRender();try{const r=await api('ai-office-assistant',{load:true});onvMsgs=r.messages||[];}catch{}}
- onvRender();if(q)onvSend(q);else setTimeout(()=>$('#onv-form')?.elements.q.focus(),120);}
-function officeNovaMount(){if(!data?.user||!manager()||$('#onv-fab'))return;const b=document.createElement('button');b.id='onv-fab';b.type='button';b.className='nova-fab office';b.title='NOVA IA · asistente de la oficina';b.setAttribute('aria-label','Pregunta a NOVA IA');b.innerHTML='<img src="/assets/nova-bot.svg" alt=""><span>Pregunta a NOVA IA</span>';b.onclick=()=>openOfficeNova('');document.body.appendChild(b);}
-
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='j'&&data?.user&&manager()){e.preventDefault();openOfficeNova('');}});
 })();

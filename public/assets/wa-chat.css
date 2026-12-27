@@ -773,3 +773,13 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 .sf-dbtn{border:1px solid currentColor;background:#fff;color:inherit;border-radius:99px;padding:4px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .sf-xdiet.on .sf-dbtn{color:#b42318}
 #service-wizard-form .sf-turno .sf-xrow .sf-xdiet{grid-column:1/-1;grid-row:auto}
+/* v212 · fichado: aviso para la salida */
+.h-open{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:#ecfbf1;border:1px solid #bfe9cf;margin-bottom:12px}
+.h-open .grow{min-width:0}.h-open b{display:block;font-size:15px;color:#14603a}.h-open small{color:#3e6b52;font-size:12.5px}
+.h-open-dot{width:12px;height:12px;border-radius:50%;background:#22a35a;flex:none;box-shadow:0 0 0 0 rgba(34,163,90,.5);animation:hOpenPulse 1.8s infinite}
+.h-open.late{background:#fff4ec;border-color:#fbd0b0}.h-open.late b{color:#b44708}.h-open.late small{color:#8a4b22}.h-open.late .h-open-dot{background:#f97316;animation-name:hOpenPulseO}
+.h-open .btn{flex:none;white-space:nowrap}
+@keyframes hOpenPulse{70%{box-shadow:0 0 0 9px rgba(34,163,90,0)}100%{box-shadow:0 0 0 0 rgba(34,163,90,0)}}
+@keyframes hOpenPulseO{0%{box-shadow:0 0 0 0 rgba(249,115,22,.5)}70%{box-shadow:0 0 0 9px rgba(249,115,22,0)}100%{box-shadow:0 0 0 0 rgba(249,115,22,0)}}
+@media(max-width:560px){.h-open{flex-wrap:wrap}.h-open .btn{width:100%}}
+.cc-late-out{display:block;font-style:normal;font-size:11px;font-weight:700;color:#b44708}
