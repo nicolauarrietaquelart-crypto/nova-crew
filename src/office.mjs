@@ -3,7 +3,7 @@ import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {aiIncidents,aiProvider} from './incident-ai.mjs';
 import {assistantAnswer} from './assistant.mjs';
-import {dailyFacts,dailySummary,workerFacts,workerReport,teamExplain,settlementCheck,quoteDraft,writeMessage,madridToday} from './office-ai.mjs';
+import {dailyFacts,dailySummary,workerFacts,workerReport,teamExplain,settlementCheck,quoteDraft,writeMessage,madridToday,pptxText,courseQuestions,officeContext,officeAnswer} from './office-ai.mjs';
 import {DEFAULT_COURSE,DEFAULT_COURSE_ID,coursesFor,assignedTo,unlockCategories,KINDS,normalizeQuestions,grade,storePart,fileKind,CONTENT_TYPE,PART,MAX_COURSE_FILE} from './training.mjs';
 import {createClientArea} from './client-area.mjs';
 import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending,shiftReminders} from './push.mjs';
@@ -848,7 +848,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='client-geocode')await rate('geo/'+actor.id,120);
   }
   /* v207 · IA para la oficina: resumen diario, informe de trabajador, equipo, liquidación, presupuesto y mensajes (solo Gestoría) */
-  if(op.startsWith('ai-')&&['ai-daily','ai-worker-report','ai-team-explain','ai-settlement-check','ai-quote-draft','ai-write'].includes(op)){
+  if(op.startsWith('ai-')&&['ai-daily','ai-worker-report','ai-team-explain','ai-settlement-check','ai-quote-draft','ai-write','ai-course-questions','ai-office-assistant'].includes(op)){
    managerOnly(actor);await rate('ai/'+actor.id,150);const ro=readOnce(storage),R=kind=>kind==='tariffs'?tariffCatalog(ro):rows(ro,kind),F=env.__aiFetch||globalThis.fetch;
    if(op==='ai-daily'){const day=madridToday(),K='office/ai/daily2/'+day,cached=await storage.get(K);if(cached&&!b.refresh)return reply({ok:true,...cached});
     const facts=await dailyFacts(R,day),text=await dailySummary(env,facts,F),v={day,facts,text,at:now(),ai:aiProvider(env)||''};await storage.put(K,v);return reply({ok:true,...v});}
@@ -861,6 +861,18 @@ export function createOfficeApi(storage,env={},ctx=null){
     if(!txt&&!lines.length)fail('No hay texto que interpretar.');
     const catalog=(await tariffCatalog(ro)).filter(t=>t.active!==false).map(t=>({id:t.id,name:t.name}));
     const d=await quoteDraft(env,{text:txt,catalog,lines},F).catch(e=>{console.error('NOVA IA presupuesto',e?.message);return null;});if(!d)fail('La IA no está disponible ahora mismo.',503);return reply({ok:true,...d});}
+   if(op==='ai-course-questions'){let slides='';const fid=text(b.fileId,80);
+    if(fid){const meta=await storage.get('office/courseFiles/'+fid);if(meta&&meta.kind==='pptx'){const parts=[];for(let i=0;i<meta.chunks;i++){const x=await storage.get(`office/file/${meta.id}/${i}`);if(typeof x!=='string'){parts.length=0;break;}parts.push(x);}if(parts.length)slides=await pptxText(Uint8Array.from(atob(parts.join('')),ch=>ch.charCodeAt(0))).catch(()=>'');}}
+    const qs=await courseQuestions(env,{name:required(text(b.name,160),'el nombre del curso'),description:text(b.description,1500),slides,count:Number(b.count)||8,existing:(Array.isArray(b.existing)?b.existing:[]).map(x=>text(x,200)).slice(0,40)},F).catch(e=>{console.error('NOVA IA test',e?.message);return null;});
+    if(!qs||!qs.length)fail('La IA no ha podido generar preguntas ahora mismo.',503);return reply({ok:true,questions:qs,fromSlides:!!slides});}
+   if(op==='ai-office-assistant'){const K='office/ai/assistant/'+actor.id,conv=(await storage.get(K))||{messages:[]};
+    if(b.load)return reply({ok:true,messages:conv.messages.slice(-30),ai:aiProvider(env)||''});
+    if(b.reset){await storage.put(K,{messages:[]});return reply({ok:true,messages:[]});}
+    const q=required(text(b.message,1500),'la pregunta');let answer='';
+    try{answer=await officeAnswer(env,await officeContext(R),conv.messages,q,F);}catch(e){console.error('NOVA IA oficina',e?.message);}
+    if(!answer)answer='Ahora mismo no puedo responder. Prueba en un momento.';
+    const at=now(),messages=[...conv.messages,{role:'user',content:q,at},{role:'assistant',content:answer.slice(0,5000),at:now()}].slice(-30);
+    await storage.put(K,{messages,updatedAt:at});return reply({ok:true,answer,messages});}
    if(op==='ai-write'){const t=await writeMessage(env,{instruction:text(b.instruction,1000),tone:text(b.tone,40),language:text(b.language,30),recipient:text(b.recipient,80),history:Array.isArray(b.history)?b.history.slice(-10):[],mode:['translate','reply','write'].includes(b.mode)?b.mode:'write'},F).catch(()=>null);if(!t)fail('La IA no está disponible ahora mismo.',503);return reply({ok:true,text:String(t).replace(/^["«]|["»]$/g,'').trim()});}
   }
   /* v203 · Nova, asistente virtual: historial por persona (últimos 40 mensajes) y respuesta con sus propios datos */

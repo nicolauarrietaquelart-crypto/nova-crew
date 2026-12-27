@@ -29,3 +29,18 @@ test('v207 · informe de fiabilidad y redacción de mensajes', async()=>{
  const t=await writeMessage(env,{instruction:'pregúntale si puede venir mañana a las 8',recipient:'LAURA',history:[{mine:false,text:'hola'}],mode:'write'});
  assert.match(t,/mañana/);assert.match(seen,/LAURA/);
 });
+test('v210 · texto de un PowerPoint y test generado con IA a partir de él', async()=>{
+ const {pptxText,courseQuestions}=await import('../src/office-ai.mjs');
+ const bytes=Uint8Array.from(atob('UEsDBBQAAAAIAOKim10rhCYSBgAAAAQAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbLOp0LcDAFBLAwQUAAAACADioptdyRfNfUEAAABOAAAAFQAAAHBwdC9zbGlkZXMvc2xpZGUyLnhtbLMpsCrOSbGzSbQqsQstTlQozkzNLShKVUjNUUhOLE7Ot9EHyYClKxXSSxPzSlKLFdQScwusFZLySxKLofL6EGMAUEsDBBQAAAAIAOKim10lw43jKwAAAC8AAAAVAAAAcHB0L3NsaWRlcy9zbGlkZTEueG1ssymwKs5JsbNJtCqxC05NLy3KTElMUUjNU8jNzytJzEotttEHSdnoQ9QBAFBLAQIUAxQAAAAIAOKim10rhCYSBgAAAAQAAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQDFAAAAAgA4qKbXckXzX1BAAAATgAAABUAAAAAAAAAAAAAAIABNwAAAHBwdC9zbGlkZXMvc2xpZGUyLnhtbFBLAQIUAxQAAAAIAOKim10lw43jKwAAAC8AAAAVAAAAAAAAAAAAAACAAasAAABwcHQvc2xpZGVzL3NsaWRlMS54bWxQSwUGAAAAAAMAAwDHAAAACQEAAAAA'),c=>c.charCodeAt(0));
+ const t=await pptxText(bytes);assert.equal(t,'Diapositiva 1: Seguridad en montajes\nDiapositiva 2: Usa siempre el casco y guantes & botas');
+ let seen;const env={AI:{run:async(m,i)=>{seen=i.messages.at(-1).content;return {response:'{"preguntas":[{"q":"¿Qué EPI es obligatorio?","opciones":["Casco","Gorra","Nada"],"correcta":0},{"q":"mala","opciones":["solo una"],"correcta":0},{"q":"fuera","opciones":["a","b"],"correcta":5}]}'};}}};
+ const qs=await courseQuestions(env,{name:'Montaje',description:'',slides:t,count:3});
+ assert.equal(qs.length,1);assert.deepEqual(qs[0],{q:'¿Qué EPI es obligatorio?',options:['Casco','Gorra','Nada'],correct:0});assert.match(seen,/casco/);
+});
+test('v210 · NOVA IA oficina: el contexto incluye servicios con huecos, facturas vencidas y peticiones', async()=>{
+ const {officeContext,officeAnswer}=await import('../src/office-ai.mjs');
+ const ctx=await officeContext(R,new Date(T+'T10:00:00Z'));
+ assert.match(ctx,/CONCIERTO · LIVE · 2026-12-27/);assert.match(ctx,/1\/2/);assert.match(ctx,/PETICIONES[\s\S]*Feria/);assert.match(ctx,/FACTURAS[\s\S]*VENCIDA/);assert.match(ctx,/LAURA/);
+ let sys;const env={AI:{run:async(m,i)=>{sys=i.messages[0].content;return {response:'El CONCIERTO tiene 1 hueco.'};}}};
+ assert.equal(await officeAnswer(env,ctx,[],'¿huecos?',null),'El CONCIERTO tiene 1 hueco.');assert.match(sys,/SOLO los datos/);
+});

@@ -197,3 +197,70 @@ export async function writeMessage(env, { instruction, tone, language, recipient
       : `Redacta un mensaje de la oficina para ${recipient || 'el destinatario'}, en ${lang}, tono ${tone || 'cercano y profesional'}, breve (como un WhatsApp de trabajo). Lo que queremos decir: «${clip(instruction, 800)}». Devuelve solo el texto del mensaje, sin comillas ni firma.`;
   return await aiCall(env, OFFICE, `${conv ? 'CONVERSACIÓN RECIENTE:\n' + conv + '\n\n' : ''}${task}`, { maxTokens: 500, fetchImpl });
 }
+
+/* ── v210 · test de un curso generado con IA (a partir del nombre, la descripción y el texto de la presentación) ── */
+export async function pptxText(bytes) {
+  /* lector mínimo de ZIP: busca ppt/slides/slideN.xml y saca el texto de <a:t> */
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let eocd = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) return '';
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const slides = [];
+  for (let k = 0; k < n && p + 46 <= u8.length; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    const m = /^ppt\/slides\/slide(\d+)\.xml$/.exec(name); if (!m) continue;
+    const lnl = dv.getUint16(off + 26, true), lxl = dv.getUint16(off + 28, true), data = u8.subarray(off + 30 + lnl + lxl, off + 30 + lnl + lxl + csize);
+    let xml = '';
+    try { if (method === 0) xml = new TextDecoder().decode(data); else if (method === 8) { const ds = new DecompressionStream('deflate-raw'); const out = await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer(); xml = new TextDecoder().decode(out); } } catch { continue; }
+    const text = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(x => x[1]).join(' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/\s+/g, ' ').trim();
+    if (text) slides.push([Number(m[1]), text]);
+  }
+  return slides.sort((a, b) => a[0] - b[0]).map(([i, t]) => `Diapositiva ${i}: ${t}`).join('\n');
+}
+export async function courseQuestions(env, { name, description, slides, count = 8, existing = [] }, fetchImpl) {
+  const out = await aiCall(env, OFFICE + ' Preparas tests de formación para personal de eventos (montaje, seguridad, PRL, atención al cliente…).',
+    `Crea ${Math.max(1, Math.min(20, count))} preguntas tipo test, claras y prácticas, para el curso «${clip(name, 120)}».\nDescripción: ${clip(description, 800) || '—'}\n${slides ? 'CONTENIDO DE LA PRESENTACIÓN (básate sobre todo en esto):\n' + clip(slides, 9000) + '\n' : ''}${existing.length ? 'Ya existen estas preguntas, no las repitas: ' + existing.map(q => clip(q, 120)).join(' | ') + '\n' : ''}Cada pregunta con 3 o 4 respuestas posibles, solo una correcta, y respuestas incorrectas creíbles. Responde SOLO JSON: {"preguntas":[{"q":"…","opciones":["…","…","…"],"correcta":0}]}`,
+    { json: true, maxTokens: 2500, fetchImpl });
+  if (!out) return null;
+  return (Array.isArray(out.preguntas) ? out.preguntas : []).map(q => ({ q: clip(q.q, 400), options: (Array.isArray(q.opciones) ? q.opciones : []).map(o => clip(o, 200)).filter(Boolean).slice(0, 6), correct: Number(q.correcta) })).filter(q => q.q && q.options.length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
+}
+
+/* ── v210 · Nova para Gestoría: preguntas sobre los datos de la oficina ── */
+export async function officeContext(R, now = new Date()) {
+  const today = madridToday(now), in30 = addDays(today, 30), wk = addDays(today, 7), ym = today.slice(0, 7);
+  const [services, lines, assignments, workers, clients, requests, invoices, incidents, availability, tariffs] = await Promise.all(['services', 'orderLines', 'assignments', 'workers', 'clients', 'clientRequests', 'invoices', 'incidents', 'availability', 'tariffs'].map(R));
+  const live = a => !a.archived && a.status !== 'rejected', cn = id => clients.find(c => c.id === id)?.name || '', wn = id => workers.find(w => w.id === id)?.name || '';
+  const L = [`HOY: ${new Date(today + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} (${today}), ${now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}.`];
+  const svc = services.filter(s => !s.archived && s.status !== 'cancelled' && (s.endDate || s.date) >= addDays(today, -14) && s.date <= in30).sort((a, b) => a.date.localeCompare(b.date));
+  L.push('', 'SERVICIOS (de hace 14 días a dentro de 30): ref · nombre · cliente · fechas · lugar · puestos cubiertos/total · sin confirmar · estado · liquidación');
+  for (const s of svc.slice(0, 60)) {
+    const ls = lines.filter(l => l.serviceId === s.id && !l.archived && !l.reserve), as = assignments.filter(a => a.serviceId === s.id && live(a));
+    const cov = ls.filter(l => as.some(a => a.orderLineId === l.id)).length;
+    L.push(`- ${s.ref || ''} · ${clip(s.name, 50)} · ${clip(cn(s.clientId), 30)} · ${s.date}${s.endDate && s.endDate !== s.date ? '→' + s.endDate : ''} · ${clip(s.venue, 40)} · ${cov}/${ls.length} · ${as.filter(a => a.status === 'pending').length} · ${s.status || ''} · ${s.settlementStatus === 'confirmed' ? 'certificada' : (s.endDate || s.date) < today ? 'por liquidar' : '-'}`);
+  }
+  const monthA = assignments.filter(a => live(a) && (a.date || '').startsWith(ym));
+  const av = availability.filter(a => a.date >= today && a.date <= wk);
+  L.push('', 'TRABAJADORES activos: nombre · contrato · categorías · turnos este mes · disponibilidad próximos 7 días (D=disponible, N=no, P=parcial)');
+  for (const w of workers.filter(w => !w.archived && w.active !== false && !w.external).sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 320)) {
+    const n = monthA.filter(a => a.workerId === w.id).length, ad = av.filter(a => a.workerId === w.id).map(a => a.date.slice(8) + (a.status === 'available' ? 'D' : a.status === 'unavailable' ? 'N' : a.status === 'partial' ? 'P' : '?')).join(',');
+    L.push(`- ${w.name} · ${w.contractType || '-'} · ${(w.categories || []).slice(0, 6).join('/') || '-'} · ${n}${ad ? ' · ' + ad : ''}`);
+  }
+  const reqs = requests.filter(r => ['pending', 'in_review'].includes(r.status));
+  if (reqs.length) { L.push('', 'PETICIONES DE CLIENTES POR ATENDER:'); for (const r of reqs.slice(0, 20)) L.push(`- ${cn(r.clientId)} · ${r.type} · ${clip(r.title, 70)} · ${String(r.createdAt || '').slice(0, 10)}`); }
+  const inv = invoices.filter(i => i.status === 'issued' && !i.paidAt);
+  if (inv.length) { L.push('', 'FACTURAS EMITIDAS SIN COBRAR: número · cliente · total · vence'); for (const i of inv.slice(0, 30)) L.push(`- ${i.number || ''} · ${cn(i.clientId)} · ${i.total ?? ''} € · ${i.dueDate || ''}${i.dueDate && i.dueDate < today ? ' (VENCIDA)' : ''}`); }
+  const inc = incidents.filter(i => i.status !== 'resolved' && String(i.createdAt) >= addDays(today, -14));
+  if (inc.length) { L.push('', 'INCIDENCIAS ABIERTAS (14 días):'); for (const i of inc.slice(0, 20)) L.push(`- ${String(i.createdAt).slice(0, 10)} · ${wn(i.workerId) || 'general'} · ${i.type} · ${clip(i.ai?.summary || i.description, 90)}`); }
+  L.push('', `CATEGORÍAS: ${tariffs.filter(t => t.active !== false).map(t => t.name).slice(0, 60).join(', ')}`);
+  return L.join('\n').slice(0, 60000);
+}
+export async function officeAnswer(env, ctx, history, question, fetchImpl) {
+  const system = OFFICE + `\nEres el asistente de la oficina dentro de NOVA Office. Respondes preguntas sobre servicios, trabajadores, disponibilidad, peticiones, facturas e incidencias usando SOLO los datos de abajo. Sé directo: listas cortas, nombres y cifras. Si algo no está en los datos, dilo. No inventes. Si te piden hacer algo (asignar, enviar), explica dónde hacerlo en NOVA Office.\n\nDATOS:\n${ctx}`;
+  const msgs = [...history.slice(-8).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: clip(m.content, 1500) })), { role: 'user', content: clip(question, 1500) }];
+  const p = aiProvider(env); if (!p) return 'La IA no está configurada.';
+  if (p === 'claude') { const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: env.NOVA_AI_MODEL || 'claude-haiku-5-5', max_tokens: 800, system, messages: msgs }) }); if (!r.ok) throw new Error('IA ' + r.status); const d = await r.json(); return (d.content || []).map(c => c.text || '').join('').trim(); }
+  const input = { messages: [{ role: 'system', content: system.slice(0, 45000) }, ...msgs], max_tokens: 800, temperature: 0.2 };
+  let d; try { d = await env.AI.run(env.NOVA_AI_MODEL || WF, input); } catch { d = await env.AI.run(WF_SMALL, { ...input, messages: [{ role: 'system', content: system.slice(0, 20000) }, ...msgs] }); }
+  return String(d?.response ?? '').trim();
+}
