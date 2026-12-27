@@ -338,7 +338,7 @@ export async function shiftReminders(storage, env, fetchImpl = globalThis.fetch,
         const due = stages.filter(m => late >= m).pop();
         if (due != null && !(await sent('out-' + a.id + '-' + day + '-' + due))) {
           for (const m of stages) if (m <= due) await mark('out-' + a.id + '-' + day + '-' + m);
-          notes.push({ userIds: ids, title: due ? `⏰ Sigues sin fichar la salida (${due >= 60 ? due / 60 + ' h' : due + ' min'})` : '🏁 Tu turno ha terminado: ficha la salida', body: clip((s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + '. Toca para fichar la salida.' + (solo ? '' : ' La hora la ajusta tu coordinador.')), url: '/empleado#go=clock:' + a.id, tag: 'out-' + a.id, urgent: true, actions: [{ action: 'clock', title: '⏱️ Fichar salida', url: '/empleado#go=clock:' + a.id }] });
+          notes.push({ userIds: ids, title: due ? `⏰ Sigues sin fichar la salida (${due >= 60 ? due / 60 + ' h' : due + ' min'})` : '🏁 Tu turno ha terminado: ficha la salida', body: clip((s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + '. Toca para fichar la salida.' + ' Si has hecho más horas, avísalo a la oficina por mensaje.'), url: '/empleado#go=clock:' + a.id, tag: 'out-' + a.id, urgent: true, actions: [{ action: 'clock', title: '⏱️ Fichar salida', url: '/empleado#go=clock:' + a.id }] });
         }
         /* a los 20 min, el coordinador recibe la lista de quién sigue sin fichar la salida */
         if (!solo && late >= 20) for (const uid of coords) { const k = 'coordout-' + a.serviceId + '-' + day + '-' + uid; (outLists[k] ??= { uid, s, day, names: [] }).names.push(a.workerName || (await storage.get('office/workers/' + a.workerId))?.name || 'Trabajador'); }
@@ -361,7 +361,7 @@ export async function shiftReminders(storage, env, fetchImpl = globalThis.fetch,
       }
     }
   }
-  for (const [k, o] of Object.entries(outLists)) { if (await sent(k)) continue; await mark(k); notes.push({ userIds: [o.uid], title: `🕒 ${o.names.length} sin fichar la salida`, body: clip((o.s.name || 'Servicio') + ' · ' + dmy(o.day) + ': ' + o.names.join(', ') + '. Ciérrales la salida con la hora real.', 200), url: '/empleado#go=coordination:', tag: k, urgent: true }); }
+  for (const [k, o] of Object.entries(outLists)) { if (await sent(k)) continue; await mark(k); notes.push({ userIds: [o.uid], title: `🕒 ${o.names.length} sin fichar la salida`, body: clip((o.s.name || 'Servicio') + ' · ' + dmy(o.day) + ': ' + o.names.join(', ') + '. Recuérdales que fichen la salida.', 200), url: '/empleado#go=coordination:', tag: k, urgent: true }); }
   // Fin del día de servicio: aviso a coordinadores y Crew Head que aún no lo han cerrado.
   const days = new Map();
   for (const a of all) for (let d = a.date; d <= (a.endDate || a.date); d = addDay(d, 1)) { const k = a.serviceId + '|' + d; if (!days.has(k)) days.set(k, []); days.get(k).push(a); if (d > '2100') break; }

@@ -768,7 +768,7 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 .ai-todo li.ai-done{opacity:0;transform:translateX(24px) scale(.98);height:0!important;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden}
 .sf-xdiet{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px;padding:7px 10px;border-radius:12px;background:#f6f7f9;color:#4b5060;margin-top:2px}
 .sf-xdiet.on{background:#ecfbf1;color:#14603a}
-.sf-xdiet.over{background:#fff1f0;color:#b42318}
+.sf-xdiet.over{background:#fff6e8;color:#9a4b00}
 .sf-xdiet .sf-dtxt{flex:1;min-width:0}
 .sf-dbtn{border:1px solid currentColor;background:#fff;color:inherit;border-radius:99px;padding:4px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
 .sf-xdiet.on .sf-dbtn{color:#b42318}
@@ -783,3 +783,4 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 @keyframes hOpenPulseO{0%{box-shadow:0 0 0 0 rgba(249,115,22,.5)}70%{box-shadow:0 0 0 9px rgba(249,115,22,0)}100%{box-shadow:0 0 0 0 rgba(249,115,22,0)}}
 @media(max-width:560px){.h-open{flex-wrap:wrap}.h-open .btn{width:100%}}
 .cc-late-out{display:block;font-style:normal;font-size:11px;font-weight:700;color:#b44708}
+.h-open-more{display:block;margin-top:4px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:12px;font-weight:700;text-decoration:underline;cursor:pointer}

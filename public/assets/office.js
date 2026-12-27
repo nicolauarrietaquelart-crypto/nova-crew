@@ -178,7 +178,6 @@ function quotePlanEstimate(){
   if(!p.categoryId)continue;
   const t=rates.find(x=>x.id===p.categoryId),n=Number(p.quantity),pause=Number(p.pause||0);
   const endD=p.end<=p.start?new Date(Date.parse(p.date+'T12:00:00Z')+864e5).toISOString().slice(0,10):p.date,from=Date.parse(p.date+'T'+p.start+':00Z'),to=Date.parse(endD+'T'+p.end+':00Z');
-  if(planHours(p)>12){invalid++;continue}
   if(!t||t.clientRate==null||!Number.isFinite(from)||!Number.isFinite(to)||to<=from||!Number.isInteger(n)||n<1){invalid++;continue}
   const units=t.unit==='day'?1:Math.max((to-from)/3600000-pause,t.minHours);
   if(units<=0){invalid++;continue}
@@ -294,7 +293,7 @@ const DIET_MIN_H=7,SHIFT_MAX_H=12;
 const sfDietOn=x=>x.dietOverride===true||x.dietOverride===false?x.dietOverride:sfHours(x)>=DIET_MIN_H;
 const sfDietSig=x=>[sfHours(x),sfDietOn(x),String(x.dietOverride)].join('|');
 function sfDietHTML(x){const h=Math.round(sfHours(x)*100)/100,on=sfDietOn(x),hs=String(h).replace('.',','),over=h>SHIFT_MAX_H,manual=x.dietOverride===true||x.dietOverride===false;
- return `<div class="sf-xdiet ${over?'over':on?'on':'off'}" data-sig="${sfDietSig(x)}" data-dov="${manual?String(x.dietOverride):''}"><span class="sf-dico">${over?'⚠️':on?'🍽️':'—'}</span><span class="sf-dtxt">${over?`<b>${hs} h de trabajo:</b> el máximo es ${SHIFT_MAX_H} h por turno`:on?`<b>Con dieta</b> · ${hs} h de trabajo${manual&&h<DIET_MIN_H?' · puesta a mano':''}`:`<b>Sin dieta</b> · ${hs} h de trabajo${manual&&h>=DIET_MIN_H?' · quitada a mano':h<DIET_MIN_H?' (menos de '+DIET_MIN_H+' h)':''}`}</span>${over?'':`<button type="button" class="sf-dbtn" data-sf="diet">${on?'Quitar dieta':'Poner dieta'}</button>`}</div>`;}
+ return `<div class="sf-xdiet ${over?'over':on?'on':'off'}" data-sig="${sfDietSig(x)}" data-dov="${manual?String(x.dietOverride):''}"><span class="sf-dico">${over?'⚠️':on?'🍽️':'—'}</span><span class="sf-dtxt">${over?`<b>${hs} h de trabajo</b> · más de ${SHIFT_MAX_H} h: se pedirá confirmación${on?' · con dieta':''}`:on?`<b>Con dieta</b> · ${hs} h de trabajo${manual&&h<DIET_MIN_H?' · puesta a mano':''}`:`<b>Sin dieta</b> · ${hs} h de trabajo${manual&&h>=DIET_MIN_H?' · quitada a mano':h<DIET_MIN_H?' (menos de '+DIET_MIN_H+' h)':''}`}</span><button type="button" class="sf-dbtn" data-sf="diet">${on?'Quitar dieta':'Poner dieta'}</button></div>`;}
 const sfBlank=d=>({date:d,categoryId:'',quantity:1,extra:[],start:'08:00',end:'16:00',pause:0,serviceType:'MONTAJE',team:'',diets:false});
 function sfCats(){const chosen=$('#service-wizard-form [name=tariffSchedule]')?.value||'Tarifa estándar 2026';const ts=list('tariffs').filter(t=>t.active&&(t.schedule||'Tarifa estándar 2026')===chosen);const groups=[...new Set(ts.map(t=>t.group||'Personalizado'))];return {ts,groups};}
 function sfCatOptions(value,ph){const {ts,groups}=sfCats();return `<option value="">${esc(ph)}</option>`+groups.map(g=>`<optgroup label="${esc(g)}">${ts.filter(t=>(t.group||'Personalizado')===g).map(t=>`<option value="${esc(t.id)}" ${t.id===value?'selected':''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');}
@@ -326,9 +325,10 @@ function sfRead(){for(const card of $$('#sf-days .sf-turno')){const l=sf.lines[N
   const s=card.querySelector('.sf-sum');if(s)s.textContent=sfSumText(l);}}
 const sfSumText=l=>{const hs=[...new Set([l,...(l.extra||[])].map(x=>(x.start||l.start)+'–'+(x.end||l.end)))];const p=sfPeople(l);return hs.join(' · ')+' · '+p+' persona'+(p==1?'':'s');};
 function sfSummary(){const ls=sf.lines;if(!$('#sf-sum-t'))return;$('#sf-sum-t').textContent=ls.length;$('#sf-sum-p').textContent=ls.reduce((n,l)=>n+sfPeople(l),0);$('#sf-sum-h').textContent=Math.round(ls.reduce((n,l)=>n+[l,...(l.extra||[])].reduce((m,x)=>m+Math.max(0,sfHours({start:x.start||l.start,end:x.end||l.end,pause:x.pause??l.pause}))*Number(x.quantity||0),0),0)*10)/10+' h';$('#sf-sum-d').textContent=sf.days.length?(sf.days.length===1?fmt(sf.days[0]):fmt(sf.days[0])+' – '+fmt(sf.days.at(-1))):'—';}
-function sfPositions(){const next=d=>new Date(Date.parse(d+'T12:00:00Z')+864e5).toISOString().slice(0,10);const out=[];
+let sfLong_=[];
+function sfPositions(){sfLong_=[];const next=d=>new Date(Date.parse(d+'T12:00:00Z')+864e5).toISOString().slice(0,10);const out=[];
  for(const l of sf.lines){const base={serviceType:l.serviceType||'MONTAJE',date:l.date,pause:l.pause||0,team:l.team||'',diets:String(!!l.diets)};
-  for(const p of [{categoryId:l.categoryId,quantity:l.quantity,start:l.start,end:l.end,pause:l.pause,dietOverride:l.dietOverride},...(l.extra||[])]){const st=p.start||l.start,en=p.end||l.end,px={start:st,end:en,pause:p.pause??l.pause??0,dietOverride:p.dietOverride};if(sfHours(px)>SHIFT_MAX_H)throw Error(`El ${sfDay(l.date)} (${st}–${en}) hay más de ${SHIFT_MAX_H} h de trabajo en un turno. Divide el turno o añade pausa.`);if(sfHours(px)<=0)throw Error(`Revisa el horario del ${sfDay(l.date)} ${st}–${en}.`);if(!p.categoryId)throw Error('Elige el perfil de cada línea el '+sfDay(l.date)+' '+st+', o quítala con la X.');for(let i=0;i<Number(p.quantity||1);i++)out.push({...base,diets:String(sfDietOn(px)),pause:Number(p.pause??l.pause??0),start:st,end:en,endDate:en<=st?next(l.date):l.date,categoryId:p.categoryId,quantity:1});}}
+  for(const p of [{categoryId:l.categoryId,quantity:l.quantity,start:l.start,end:l.end,pause:l.pause,dietOverride:l.dietOverride},...(l.extra||[])]){const st=p.start||l.start,en=p.end||l.end,px={start:st,end:en,pause:p.pause??l.pause??0,dietOverride:p.dietOverride};if(sfHours(px)>SHIFT_MAX_H)sfLong_.push(`${sfDay(l.date)} ${st}–${en} (${String(Math.round(sfHours(px)*100)/100).replace('.',',')} h)`);if(sfHours(px)<=0)throw Error(`Revisa el horario del ${sfDay(l.date)} ${st}–${en}.`);if(!p.categoryId)throw Error('Elige el perfil de cada línea el '+sfDay(l.date)+' '+st+', o quítala con la X.');for(let i=0;i<Number(p.quantity||1);i++)out.push({...base,diets:String(sfDietOn(px)),pause:Number(p.pause??l.pause??0),start:st,end:en,endDate:en<=st?next(l.date):l.date,categoryId:p.categoryId,quantity:1});}}
  return out;}
 function serviceWizard(quoteId='',refresh=false){
  if(!refresh)serviceCreateQuoteId=quoteId;
@@ -394,7 +394,7 @@ function serviceWizard(quoteId='',refresh=false){
   e.preventDefault();const submit=form.querySelector('[type=submit]'),err=form.querySelector('.form-error');err.hidden=true;sfRead();
   try{
    const b=Object.fromEntries(new FormData(form));let positions=[];
-   if(!fromPlan()){if(!sf.days.length)throw Error('Marca al menos un día en el calendario.');if(!sf.lines.length)throw Error('Añade al menos un servicio.');positions=sfPositions();if(positions.length>300)throw Error('El máximo es de 300 puestos por servicio. Divide el evento en varios servicios.');
+   if(!fromPlan()){if(!sf.days.length)throw Error('Marca al menos un día en el calendario.');if(!sf.lines.length)throw Error('Añade al menos un servicio.');positions=sfPositions();if(sfLong_.length&&!confirm('⚠️ CONFORME: hay turnos de más de 12 h de trabajo:\n\n• '+sfLong_.join('\n• ')+'\n\n¿Crear el servicio igualmente?'))throw Error('Revisa los turnos de más de 12 h.');if(positions.length>300)throw Error('El máximo es de 300 puestos por servicio. Divide el evento en varios servicios.');
     b.date=sf.days[0];b.endDate=positions.map(p=>p.endDate).sort().at(-1);b.start=positions.filter(p=>p.date===b.date).map(p=>p.start).sort()[0];b.end=positions.filter(p=>p.endDate===b.endDate).map(p=>p.end).sort().at(-1);}
    submit.disabled=true;
    const result=await api('service-create',{quoteId:b.quoteId,service:b,positions});
@@ -1654,6 +1654,7 @@ function lineModal(lineId){
  ${a&&isRunnerCat(find('tariffs',p.categoryId)?.name||p.role)?vehicleChoiceHTML('vehicleId',a,a.vehicle||'',a.id):''}<p class="footnote">${a?.checkIn?'Este turno ya tiene fichaje: el horario previsto no cambia las horas fichadas.':'Cambia la categoría, el horario y las dietas solo de este puesto.'}${a?' Si cambias la categoría se aplican los precios de la nueva categoría.':''}</p>
  <div class="form-error" hidden></div><div class="form-footer line-foot"><button type="button" class="btn danger" data-action="line-delete" data-id="${esc(p.id)}">${icon('trash')}Eliminar puesto</button><span class="grow"></span><button type="button" class="btn" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div></form>`);
  const f=$('#editor');f.onsubmit=async e=>{e.preventDefault();const err=f.querySelector('.form-error');err.hidden=true;try{const d=Object.fromEntries(new FormData(f));
+  if(sfHours({start:d.start,end:d.end,pause:d.pause})>12&&!confirm('⚠️ CONFORME: este turno tiene más de 12 h de trabajo. ¿Guardarlo igualmente?'))return;
   await api('line-update',{id:p.id,categoryId:d.categoryId,start:d.start,end:d.end,pause:d.pause,diets:Number(d.dietCount)>0,dietCount:a?d.dietCount:''});
   if(a&&'vehicleId' in d&&(d.vehicleId||'')!==(a.vehicle||''))await api('assignment-vehicle',{id:a.id,vehicleId:d.vehicleId});
   $('#modal').close();await load();toast('Puesto actualizado');}catch(ex){err.className='form-error error';err.textContent=ex.message;err.hidden=false;}};

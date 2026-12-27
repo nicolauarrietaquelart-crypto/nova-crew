@@ -250,11 +250,7 @@ function coordApply(a,c,all){
  }
  if(c.present!=null&&(c.present===true)!==(a.present===true)){next.present=c.present===true;if(next.present){next.noShow=false;if(next.status==='pending')next.status='confirmed';}events.push(next.present?'presente':'quita presente');}
  if(c.actualPause!=null){const t=hm(c.actualPause)||'00:00';if(t!==(a.actualPause||'')){next.actualPause=t;events.push('pausa '+t);}}
- if(next.checkIn&&next.checkOut&&(next.checkIn!==a.checkIn||next.checkOut!==a.checkOut||next.actualPause!==a.actualPause)){
-  const p=next.actualPause?Number(next.actualPause.slice(0,2))+Number(next.actualPause.slice(3,5))/60:Number(a.pause||0);
-  const actual=money(Math.max(0,(Date.parse(next.checkOut)-Date.parse(next.checkIn))/3600000-p));
-  const wh=Math.max(Number(a.minimumHours||0),actual);Object.assign(next,{actualHours:actual,workerHours:wh,workerUnits:a.rateUnit==='day'?1:wh});
- }
+ /* v213 · el fichaje es solo un registro legal: no cambia las horas a pagar ni a facturar (eso lo ajusta la oficina en la liquidación). */
  if(c.contacted!=null&&(c.contacted===true)!==(a.contacted===true)){next.contacted=c.contacted===true;events.push(next.contacted?'contactado':'no contactado');}
  if(c.dietCount!=null&&c.dietCount!==''&&number(c.dietCount,0,3)!==Number(a.dietCount||0)){next.dietCount=number(c.dietCount,0,3);events.push('dietas '+next.dietCount);}
  const R=['ratingUniformidad','ratingActitud','ratingPuntualidad'];
@@ -698,7 +694,7 @@ async function confirmSettlement(db,actor,s){
 /* v211 · horas de trabajo de un turno (sin pausa) y tope de 12 h */
 const SHIFT_MAX_H=12,DIET_MIN_H=7;
 function workHours(start,end,pause){const m=t=>Number(String(t).slice(0,2))*60+Number(String(t).slice(3,5));const a=m(start),z=m(end);return ((z<=a?z+1440:z)-a)/60-Number(pause||0);}
-export function checkShift(start,end,pause){const h=workHours(start,end,pause);if(h>SHIFT_MAX_H)fail(`Un turno no puede tener más de ${SHIFT_MAX_H} h de trabajo (${start}–${end}${Number(pause)?', pausa '+pause+' h':''} son ${Math.round(h*100)/100} h).`);if(h<=0)fail('La pausa no puede ser igual o mayor que el turno.');return h;}
+export function checkShift(start,end,pause){const h=workHours(start,end,pause);/* v213 · más de 12 h se permite: la oficina lo confirma con un aviso al crear */if(h<=0)fail('La pausa no puede ser igual o mayor que el turno.');return h;}
 export function createOfficeApi(storage,env={},ctx=null){
  globalThis.__novaEnv=env;
  /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
@@ -2149,10 +2145,10 @@ export function createOfficeApi(storage,env={},ctx=null){
       if(!(b.action==='out'&&a.checkIn)&&!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);
       if(b.latitude==null||b.longitude==null)fail('Activa la ubicación para fichar por geolocalización.',403);
      } else if(actor.role!=='manager'&&actor.workerId===a.workerId&&!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);
-     /* v212 · salida tardía (30 min después del fin): se ficha sin comprobar el lugar y queda marcada para que el coordinador ponga la hora real */
+     /* v212 · salida tardía (30 min después del fin): se ficha sin comprobar el lugar (el fichaje es solo registro legal) */
      let lateOut=false;if(b.action==='out'&&a.checkIn&&!a.checkOut){let d=a.endDate||a.date;if(d===a.date&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);lateOut=Date.now()>Date.parse(madridISO(d,a.end))+30*60000;}
      /* v212 · no se puede fichar la entrada de un turno con la salida de otro aún abierta */
-     if(b.action==='in'&&actor.role!=='manager'){const open=(await rows(db,'assignments')).find(x=>x.id!==a.id&&x.workerId===a.workerId&&!x.archived&&x.checkIn&&!x.checkOut&&!x.noShow);if(open){const os=await db.get(key('services',open.serviceId));fail(`Primero ficha la salida de «${os?.name||'tu turno anterior'}» (${open.date} ${open.start}–${open.end}). Solo tienes que pulsar «Fichar salida»: la hora la ajusta el coordinador.`,409);}}
+     if(b.action==='in'&&actor.role!=='manager'){const open=(await rows(db,'assignments')).find(x=>x.id!==a.id&&x.workerId===a.workerId&&!x.archived&&x.checkIn&&!x.checkOut&&!x.noShow);if(open){const os=await db.get(key('services',open.serviceId));fail(`Primero ficha la salida de «${os?.name||'tu turno anterior'}» (${open.date} ${open.start}–${open.end}). Solo tienes que pulsar «Fichar salida».`,409);}}
      const effectivePlace=a.placeId?await db.get(key('servicePlaces',a.placeId)):null;
      if(!lateOut)validateGeofence(effectivePlace?.lat!=null?{venueLat:effectivePlace.lat,venueLng:effectivePlace.lng,radiusMeters:effectivePlace.radiusMeters}:s,b);
     if(actor.role!=='manager'&&a.workerId!==actor.workerId)fail('No puedes fichar a otra persona.',403);await canService(db,actor,a.serviceId);
