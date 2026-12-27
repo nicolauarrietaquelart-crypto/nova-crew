@@ -338,7 +338,7 @@ export async function shiftReminders(storage, env, fetchImpl = globalThis.fetch,
         const due = stages.filter(m => late >= m).pop();
         if (due != null && !(await sent('out-' + a.id + '-' + day + '-' + due))) {
           for (const m of stages) if (m <= due) await mark('out-' + a.id + '-' + day + '-' + m);
-          notes.push({ userIds: ids, title: due ? `⏰ Sigues sin fichar la salida (${due >= 60 ? due / 60 + ' h' : due + ' min'})` : '🏁 Tu turno ha terminado: ficha la salida', body: clip((s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + '. Toca para fichar la salida.' + ' Si has hecho más horas, avísalo a la oficina por mensaje.'), url: '/empleado#go=clock:' + a.id, tag: 'out-' + a.id, urgent: true, actions: [{ action: 'clock', title: '⏱️ Fichar salida', url: '/empleado#go=clock:' + a.id }] });
+          notes.push({ userIds: ids, title: due ? `⏰ Sigues sin fichar la salida (${due >= 60 ? due / 60 + ' h' : due + ' min'})` : '🏁 Tu turno ha terminado: ficha la salida', body: clip((s.name || 'Servicio') + ' · ' + a.start + '–' + a.end + '. Toca para fichar la salida.' + ''), url: '/empleado#go=clock:' + a.id, tag: 'out-' + a.id, urgent: true, actions: [{ action: 'clock', title: '⏱️ Fichar salida', url: '/empleado#go=clock:' + a.id }] });
         }
         /* a los 20 min, el coordinador recibe la lista de quién sigue sin fichar la salida */
         if (!solo && late >= 20) for (const uid of coords) { const k = 'coordout-' + a.serviceId + '-' + day + '-' + uid; (outLists[k] ??= { uid, s, day, names: [] }).names.push(a.workerName || (await storage.get('office/workers/' + a.workerId))?.name || 'Trabajador'); }

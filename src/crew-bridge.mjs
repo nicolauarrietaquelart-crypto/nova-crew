@@ -204,8 +204,12 @@ export function createCrewBridge(h){
     /* v86 · horas que marca el coordinador (Crew Head): se guardan en el turno para verlas en Office al momento. */
     const cs=validHM(w.actualStart)?w.actualStart:'',ce=validHM(w.actualEnd)?w.actualEnd:'';
     if(cs!==(a.coordStart||'')||ce!==(a.coordEnd||'')){Object.assign(a,{coordStart:cs,coordEnd:ce});changed=true;if(!events.includes('shift'))events.push('shift');}
-    /* v213 · las horas reales que marca el Crew Head quedan como dato (fichaje legal), pero no cambian las horas a pagar: eso lo decide la oficina. */
-    if(actual!==(a.coordHours??null)){a.coordHours=actual;changed=true;if(!events.includes('shift'))events.push('shift');}
+    /* v214 · las horas que marca el Crew Head en Crew Control son las horas del turno */
+    if(actual!==(a.actualHours??null)){
+     const minimum=Number(a.minimumHours||0),workerHours=a.noShow?0:Math.max(minimum,actual??Number(a.hours||0));
+     Object.assign(a,{actualHours:actual,coordHours:actual,workerHours,workerUnits:a.rateUnit==='day'?(a.noShow?0:1):workerHours});
+     changed=true;events.push('shift');
+    }
    }
    // Attendance in Crew Control becomes NOVA check-in and check-out.
    /* v144 · PRESENTE en Crew Control marca que está, no ficha: el fichaje solo se hace con el QR. */

@@ -91,7 +91,7 @@ test('coordinator sets Crew Control statuses and bulk edits all or nothing',asyn
  assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.records.every(a=>a.present&&!a.checkIn),'v144: marking present is not clocking');
  r=await f.call('coord-bulk',{items:r.body.records.map(a=>({id:a.id,revision:a.revision})),changes:{realIn:'08:00',realOut:'16:30',actualPause:'00:30',dietCount:1,ratingUniformidad:5,ratingActitud:4,ratingPuntualidad:3}},f.c);
  assert.equal(r.status,200,JSON.stringify(r.body));
- for(const a of r.body.records){assert.equal(a.actualHours??null,null,"v213: el fichaje no cambia las horas");assert.equal(a.dietCount,1);}
+ for(const a of r.body.records){assert.equal(a.actualHours,8,"v214: las horas que marca el coordinador cuentan");assert.equal(a.dietCount,1);}
  {const all=(await f.call('state',null,f.g)).body.assignments;for(const a of r.body.records)assert.equal(all.find(x=>x.id===a.id).rating,4,'v153: ratings checked in Office (a coordinator never sees his own stars)');}
  r=await f.call('coord-update',{id:r.body.records[0].id,revision:r.body.records[0].revision,changes:{status:'absent'}},f.c);
  assert.equal(r.status,200);assert.equal(r.body.record.noShow,true);assert.ok(!r.body.record.checkIn);
@@ -592,4 +592,12 @@ test('v211 · certificar siempre (aunque el fichaje siga abierto) y el servicio 
 test('v213 · horas de trabajo de un turno; más de 12 h se permite con aviso',async()=>{
  const {checkShift}=await import('../src/office.mjs');
  assert.equal(checkShift('06:00','20:00',1),13,'v213: más de 12 h se permite (aviso en la oficina)');assert.equal(checkShift('06:00','19:00',1),12);assert.equal(checkShift('22:00','06:00',0),8);assert.throws(()=>checkShift('08:00','10:00',2));
+});
+test('v214 · fichar entrada y salida (registro legal) no cambia las horas del turno',async()=>{
+ const f=await setup();
+ let r=await f.call('clock',{id:f.aHand.id,revision:f.aHand.revision,action:'in'},f.g);assert.equal(r.status,200,JSON.stringify(r.body));
+ let a=(await f.call('state',null,f.g)).body.assignments.find(x=>x.id===f.aHand.id);
+ r=await f.call('clock',{id:a.id,revision:a.revision,action:'out'},f.g);assert.equal(r.status,200,JSON.stringify(r.body));
+ a=(await f.call('state',null,f.g)).body.assignments.find(x=>x.id===f.aHand.id);
+ assert.ok(a.checkOut);assert.equal(a.workerHours??a.hours,8);assert.equal(a.actualHours??null,null);
 });

@@ -250,7 +250,12 @@ function coordApply(a,c,all){
  }
  if(c.present!=null&&(c.present===true)!==(a.present===true)){next.present=c.present===true;if(next.present){next.noShow=false;if(next.status==='pending')next.status='confirmed';}events.push(next.present?'presente':'quita presente');}
  if(c.actualPause!=null){const t=hm(c.actualPause)||'00:00';if(t!==(a.actualPause||'')){next.actualPause=t;events.push('pausa '+t);}}
- /* v213 · el fichaje es solo un registro legal: no cambia las horas a pagar ni a facturar (eso lo ajusta la oficina en la liquidación). */
+ /* v214 · el fichaje del trabajador no cambia horas; lo que marca el coordinador (entrada/salida real o pausa) sí: son las horas del turno que coordina. */
+ if(next.checkIn&&next.checkOut&&(next.checkIn!==a.checkIn||next.checkOut!==a.checkOut||next.actualPause!==a.actualPause)){
+  const p=next.actualPause?Number(next.actualPause.slice(0,2))+Number(next.actualPause.slice(3,5))/60:Number(a.pause||0);
+  const actual=money(Math.max(0,(Date.parse(next.checkOut)-Date.parse(next.checkIn))/3600000-p));
+  const wh=Math.max(Number(a.minimumHours||0),actual);Object.assign(next,{actualHours:actual,workerHours:wh,workerUnits:a.rateUnit==='day'?1:wh});
+ }
  if(c.contacted!=null&&(c.contacted===true)!==(a.contacted===true)){next.contacted=c.contacted===true;events.push(next.contacted?'contactado':'no contactado');}
  if(c.dietCount!=null&&c.dietCount!==''&&number(c.dietCount,0,3)!==Number(a.dietCount||0)){next.dietCount=number(c.dietCount,0,3);events.push('dietas '+next.dietCount);}
  const R=['ratingUniformidad','ratingActitud','ratingPuntualidad'];
