@@ -763,3 +763,13 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 /* v210 · NOVA IA en la oficina */
 .office-nova .nv-sheet{width:min(460px,100vw)}
 @media(max-width:760px){.nova-fab.office{display:flex !important;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));height:54px}.nova-fab.office img{width:54px;height:54px}}
+/* v211 · tarea hecha: se desvanece */
+.ai-todo li{transition:opacity .45s ease,transform .45s ease,height .35s ease .3s,margin .35s ease .3s,padding .35s ease .3s}
+.ai-todo li.ai-done{opacity:0;transform:translateX(24px) scale(.98);height:0!important;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden}
+.sf-xdiet{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13px;padding:7px 10px;border-radius:12px;background:#f6f7f9;color:#4b5060;margin-top:2px}
+.sf-xdiet.on{background:#ecfbf1;color:#14603a}
+.sf-xdiet.over{background:#fff1f0;color:#b42318}
+.sf-xdiet .sf-dtxt{flex:1;min-width:0}
+.sf-dbtn{border:1px solid currentColor;background:#fff;color:inherit;border-radius:99px;padding:4px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.sf-xdiet.on .sf-dbtn{color:#b42318}
+#service-wizard-form .sf-turno .sf-xrow .sf-xdiet{grid-column:1/-1;grid-row:auto}

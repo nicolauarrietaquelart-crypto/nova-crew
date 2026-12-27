@@ -226,41 +226,144 @@ export async function courseQuestions(env, { name, description, slides, count = 
   return (Array.isArray(out.preguntas) ? out.preguntas : []).map(q => ({ q: clip(q.q, 400), options: (Array.isArray(q.opciones) ? q.opciones : []).map(o => clip(o, 200)).filter(Boolean).slice(0, 6), correct: Number(q.correcta) })).filter(q => q.q && q.options.length >= 2 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.options.length);
 }
 
-/* ── v210 · Nova para Gestoría: preguntas sobre los datos de la oficina ── */
-export async function officeContext(R, now = new Date()) {
-  const today = madridToday(now), in30 = addDays(today, 30), wk = addDays(today, 7), ym = today.slice(0, 7);
+/* ── v211 · NOVA IA para Gestoría: respuestas calculadas para lo habitual (disponibilidad, huecos, facturas, liquidaciones, incidencias, quién trabaja)
+   y, para el resto, la IA con los datos ya legibles y el día concreto que se pregunta. ── */
+const WD = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const dow = iso => new Date(iso + 'T12:00:00Z').getUTCDay();
+export const longDay = iso => `${WD[dow(iso)]} ${Number(iso.slice(8))} de ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+/* fechas en español: hoy, mañana, pasado mañana, «sábado», «sábado 2», «el 2», «2 de enero», «2/1», «2027-01-02» */
+export function parseDays(q, today) {
+  const t = norm(q), out = new Set();
+  for (const m of t.matchAll(/(\d{4}-\d{2}-\d{2})/g)) out.add(m[1]);
+  if (/pasado manana/.test(t)) out.add(addDays(today, 2)); else if (/\bmanana\b/.test(t)) out.add(addDays(today, 1));
+  if (/\bhoy\b/.test(t)) out.add(today);
+  const mon = MONTHS.map(norm);
+  const fromDM = (d, m) => { for (let y = Number(today.slice(0, 4)); y <= Number(today.slice(0, 4)) + 1; y++) { const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; if (!isNaN(Date.parse(iso)) && iso >= addDays(today, -60)) return iso; } return ''; };
+  for (const m of t.matchAll(/\b(\d{1,2})\s+de\s+([a-z]+)/g)) { const k = mon.indexOf(m[2]); if (k >= 0) { const iso = fromDM(Number(m[1]), k + 1); if (iso) out.add(iso); } }
+  for (const m of t.matchAll(/\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/g)) { const iso = fromDM(Number(m[1]), Number(m[2])); if (iso) out.add(iso); }
+  const wds = WD.map(norm);
+  for (const m of t.matchAll(/\b(domingo|lunes|martes|miercoles|jueves|viernes|sabado)\b(?:\s+(?:dia\s+)?(\d{1,2})\b)?/g)) {
+    const w = wds.indexOf(m[1]); let iso = '';
+    if (m[2]) { for (let i = -7; i < 60; i++) { const d = addDays(today, i); if (Number(d.slice(8)) === Number(m[2]) && dow(d) === w) { iso = d; break; } } }
+    if (!iso) for (let i = 0; i < 7; i++) { const d = addDays(today, i); if (dow(d) === w) { iso = d; break; } }
+    if (/\b(proximo|que viene|siguiente)\b/.test(t) && iso === today) iso = addDays(today, 7);
+    out.add(iso);
+  }
+  if (!out.size) for (const m of t.matchAll(/\b(?:el|dia)\s+(\d{1,2})\b/g)) { const n = Number(m[1]); for (let i = 0; i < 62; i++) { const d = addDays(today, i); if (Number(d.slice(8)) === n) { out.add(d); break; } } }
+  return [...out].filter(Boolean).sort().slice(0, 7);
+}
+async function officeData(R) {
   const [services, lines, assignments, workers, clients, requests, invoices, incidents, availability, tariffs] = await Promise.all(['services', 'orderLines', 'assignments', 'workers', 'clients', 'clientRequests', 'invoices', 'incidents', 'availability', 'tariffs'].map(R));
-  const live = a => !a.archived && a.status !== 'rejected', cn = id => clients.find(c => c.id === id)?.name || '', wn = id => workers.find(w => w.id === id)?.name || '';
-  const L = [`HOY: ${new Date(today + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} (${today}), ${now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}.`];
-  const svc = services.filter(s => !s.archived && s.status !== 'cancelled' && (s.endDate || s.date) >= addDays(today, -14) && s.date <= in30).sort((a, b) => a.date.localeCompare(b.date));
-  L.push('', 'SERVICIOS (de hace 14 días a dentro de 30): ref · nombre · cliente · fechas · lugar · puestos cubiertos/total · sin confirmar · estado · liquidación');
-  for (const s of svc.slice(0, 60)) {
-    const ls = lines.filter(l => l.serviceId === s.id && !l.archived && !l.reserve), as = assignments.filter(a => a.serviceId === s.id && live(a));
+  return { services, lines, assignments, workers, clients, requests, invoices, incidents, availability, tariffs };
+}
+const liveA = a => !a.archived && a.status !== 'rejected';
+const activeW = w => !w.archived && w.active !== false && !w.external;
+const svcOn = (s, d) => !s.archived && s.status !== 'cancelled' && s.date <= d && (s.endDate || s.date) >= d;
+const names = (ws, max = 60) => ws.length ? ws.slice(0, max).map(w => w.name).join(', ') + (ws.length > max ? ` y ${ws.length - max} más` : '') : '—';
+/* lo que hay un día: servicios con huecos, quién trabaja, quién está disponible y quién no */
+function dayFacts(D, d) {
+  const cn = id => D.clients.find(c => c.id === id)?.name || '';
+  const svc = D.services.filter(s => svcOn(s, d)).map(s => {
+    const ls = D.lines.filter(l => l.serviceId === s.id && !l.archived && !l.reserve && l.status !== 'cancelled' && (l.date || s.date) === d);
+    const ids = new Set(ls.map(l => l.id)), as = D.assignments.filter(a => a.serviceId === s.id && liveA(a) && (ids.has(a.orderLineId) || (a.date || s.date) === d));
     const cov = ls.filter(l => as.some(a => a.orderLineId === l.id)).length;
-    L.push(`- ${s.ref || ''} · ${clip(s.name, 50)} · ${clip(cn(s.clientId), 30)} · ${s.date}${s.endDate && s.endDate !== s.date ? '→' + s.endDate : ''} · ${clip(s.venue, 40)} · ${cov}/${ls.length} · ${as.filter(a => a.status === 'pending').length} · ${s.status || ''} · ${s.settlementStatus === 'confirmed' ? 'certificada' : (s.endDate || s.date) < today ? 'por liquidar' : '-'}`);
+    return { s, client: cn(s.clientId), total: ls.length, covered: cov, pending: as.filter(a => a.status === 'pending').length, as };
+  });
+  const working = new Set(svc.flatMap(x => x.as.map(a => a.workerId)));
+  const ws = D.workers.filter(activeW).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
+  const av = id => D.availability.find(a => a.workerId === id && a.date === d);
+  const free = ws.filter(w => !working.has(w.id) && ['available', 'partial'].includes(av(w.id)?.status));
+  const no = ws.filter(w => av(w.id)?.status === 'unavailable');
+  const unknown = ws.filter(w => !working.has(w.id) && !av(w.id));
+  return { d, svc, working: ws.filter(w => working.has(w.id)), free, no, unknown, partial: free.filter(w => av(w.id)?.status === 'partial').map(w => [w, av(w.id)]) };
+}
+function dayText(f) {
+  const L = [`📅 ${longDay(f.d)}`];
+  L.push(f.svc.length ? `Servicios: ${f.svc.map(x => `${x.s.ref ? x.s.ref + ' ' : ''}${x.s.name}${x.client ? ' (' + x.client + ')' : ''} · ${x.covered}/${x.total} cubiertos${x.total - x.covered ? ' · faltan ' + (x.total - x.covered) : ''}${x.pending ? ' · ' + x.pending + ' sin confirmar' : ''}`).join(' | ')}` : 'Servicios: ninguno');
+  L.push(`Disponibles y libres (${f.free.length}): ${names(f.free)}${f.partial.length ? ' · parciales: ' + f.partial.map(([w, a]) => `${w.name} ${a.start || ''}–${a.end || ''}`).join(', ') : ''}`);
+  L.push(`Ya trabajan (${f.working.length}): ${names(f.working, 40)}`);
+  L.push(`No disponibles (${f.no.length}): ${names(f.no, 40)}`);
+  L.push(`Sin indicar disponibilidad: ${f.unknown.length}`);
+  return L.join('\n');
+}
+export async function officeQuick(R, question, now = new Date()) {
+  const q = norm(question), today = madridToday(now), D = await officeData(R), days = parseDays(question, today);
+  const cn = id => D.clients.find(c => c.id === id)?.name || '';
+  const has = (...w) => w.some(x => q.includes(x));
+  /* disponibilidad de un día */
+  if (days.length && has('disponib', 'libre', 'quien puede', 'quien hay', 'quien esta', 'tengo gente', 'gente para', 'trabaja', 'trabajan')) {
+    return days.map(d => { const f = dayFacts(D, d), wantWork = has('trabaja', 'trabajan') && !has('disponib', 'libre');
+      if (wantWork) return `**${longDay(d)}** · trabajan ${f.working.length}:\n${f.working.length ? f.working.map(w => '- ' + w.name).join('\n') : '- Nadie asignado'}`;
+      return `**${longDay(d)}** · ${f.free.length} disponible${f.free.length === 1 ? '' : 's'} y libre${f.free.length === 1 ? '' : 's'}:\n${f.free.length ? f.free.slice(0, 80).map(w => '- ' + w.name + (f.partial.find(([x]) => x.id === w.id) ? ' (parcial ' + (f.partial.find(([x]) => x.id === w.id)[1].start || '') + '–' + (f.partial.find(([x]) => x.id === w.id)[1].end || '') + ')' : '')).join('\n') : '- Nadie ha marcado que esté disponible ese día'}${f.working.length ? `\nYa trabajan ese día: ${f.working.length}.` : ''}${f.no.length ? ` No disponibles: ${f.no.length}.` : ''} Sin indicar: ${f.unknown.length}.`; }).join('\n\n');
   }
-  const monthA = assignments.filter(a => live(a) && (a.date || '').startsWith(ym));
-  const av = availability.filter(a => a.date >= today && a.date <= wk);
-  L.push('', 'TRABAJADORES activos: nombre · contrato · categorías · turnos este mes · disponibilidad próximos 7 días (D=disponible, N=no, P=parcial)');
-  for (const w of workers.filter(w => !w.archived && w.active !== false && !w.external).sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 320)) {
-    const n = monthA.filter(a => a.workerId === w.id).length, ad = av.filter(a => a.workerId === w.id).map(a => a.date.slice(8) + (a.status === 'available' ? 'D' : a.status === 'unavailable' ? 'N' : a.status === 'partial' ? 'P' : '?')).join(',');
-    L.push(`- ${w.name} · ${w.contractType || '-'} · ${(w.categories || []).slice(0, 6).join('/') || '-'} · ${n}${ad ? ' · ' + ad : ''}`);
+  /* huecos */
+  if (has('hueco', 'sin cubrir', 'falta gente', 'faltan', 'descubiert', 'cubrir')) {
+    const span = days.length ? days : Array.from({ length: has('mes') ? 31 : 14 }, (_, i) => addDays(today, i));
+    const rows = span.flatMap(d => dayFacts(D, d).svc.filter(x => x.total > x.covered).map(x => `- **${longDay(d)}** · ${x.s.name}${x.client ? ' (' + x.client + ')' : ''}: faltan **${x.total - x.covered}** de ${x.total}`));
+    return rows.length ? `Puestos sin cubrir${days.length ? '' : ' (próximos ' + span.length + ' días)'}:\n${rows.join('\n')}` : `No hay puestos sin cubrir ${days.length ? 'ese día' : 'en los próximos ' + span.length + ' días'}. ✅`;
   }
-  const reqs = requests.filter(r => ['pending', 'in_review'].includes(r.status));
-  if (reqs.length) { L.push('', 'PETICIONES DE CLIENTES POR ATENDER:'); for (const r of reqs.slice(0, 20)) L.push(`- ${cn(r.clientId)} · ${r.type} · ${clip(r.title, 70)} · ${String(r.createdAt || '').slice(0, 10)}`); }
-  const inv = invoices.filter(i => i.status === 'issued' && !i.paidAt);
-  if (inv.length) { L.push('', 'FACTURAS EMITIDAS SIN COBRAR: número · cliente · total · vence'); for (const i of inv.slice(0, 30)) L.push(`- ${i.number || ''} · ${cn(i.clientId)} · ${i.total ?? ''} € · ${i.dueDate || ''}${i.dueDate && i.dueDate < today ? ' (VENCIDA)' : ''}`); }
-  const inc = incidents.filter(i => i.status !== 'resolved' && String(i.createdAt) >= addDays(today, -14));
-  if (inc.length) { L.push('', 'INCIDENCIAS ABIERTAS (14 días):'); for (const i of inc.slice(0, 20)) L.push(`- ${String(i.createdAt).slice(0, 10)} · ${wn(i.workerId) || 'general'} · ${i.type} · ${clip(i.ai?.summary || i.description, 90)}`); }
-  L.push('', `CATEGORÍAS: ${tariffs.filter(t => t.active !== false).map(t => t.name).slice(0, 60).join(', ')}`);
+  /* facturas */
+  if (has('factura', 'cobr', 'vencid')) {
+    const inv = D.invoices.filter(i => i.status === 'issued' && !i.paidAt && !i.archived), over = inv.filter(i => i.dueDate && i.dueDate < today);
+    const list = (has('vencid') ? over : inv).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+    if (!list.length) return has('vencid') ? 'No hay facturas vencidas. ✅' : 'No hay facturas emitidas pendientes de cobro. ✅';
+    const tot = list.reduce((n, i) => n + Number(i.total || 0), 0);
+    return `${has('vencid') ? 'Facturas vencidas' : 'Facturas pendientes de cobro'}: **${list.length}** · ${tot.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}\n` + list.slice(0, 30).map(i => `- ${i.number || 'sin número'} · ${cn(i.clientId)} · ${Number(i.total || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })} · vence ${i.dueDate || '—'}${i.dueDate && i.dueDate < today ? ' ⚠️' : ''}`).join('\n');
+  }
+  /* liquidaciones */
+  if (has('liquid', 'certific', 'cerrar servicio', 'por cerrar')) {
+    const pend = D.services.filter(s => !s.archived && s.status !== 'cancelled' && s.settlementStatus !== 'confirmed' && (s.endDate || s.date) < today && D.assignments.some(a => a.serviceId === s.id && liveA(a))).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
+    return pend.length ? `Liquidaciones pendientes: **${pend.length}**\n` + pend.map(s => { const as = D.assignments.filter(a => a.serviceId === s.id && liveA(a)), c = as.filter(a => a.certifiedAt).length, open = as.filter(a => a.checkIn && !a.checkOut).length; return `- ${s.ref || ''} ${s.name} · ${cn(s.clientId)} · ${s.endDate || s.date} · ${c}/${as.length} líneas certificadas${open ? ' · ' + open + ' fichaje' + (open > 1 ? 's' : '') + ' abierto' + (open > 1 ? 's' : '') : ''}`; }).join('\n') : 'No hay liquidaciones pendientes. ✅';
+  }
+  /* incidencias */
+  if (has('incidenc')) {
+    const inc = D.incidents.filter(i => i.status !== 'resolved').sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return inc.length ? `Incidencias abiertas: **${inc.length}**\n` + inc.slice(0, 20).map(i => `- ${String(i.createdAt).slice(0, 10)} · ${D.workers.find(w => w.id === i.workerId)?.name || 'general'} · ${i.ai?.summary || clip(i.description, 90)}${i.ai?.importance === 'high' ? ' ⚠️' : ''}`).join('\n') : 'No hay incidencias abiertas. ✅';
+  }
+  /* peticiones */
+  if (has('peticion', 'solicitud')) {
+    const r = D.requests.filter(x => ['pending', 'in_review'].includes(x.status));
+    return r.length ? `Peticiones por atender: **${r.length}**\n` + r.map(x => `- ${cn(x.clientId)} · ${x.title || x.type} · ${String(x.createdAt || '').slice(0, 10)}`).join('\n') : 'No hay peticiones de clientes pendientes. ✅';
+  }
+  /* sin confirmar */
+  if (has('sin confirmar', 'confirmad', 'pendientes de confirmar')) {
+    const p = D.assignments.filter(a => liveA(a) && a.status === 'pending' && (a.date || '') >= today).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (!p.length) return 'No hay turnos sin confirmar. ✅';
+    const by = new Map(); for (const a of p) { const k = a.date + '|' + a.serviceId; by.set(k, [...(by.get(k) || []), a]); }
+    return `Turnos sin confirmar: **${p.length}**\n` + [...by.entries()].slice(0, 25).map(([k, as]) => `- **${longDay(k.split('|')[0])}** · ${D.services.find(s => s.id === as[0].serviceId)?.name || ''}: ${as.map(a => D.workers.find(w => w.id === a.workerId)?.name || '?').join(', ')}`).join('\n');
+  }
+  /* un día concreto sin más: resumen del día */
+  if (days.length && q.replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).length <= 4) return days.map(d => dayText(dayFacts(D, d)).replace(/^📅 (.*)$/m, '**$1**')).join('\n\n');
+  return null;
+}
+export async function officeContext(R, now = new Date(), question = '') {
+  const today = madridToday(now), D = await officeData(R), cn = id => D.clients.find(c => c.id === id)?.name || '';
+  const L = [`HOY ES ${longDay(today).toUpperCase()} DE ${today.slice(0, 4)} (${today}).`];
+  const asked = parseDays(question, today);
+  if (asked.length) { L.push('', '=== DÍAS POR LOS QUE PREGUNTA ==='); for (const d of asked) L.push(dayText(dayFacts(D, d))); }
+  L.push('', '=== PRÓXIMOS 10 DÍAS ==='); for (let i = 0; i < 10; i++) L.push(dayText(dayFacts(D, addDays(today, i))));
+  const svc = D.services.filter(s => !s.archived && s.status !== 'cancelled' && (s.endDate || s.date) >= addDays(today, -14) && s.date <= addDays(today, 30)).sort((a, b) => a.date.localeCompare(b.date));
+  L.push('', '=== SERVICIOS (últimas 2 semanas y próximo mes) ===');
+  for (const s of svc.slice(0, 50)) L.push(`- ${s.ref || ''} ${s.name} · cliente ${cn(s.clientId) || '—'} · del ${s.date} al ${s.endDate || s.date} · ${s.venue || ''} · ${s.settlementStatus === 'confirmed' ? 'certificado' : (s.endDate || s.date) < today ? 'POR LIQUIDAR' : 'próximo'}`);
+  const ym = today.slice(0, 7);
+  L.push('', '=== TRABAJADORES (turnos este mes · categorías) ===');
+  for (const w of D.workers.filter(activeW).slice(0, 300)) L.push(`- ${w.name}: ${D.assignments.filter(a => liveA(a) && a.workerId === w.id && (a.date || '').startsWith(ym)).length} turnos · ${(w.categories || []).slice(0, 5).join(', ') || 'sin categoría'} · ${w.contractType || 'eventual'}`);
+  const inv = D.invoices.filter(i => i.status === 'issued' && !i.paidAt);
+  if (inv.length) { L.push('', '=== FACTURAS SIN COBRAR ==='); for (const i of inv.slice(0, 30)) L.push(`- ${i.number || ''} · ${cn(i.clientId)} · ${i.total ?? ''} € · vence ${i.dueDate || '—'}${i.dueDate && i.dueDate < today ? ' (VENCIDA)' : ''}`); }
+  const reqs = D.requests.filter(r => ['pending', 'in_review'].includes(r.status));
+  if (reqs.length) { L.push('', '=== PETICIONES DE CLIENTES ==='); for (const r of reqs.slice(0, 20)) L.push(`- ${cn(r.clientId)} · ${r.title || r.type} · ${String(r.createdAt || '').slice(0, 10)}`); }
+  const inc = D.incidents.filter(i => i.status !== 'resolved' && String(i.createdAt) >= addDays(today, -14));
+  if (inc.length) { L.push('', '=== INCIDENCIAS ABIERTAS ==='); for (const i of inc.slice(0, 20)) L.push(`- ${String(i.createdAt).slice(0, 10)} · ${D.workers.find(w => w.id === i.workerId)?.name || 'general'} · ${clip(i.ai?.summary || i.description, 90)}`); }
   return L.join('\n').slice(0, 60000);
 }
 export async function officeAnswer(env, ctx, history, question, fetchImpl) {
-  const system = OFFICE + `\nEres el asistente de la oficina dentro de NOVA Office. Respondes preguntas sobre servicios, trabajadores, disponibilidad, peticiones, facturas e incidencias usando SOLO los datos de abajo. Sé directo: listas cortas, nombres y cifras. Si algo no está en los datos, dilo. No inventes. Si te piden hacer algo (asignar, enviar), explica dónde hacerlo en NOVA Office.\n\nDATOS:\n${ctx}`;
-  const msgs = [...history.slice(-8).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: clip(m.content, 1500) })), { role: 'user', content: clip(question, 1500) }];
+  const system = OFFICE + `\nEres el asistente de la oficina dentro de NOVA Office. Contestas con los DATOS de abajo, que son reales y están completos.\nREGLAS: contesta en 1–6 líneas, directo, con nombres y cifras. Usa listas con «- ». NUNCA digas que no tienes acceso ni recomiendes consultar otra pantalla si el dato está abajo. Si de verdad falta, dilo en una frase. No inventes nada. No expliques cómo están organizados los datos.\n\nDATOS:\n${ctx}`;
+  const msgs = [...history.slice(-6).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: clip(m.content, 1200) })), { role: 'user', content: clip(question, 1500) }];
   const p = aiProvider(env); if (!p) return 'La IA no está configurada.';
-  if (p === 'claude') { const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: env.NOVA_AI_MODEL || 'claude-haiku-5-5', max_tokens: 800, system, messages: msgs }) }); if (!r.ok) throw new Error('IA ' + r.status); const d = await r.json(); return (d.content || []).map(c => c.text || '').join('').trim(); }
-  const input = { messages: [{ role: 'system', content: system.slice(0, 45000) }, ...msgs], max_tokens: 800, temperature: 0.2 };
-  let d; try { d = await env.AI.run(env.NOVA_AI_MODEL || WF, input); } catch { d = await env.AI.run(WF_SMALL, { ...input, messages: [{ role: 'system', content: system.slice(0, 20000) }, ...msgs] }); }
+  if (p === 'claude') { const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: env.NOVA_AI_MODEL || 'claude-haiku-5-5', max_tokens: 700, system, messages: msgs }) }); if (!r.ok) throw new Error('IA ' + r.status); const d = await r.json(); return (d.content || []).map(c => c.text || '').join('').trim(); }
+  const input = { messages: [{ role: 'system', content: system.slice(0, 40000) }, ...msgs], max_tokens: 600, temperature: 0.1 };
+  let d; try { d = await env.AI.run(env.NOVA_AI_MODEL || WF, input); } catch { d = await env.AI.run(WF_SMALL, { ...input, messages: [{ role: 'system', content: system.slice(0, 18000) }, ...msgs] }); }
   return String(d?.response ?? '').trim();
 }

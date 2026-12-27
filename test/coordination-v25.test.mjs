@@ -579,3 +579,17 @@ test('v156 · Gestoría sets the fixed staff monthly target; default 1400',async
  assert.equal((await f.call('state',null,f.g)).body.fixedMonthlyTarget,1500);
  assert.equal((await f.call('state',null,f.c)).body.fixedMonthlyTarget,undefined,'workers never see it');
 });
+
+test('v211 · certificar siempre (aunque el fichaje siga abierto) y el servicio pasa solo a certificadas',async()=>{
+ const f=await setup();
+ const s=await f.save('services',{name:'Cert',clientId:f.svc.clientId,venue:'X',date:'2026-01-07',endDate:'2026-01-07',start:'08:00',end:'16:00',required:2});
+ const a1=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:'2026-01-07',endDate:'2026-01-07',start:'08:00',end:'16:00',costRate:10,chargeRate:20});
+ const ci=await f.call('clock',{id:a1.id,revision:a1.revision,action:'in'},f.g);assert.equal(ci.status,200,JSON.stringify(ci.body));
+ let r=await f.call('line-certify',{ids:[a1.id]},f.g);assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.equal(r.body.records[0].autoCheckOut,true);assert.ok(r.body.records[0].checkOut);assert.deepEqual(r.body.settled,[s.id]);
+ const sv=(await f.call('state',null,f.g)).body.services.find(z=>z.id===s.id);assert.equal(sv.settlementStatus,'confirmed');
+});
+test('v211 · un turno no puede tener más de 12 h de trabajo',async()=>{
+ const {checkShift}=await import('../src/office.mjs');
+ assert.throws(()=>checkShift('06:00','20:00',1),/12 h/);assert.equal(checkShift('06:00','19:00',1),12);assert.equal(checkShift('22:00','06:00',0),8);assert.throws(()=>checkShift('08:00','10:00',2));
+});

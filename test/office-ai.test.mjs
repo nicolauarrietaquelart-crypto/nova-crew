@@ -40,7 +40,18 @@ test('v210 · texto de un PowerPoint y test generado con IA a partir de él', as
 test('v210 · NOVA IA oficina: el contexto incluye servicios con huecos, facturas vencidas y peticiones', async()=>{
  const {officeContext,officeAnswer}=await import('../src/office-ai.mjs');
  const ctx=await officeContext(R,new Date(T+'T10:00:00Z'));
- assert.match(ctx,/CONCIERTO · LIVE · 2026-12-27/);assert.match(ctx,/1\/2/);assert.match(ctx,/PETICIONES[\s\S]*Feria/);assert.match(ctx,/FACTURAS[\s\S]*VENCIDA/);assert.match(ctx,/LAURA/);
+ assert.match(ctx,/CONCIERTO \(LIVE\) · 1\/2 cubiertos · faltan 1/);assert.match(ctx,/PETICIONES[\s\S]*Feria/);assert.match(ctx,/FACTURAS[\s\S]*VENCIDA/);assert.match(ctx,/LAURA/);
  let sys;const env={AI:{run:async(m,i)=>{sys=i.messages[0].content;return {response:'El CONCIERTO tiene 1 hueco.'};}}};
- assert.equal(await officeAnswer(env,ctx,[],'¿huecos?',null),'El CONCIERTO tiene 1 hueco.');assert.match(sys,/SOLO los datos/);
+ assert.equal(await officeAnswer(env,ctx,[],'¿huecos?',null),'El CONCIERTO tiene 1 hueco.');assert.match(sys,/NUNCA digas que no tienes acceso/);
+});
+test('v211 · NOVA IA oficina contesta sola lo habitual: fechas, disponibilidad, huecos, facturas', async()=>{
+ const {parseDays,officeQuick}=await import('../src/office-ai.mjs');
+ assert.deepEqual(parseDays('SABADO 2',T),['2027-01-02']);assert.deepEqual(parseDays('quién está disponible mañana',T),['2026-12-28']);
+ assert.deepEqual(parseDays('el 2 de enero',T),['2027-01-02']);assert.deepEqual(parseDays('el sábado',T),['2027-01-02']);assert.deepEqual(parseDays('hoy',T),[T]);
+ const d2=structuredClone(data);d2.workers=[{id:'w1',name:'LAURA'},{id:'w2',name:'PEP'},{id:'w3',name:'ANA'}];d2.availability=[{workerId:'w2',date:'2027-01-02',status:'available'},{workerId:'w3',date:'2027-01-02',status:'unavailable'}];
+ const R2=async k=>structuredClone(d2[k]||[]),now=new Date(T+'T20:00:00Z');
+ const a=await officeQuick(R2,'¿Quién está disponible el sábado 2?',now);assert.match(a,/sábado 2 de enero/);assert.match(a,/- PEP/);assert.doesNotMatch(a,/ANA\n/);
+ assert.match(await officeQuick(R2,'¿Qué servicios tienen huecos?',now),/CONCIERTO.*faltan \*\*1\*\*/);
+ assert.match(await officeQuick(R2,'facturas vencidas',now),/F-1/);
+ assert.equal(await officeQuick(R2,'redacta un correo para el cliente',now),null);
 });

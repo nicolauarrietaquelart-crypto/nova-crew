@@ -3,7 +3,7 @@ import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {aiIncidents,aiProvider} from './incident-ai.mjs';
 import {assistantAnswer} from './assistant.mjs';
-import {dailyFacts,dailySummary,workerFacts,workerReport,teamExplain,settlementCheck,quoteDraft,writeMessage,madridToday,pptxText,courseQuestions,officeContext,officeAnswer} from './office-ai.mjs';
+import {dailyFacts,dailySummary,workerFacts,workerReport,teamExplain,settlementCheck,quoteDraft,writeMessage,madridToday,pptxText,courseQuestions,officeContext,officeAnswer,officeQuick} from './office-ai.mjs';
 import {DEFAULT_COURSE,DEFAULT_COURSE_ID,coursesFor,assignedTo,unlockCategories,KINDS,normalizeQuestions,grade,storePart,fileKind,CONTENT_TYPE,PART,MAX_COURSE_FILE} from './training.mjs';
 import {createClientArea} from './client-area.mjs';
 import {vapidKeys,saveSubscription,removeSubscription,deliver,watchDb,notesFrom,listSubscriptions,urgentReminders,URGENT_EVERY,retryPending,shiftReminders} from './push.mjs';
@@ -438,6 +438,7 @@ async function saveEntity(db,actor,kind,b){
     if(b.coordinatorId){const coordinator=await record(db,'users',b.coordinatorId);if(!coordinator.active||coordinator.role!=='worker'||!coordinator.workerId)fail('El coordinador debe ser un trabajador activo, no un gestor de oficina.');}
     const assigned=(await rows(db,'assignments')).some(a=>a.orderLineId===old?.id&&!a.archived&&a.status!=='rejected');
     if(assigned&&['categoryId','date','endDate','start','end'].some(k=>String(b[k]??old[k])!==String(old[k])))fail('Esta plaza ya está asignada: modifica primero el turno del trabajador.',409);
+    checkShift(start,end,number(b.pause??0,0,24));
     data={serviceId:service.id,categoryId:tariff.id,role:text(b.role)||tariff.name,serviceType:text(b.serviceType)||'Montaje',team:text(b.team),placeId:text(b.placeId),coordinatorId:text(b.coordinatorId),date:startDate,endDate,start,end,pause:number(b.pause??0,0,24),diets:b.diets===true||b.diets==='true'||b.diets==='1'||Number(b.dietCount||0)>0||(b.diets==null&&b.dietCount==null&&!!old?.diets),dietCount:b.dietCount!=null&&b.dietCount!==''?number(b.dietCount,0,3):(old?.dietCount??((b.diets===true||b.diets==='true')?1:0)),notes:text(b.notes,1500),status:b.status==='cancelled'?'cancelled':'open'};
    }
    if(kind==='clients'){const f={legalName:text(b.legalName||b.name,200),street:text(b.street,250),postalCode:text(b.postalCode,12),city:text(b.city,80),province:text(b.province,80),country:text(b.country,80)||'España',billingEmail:text(b.billingEmail,200)};
@@ -681,6 +682,23 @@ async function serviceCreateCore(db,actor,b){
       }
       return {record:service,positions,assigned,places:createdPlaces,days,blocks:createdBlocks,fromQuote};
 }
+async function confirmSettlement(db,actor,s){
+     const aa=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&!a.archived);
+     if(!aa.length)fail('No hay personal para liquidar.');
+     for(const a of aa)if(a.checkIn&&!a.checkOut&&!a.noShow){let d=a.endDate||a.date;if(d===a.date&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);let out=madridISO(d,a.end);if(out<a.checkIn)out=a.checkIn;a.checkOut=out;a.autoCheckOut=true;}
+     /* v105 · puestos que siguen como RESERVA al liquidar: HAND A y 3 horas (trabajador y cliente). */
+     {const lines=new Map((await rows(db,'orderLines')).filter(l=>l.serviceId===s.id).map(l=>[l.id,l]));
+      for(const a of aa){const ln=lines.get(a.orderLineId);if(!ln?.reserve||a.noShow)continue;const u=a.rateUnit==='day'?1:3;Object.assign(a,{reserveApplied:true,hours:3,actualHours:3,workerHours:3,workerUnits:u,clientHours:3,billableHours:3,clientUnits:u});}}
+     const plus=await coordPlusIds(db);for(const a of aa)a.coordPlusRate=plus.has(a.id)?COORD_PLUS:0;
+     const stamp=now(),cost=money(aa.reduce((n,a)=>n+(a.workerUnits??a.workerHours??a.hours)*a.costRate+dietPay(a)+coordPay(a)+regPay(a),0)),revenue=money(aa.reduce((n,a)=>n+(a.clientUnits??a.billableHours??a.hours)*a.chargeRate+dietCharge(a),0));
+     for(const a of aa)await db.put(key('assignments',a.id),{...a,settlementStatus:'confirmed',settledAt:stamp,revision:a.revision+1,updatedAt:stamp});
+     await db.put(key('services',s.id),{...s,status:'completed',settlementStatus:'confirmed',settledAt:stamp,settlementCost:cost,settlementRevenue:revenue,...(s.closedBy?{}:{closedBy:actor.id,closedByName:actor.name}),revision:s.revision+1,updatedAt:stamp});
+     await audit(db,actor,'settlement-confirm','services',s.id);return {cost,revenue,margin:money(revenue-cost)};
+}
+/* v211 · horas de trabajo de un turno (sin pausa) y tope de 12 h */
+const SHIFT_MAX_H=12,DIET_MIN_H=7;
+function workHours(start,end,pause){const m=t=>Number(String(t).slice(0,2))*60+Number(String(t).slice(3,5));const a=m(start),z=m(end);return ((z<=a?z+1440:z)-a)/60-Number(pause||0);}
+export function checkShift(start,end,pause){const h=workHours(start,end,pause);if(h>SHIFT_MAX_H)fail(`Un turno no puede tener más de ${SHIFT_MAX_H} h de trabajo (${start}–${end}${Number(pause)?', pausa '+pause+' h':''} son ${Math.round(h*100)/100} h).`);if(h<=0)fail('La pausa no puede ser igual o mayor que el turno.');return h;}
 export function createOfficeApi(storage,env={},ctx=null){
  globalThis.__novaEnv=env;
  /* v87 · avisos push: se envían después de guardar, sin bloquear la respuesta cuando es posible. */
@@ -849,9 +867,9 @@ export function createOfficeApi(storage,env={},ctx=null){
   }
   /* v207 · IA para la oficina: resumen diario, informe de trabajador, equipo, liquidación, presupuesto y mensajes (solo Gestoría) */
   if(op.startsWith('ai-')&&['ai-daily','ai-worker-report','ai-team-explain','ai-settlement-check','ai-quote-draft','ai-write','ai-course-questions','ai-office-assistant'].includes(op)){
-   managerOnly(actor);await rate('ai/'+actor.id,150);const ro=readOnce(storage),R=kind=>kind==='tariffs'?tariffCatalog(ro):rows(ro,kind),F=env.__aiFetch||globalThis.fetch;
-   if(op==='ai-daily'){const day=madridToday(),K='office/ai/daily2/'+day,cached=await storage.get(K);if(cached&&!b.refresh)return reply({ok:true,...cached});
-    const facts=await dailyFacts(R,day),text=await dailySummary(env,facts,F),v={day,facts,text,at:now(),ai:aiProvider(env)||''};await storage.put(K,v);return reply({ok:true,...v});}
+   managerOnly(actor);if(op!=='ai-daily')await rate('ai/'+actor.id,150);const ro=readOnce(storage),R=kind=>kind==='tariffs'?tariffCatalog(ro):rows(ro,kind),F=env.__aiFetch||globalThis.fetch;
+   /* v211 · «Pendiente hoy» se calcula en cada consulta: lo que ya está hecho desaparece solo */
+   if(op==='ai-daily'){const day=madridToday(),facts=await dailyFacts(R,day),text=await dailySummary(env,facts,F);return reply({ok:true,day,facts,text,at:now(),ai:aiProvider(env)||''});}
    if(op==='ai-worker-report'){const id=required(b.workerId,'el trabajador'),K='office/ai/worker/'+id,cached=await storage.get(K);if(cached&&!b.refresh&&Date.now()-Date.parse(cached.at)<864e5)return reply({ok:true,...cached});
     const facts=await workerFacts(R,id);if(!facts)fail('Trabajador no encontrado.',404);const r=await workerReport(env,facts,F),v={...r,facts,at:now()};await storage.put(K,v);return reply({ok:true,...v});}
    if(op==='ai-team-explain')return reply({ok:true,...await teamExplain(env,R,required(b.serviceId,'el servicio'),(Array.isArray(b.workerIds)?b.workerIds:[]).map(String),F)});
@@ -869,7 +887,8 @@ export function createOfficeApi(storage,env={},ctx=null){
     if(b.load)return reply({ok:true,messages:conv.messages.slice(-30),ai:aiProvider(env)||''});
     if(b.reset){await storage.put(K,{messages:[]});return reply({ok:true,messages:[]});}
     const q=required(text(b.message,1500),'la pregunta');let answer='';
-    try{answer=await officeAnswer(env,await officeContext(R),conv.messages,q,F);}catch(e){console.error('NOVA IA oficina',e?.message);}
+    try{answer=await officeQuick(R,q)||'';}catch(e){console.error('NOVA IA rápida',e?.message);}
+    if(!answer)try{answer=await officeAnswer(env,await officeContext(R,new Date(),q),conv.messages,q,F);}catch(e){console.error('NOVA IA oficina',e?.message);}
     if(!answer)answer='Ahora mismo no puedo responder. Prueba en un momento.';
     const at=now(),messages=[...conv.messages,{role:'user',content:q,at},{role:'assistant',content:answer.slice(0,5000),at:now()}].slice(-30);
     await storage.put(K,{messages,updatedAt:at});return reply({ok:true,answer,messages});}
@@ -1282,7 +1301,7 @@ export function createOfficeApi(storage,env={},ctx=null){
      const categoryId=text(b.categoryId)||l.categoryId,catChanged=categoryId!==l.categoryId;
      let tariff=null;if(catChanged){tariff=await tariffLookup(db,categoryId);if(!tariff||tariff.active===false)fail('Categoría no disponible.');if(service.tariffSchedule&&(tariff.schedule||'Tarifa estándar 2026')!==service.tariffSchedule)fail('Esta categoría no pertenece a la tarifa del servicio.',409);}
      /* v193 · si el fin es anterior al inicio, el puesto acaba al día siguiente (turno nocturno) */
-     if(end===start)fail('El fin debe ser distinto del inicio.');
+     if(end===start)fail('El fin debe ser distinto del inicio.');checkShift(start,end,pause);
      const lEnd=end<start?new Date(Date.parse(l.date+'T12:00:00Z')+86400000).toISOString().slice(0,10):l.date;
      const nl={...l,start,end,endDate:lEnd,pause,diets,...(catChanged?{categoryId:tariff.id,role:String(tariff.name||'').toLocaleUpperCase('es-ES')}:{}),revision:l.revision+1,updatedAt:now(),updatedBy:actor.id};
      await db.put(key('orderLines',l.id),nl);
@@ -2157,27 +2176,23 @@ export function createOfficeApi(storage,env={},ctx=null){
      managerOnly(actor);const ids=Array.isArray(b.ids)?b.ids.map(String):[];if(!ids.length||ids.length>300)fail('Selecciona entre 1 y 300 líneas.');
      const on=b.certified!==false,stamp=now(),out=[];
      for(const id of ids){const a=await record(db,'assignments',id);if(a.archived)continue;
-      if(on&&!a.certifiedAt&&a.checkIn&&!a.checkOut&&!a.noShow)fail('Hay una línea con el fichaje abierto: ciérralo antes de certificarla.',409);
       if(on===Boolean(a.certifiedAt))continue;
-      const v={...a,certifiedAt:on?stamp:'',certifiedBy:on?actor.id:'',revision:a.revision+1,updatedAt:stamp};await db.put(key('assignments',a.id),v);out.push(v);
+      /* v211 · se puede certificar siempre: si el fichaje sigue abierto, se cierra a la hora prevista de fin (marcado como salida automática) */
+      let auto={};if(on&&a.checkIn&&!a.checkOut&&!a.noShow){let d=a.endDate||a.date;if(d===a.date&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);let o=madridISO(d,a.end);if(o<a.checkIn)o=a.checkIn;auto={checkOut:o,autoCheckOut:true};}
+      const v={...a,...auto,certifiedAt:on?stamp:'',certifiedBy:on?actor.id:'',revision:a.revision+1,updatedAt:stamp};await db.put(key('assignments',a.id),v);out.push(v);
       await audit(db,actor,on?'line-certify':'line-uncertify','assignments',a.id);}
-     return {records:out};
+     /* v211 · cuando todas las líneas de un servicio están certificadas, el servicio pasa solo a «Certificadas» */
+     const moved=[];if(on)for(const sid of new Set(out.map(a=>a.serviceId))){const sv=await db.get(key('services',sid));if(!sv||sv.archived||sv.status==='cancelled'||sv.settlementStatus==='confirmed')continue;
+      const live=(await rows(db,'assignments')).filter(a=>a.serviceId===sid&&!a.archived&&(a.status!=='rejected'||a.noShowChargeApproved));
+      if(live.length&&live.every(a=>a.certifiedAt)){await confirmSettlement(db,actor,sv);moved.push(sid);}}
+     return {records:out,settled:moved};
    }
    if(op==='settlement-confirm'){
      managerOnly(actor);const s=await record(db,'services',b.serviceId);revision(s,b);
      /* v74 · La gestoría puede liquidar aunque el coordinador no haya cerrado el día ni el servicio esté marcado como finalizado. */
      if(s.status==='cancelled'||s.settlementStatus==='confirmed')fail('El servicio está cancelado o ya liquidado.',409);
-     const aa=(await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&!a.archived);
-     if(!aa.length)fail('No hay personal para liquidar.');
-     for(const a of aa)if(a.checkIn&&!a.checkOut&&!a.noShow){let d=a.endDate||a.date;if(d===a.date&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);let out=madridISO(d,a.end);if(out<a.checkIn)out=a.checkIn;a.checkOut=out;a.autoCheckOut=true;}
-     /* v105 · puestos que siguen como RESERVA al liquidar: HAND A y 3 horas (trabajador y cliente). */
-     {const lines=new Map((await rows(db,'orderLines')).filter(l=>l.serviceId===s.id).map(l=>[l.id,l]));
-      for(const a of aa){const ln=lines.get(a.orderLineId);if(!ln?.reserve||a.noShow)continue;const u=a.rateUnit==='day'?1:3;Object.assign(a,{reserveApplied:true,hours:3,actualHours:3,workerHours:3,workerUnits:u,clientHours:3,billableHours:3,clientUnits:u});}}
-     const plus=await coordPlusIds(db);for(const a of aa)a.coordPlusRate=plus.has(a.id)?COORD_PLUS:0;
-     const stamp=now(),cost=money(aa.reduce((n,a)=>n+(a.workerUnits??a.workerHours??a.hours)*a.costRate+dietPay(a)+coordPay(a)+regPay(a),0)),revenue=money(aa.reduce((n,a)=>n+(a.clientUnits??a.billableHours??a.hours)*a.chargeRate+dietCharge(a),0));
-     for(const a of aa)await db.put(key('assignments',a.id),{...a,settlementStatus:'confirmed',settledAt:stamp,revision:a.revision+1,updatedAt:stamp});
-     await db.put(key('services',s.id),{...s,status:'completed',settlementStatus:'confirmed',settledAt:stamp,settlementCost:cost,settlementRevenue:revenue,...(s.closedBy?{}:{closedBy:actor.id,closedByName:actor.name}),revision:s.revision+1,updatedAt:stamp});
-     await audit(db,actor,'settlement-confirm','services',s.id);return {cost,revenue,margin:money(revenue-cost)};
+     return await confirmSettlement(db,actor,s);
+
     }
     if(op==='quote-from-order'){
      managerOnly(actor);const service=await record(db,'services',b.serviceId);
