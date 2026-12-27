@@ -207,7 +207,7 @@ export function createCrewBridge(h){
     /* v214 · las horas que marca el Crew Head en Crew Control son las horas del turno */
     if(actual!==(a.actualHours??null)){
      const minimum=Number(a.minimumHours||0),workerHours=a.noShow?0:Math.max(minimum,actual??Number(a.hours||0));
-     Object.assign(a,{actualHours:actual,coordHours:actual,workerHours,workerUnits:a.rateUnit==='day'?(a.noShow?0:1):workerHours});
+     Object.assign(a,{actualHours:actual,workerHours,workerUnits:a.rateUnit==='day'?(a.noShow?0:1):workerHours});
      changed=true;events.push('shift');
     }
    }
