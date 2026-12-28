@@ -28,15 +28,18 @@ const navPaths={
 const navIcon=k=>'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(navPaths[k]||navPaths.dashboard)+'"/></svg>';
 
 let state={},page='dashboard',month=today().slice(0,7),isLoading=false;
+let stTag='',stText='';
 async function api(op,body){if(body&&window.__waReplyNext&&/^(message-send|group-message-send|client-message|client-message-reply)$/.test(op)){body={...body,replyTo:window.__waReplyNext};window.__waReplyNext='';}
  /* v175 · sin conexión: error claro al momento; con conexión débil no se queda colgado (tiempo máximo). */
  if(body&&navigator.onLine===false)throw Object.assign(Error('Sin conexión: esta acción necesita internet. Vuelve a intentarlo cuando tengas cobertura.'),{offline:true});
  const ctl=window.AbortController?new AbortController():null,tmo=ctl?setTimeout(()=>ctl.abort(),body?30000:20000):0;let r;
- try{r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json','x-nova-mode':'worker'}:{'x-nova-mode':'worker'},body:body?JSON.stringify(body):undefined,signal:ctl?.signal});}
+ try{r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json','x-nova-mode':'worker'}:{'x-nova-mode':'worker',...(op==='state'&&stTag?{'x-state-tag':stTag}:{})},body:body?JSON.stringify(body):undefined,signal:ctl?.signal});}
  catch(e){throw Object.assign(Error(body?'Sin conexión o conexión muy lenta: no se ha podido enviar. Vuelve a intentarlo.':'Sin conexión.'),{offline:true});}
  finally{clearTimeout(tmo);}
  let d;try{d=await r.json()}catch{throw Error('Respuesta inválida del servidor.')}
  if(!r.ok)throw Object.assign(Error(d.error||'No se ha podido completar la operación.'),{status:r.status});
+ /* v221 · si no ha cambiado nada, se reutiliza la última copia (no se descarga otra vez) */
+ if(op==='state'&&!body){if(d.same&&stText){try{return JSON.parse(stText);}catch{}}else if(d.stateTag){stTag=d.stateTag;try{stText=JSON.stringify(d);}catch{stText='';}}}
  return d;
 }
 function placeForAssignment(a){return (state.servicePlaces||[]).find(p=>p.id===a?.placeId&&!p.archived)||null}
@@ -1704,7 +1707,7 @@ function canAutoRefresh(){const f=document.activeElement;if(page==='messages'&&s
    Ahora se pregunta primero si algo ha cambiado (respuesta de unos bytes) y solo entonces se recarga. */
 let lastRev=null,revAt=0;
 async function revChanged(){try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return false;const d=await r.json();revAt=Date.now();if(lastRev===null){lastRev=d.rev;return false;}if(d.rev===lastRev)return false;lastRev=d.rev;return true;}catch{return false}}
-setInterval(async()=>{if(!state.user||isLoading)return;if(document.hidden&&Date.now()-revAt<60000)return;if(!(await revChanged()))return;
+setInterval(async()=>{if(!state.user||isLoading)return;if((document.hidden||slowNet())&&Date.now()-revAt<60000)return;if(!(await revChanged()))return;
  if(canAutoRefresh()){NovaQuiet.when(()=>canAutoRefresh()?load():null)}else if(document.hidden){api('state').then(st=>{if(st?.user?.role==='worker'){state=st;empNotifyTick();}}).catch(()=>{})}},20000);
 setInterval(()=>{try{empNotifyTick()}catch{}},60000);
 setInterval(async()=>{if(page==='coordination'&&coordKey&&canAutoRefresh()&&!document.querySelector('.nqr')&&!isLoading&&await revChanged()){NovaQuiet.when(()=>canAutoRefresh()?load():null)}},8000);
@@ -1713,7 +1716,9 @@ window.addEventListener('online',()=>{if(state.user)load()});
 window.addEventListener('popstate',()=>{const m=location.hash.match(/^#\/servicio\/(.+)$/);if(m&&myAssignments().some(a=>a.id===decodeURIComponent(m[1]))){serviceDetailId=decodeURIComponent(m[1]);page='service';}else if(page==='service')page=servicePrev||'services';render();});
 load();
 /* v33 tiempo real */
-(()=>{let rev=null,pending=false,lastHidden=0;setInterval(async()=>{if(!state.user||pending)return;if(document.hidden){if(Date.now()-lastHidden<30000)return;lastHidden=Date.now();}try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json();if(rev===null){rev=d.rev;return;}if(d.rev!==rev&&$('#clock-qr')&&qrWatch&&!isLoading){rev=d.rev;pending=true;try{await load();await checkQrAccepted();}finally{pending=false;}return;}if(d.rev!==rev&&page==='messages'&&$('#emp-chat')&&!isLoading&&!$('#employee-modal').open){rev=d.rev;pending=true;try{state=await api('state');empChatRefresh();}finally{pending=false;}return;}if(d.rev===rev||!canAutoRefresh()||document.querySelector('.nqr'))return;if(!NovaQuiet.idle())return;pending=true;rev=d.rev;try{await NovaQuiet.run(load);}finally{pending=false;}}catch{}},3000);})();
+/* v221 · datos móviles: solo se consulta cada 3 s con el QR o un chat abiertos; si no, cada 15 s (30 s con datos móviles o ahorro de datos) */
+const slowNet=()=>{const c=navigator.connection;return !!c&&(c.saveData||c.type==='cellular'||/(^|-)2g|3g/.test(c.effectiveType||''));};
+(()=>{let rev=null,pending=false,lastHidden=0,lastTick=0;setInterval(async()=>{if(!state.user||pending)return;if(document.hidden){if(Date.now()-lastHidden<30000)return;lastHidden=Date.now();}{const fast=($('#clock-qr')&&qrWatch)||(page==='messages'&&$('#emp-chat'))||page==='coordination';if(!fast&&Date.now()-lastTick<(slowNet()?30000:15000))return;lastTick=Date.now();}try{const r=await fetch('/api/office/rev',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const d=await r.json();if(rev===null){rev=d.rev;return;}if(d.rev!==rev&&$('#clock-qr')&&qrWatch&&!isLoading){rev=d.rev;pending=true;try{await load();await checkQrAccepted();}finally{pending=false;}return;}if(d.rev!==rev&&page==='messages'&&$('#emp-chat')&&!isLoading&&!$('#employee-modal').open){rev=d.rev;pending=true;try{state=await api('state');empChatRefresh();}finally{pending=false;}return;}if(d.rev===rev||!canAutoRefresh()||document.querySelector('.nqr'))return;if(!NovaQuiet.idle())return;pending=true;rev=d.rev;try{await NovaQuiet.run(load);}finally{pending=false;}}catch{}},3000);})();
 /* v97 · aviso de mensaje pulsado con NOVA Crew ya abierta → ir a ese chat. */
 window.addEventListener('nova-open-chat',()=>{if(state.user)load();});
 window.addEventListener('nova-go',()=>{if(state.user)load();});

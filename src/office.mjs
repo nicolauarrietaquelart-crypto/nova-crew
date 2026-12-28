@@ -959,7 +959,10 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='rev')return reply({ok:true,role:actor.role,user:actor.id,rev:Number(await storage.get('office/meta/rev')||0)});
    const ro=op==='state'?readOnce(storage):storage;
    if(op==='state'&&actor.role==='manager'&&storage.getAlarm){try{if(!(await storage.getAlarm())&&[...(await ro.list({prefix:'office/offers/'})).values()].some(o=>o.status==='open')||[...(await ro.list({prefix:'office/assignments/'})).values()].some(a=>a.status==='pending'&&!a.archived))await storage.setAlarm(Date.now()+5000);}catch{}}
-   if(op==='state')return reply(await view(ro,actor));
+   /* v221 · datos móviles: si los datos de este usuario no han cambiado, se responde «igual» (unos bytes) en vez de volver a mandar todo */
+   if(op==='state'){const v=await view(ro,actor),txt=JSON.stringify(v);let tag='';try{const h=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(txt));tag=[...new Uint8Array(h)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('');}catch{}
+    if(tag&&req.headers.get('x-state-tag')===tag)return reply({ok:true,same:true,stateTag:tag});
+    return new Response(tag&&txt.endsWith('}')?txt.slice(0,-1)+',"stateTag":"'+tag+'"}':txt,{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});}
    if(op==='employee-photo'){
      const workerId=text(url.searchParams.get('workerId')||actor.workerId);
      if(actor.role!=='manager'&&workerId!==actor.workerId)fail('No puedes consultar fotos de otros trabajadores.',403);

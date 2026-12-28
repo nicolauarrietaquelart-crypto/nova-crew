@@ -662,3 +662,11 @@ test('v219 · incidencia del trabajador con varios archivos (fotos o PDF)',async
  const me=(await f.call('state',null,f.h)).body;assert.deepEqual(me.myIncidents[0].fileIds,ids);
  assert.equal((await f.call('worker-incident',{scope:'general',description:'x',fileIds:['nope']},f.h)).status,400);
 });
+test('v221 · datos móviles: si el estado no ha cambiado, el servidor responde «igual» sin volver a mandar todo',async()=>{
+ const f=await setup();
+ const get=async tag=>{const r=await f.api(new Request('https://nova.test/api/office/state',{headers:{origin:'https://nova.test',cookie:f.h,...(tag?{'x-state-tag':tag}:{})}}));return {len:Number((await r.clone().text()).length),d:await r.json()};};
+ const a=await get();assert.ok(a.d.stateTag);assert.ok(a.d.assignments);
+ const b=await get(a.d.stateTag);assert.equal(b.d.same,true);assert.ok(b.len<100,'respuesta mínima: '+b.len);
+ await f.call('worker-incident',{scope:'general',description:'algo'},f.h);
+ const c=await get(a.d.stateTag);assert.ok(!c.d.same,'si cambia algo, vuelve el estado completo');assert.notEqual(c.d.stateTag,a.d.stateTag);
+});

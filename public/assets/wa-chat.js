@@ -146,6 +146,9 @@
    vvFn=()=>{if(!document.body.contains(screen)||!mq.matches){screen.style.height='';screen.style.top='';screen.style.bottom='';return;}const kb=window.innerHeight-visualViewport.height>120;screen.classList.toggle('wa-kb',kb);if(kb){/* v191 · iPhone desplaza la página al abrir el teclado: se deshace para que la cabecera del chat siga visible */if(window.scrollY||document.documentElement.scrollTop){window.scrollTo(0,0);}screen.style.height=visualViewport.height+'px';screen.style.top=visualViewport.offsetTop+'px';screen.style.bottom='auto';toBottom();}else{screen.style.height='';screen.style.top='';screen.style.bottom='';}};
    visualViewport.addEventListener('resize',vvFn);visualViewport.addEventListener('scroll',vvFn);vvFn();if(ta){ta.addEventListener('focus',()=>{[60,250,500,800].forEach(ms=>setTimeout(()=>vvFn&&vvFn(),ms));});ta.addEventListener('blur',()=>setTimeout(()=>vvFn&&vvFn(),300));}
   }
+  /* v221 · si la conversación se encoge (crece el cuadro de texto, se abre el teclado, llega un aviso…), se mantiene la misma distancia al final: el último mensaje nunca queda tapado */
+  if(body&&window.ResizeObserver&&!body.__waRO){let fromBottom=0;const save=()=>{fromBottom=Math.max(0,body.scrollHeight-body.clientHeight-body.scrollTop);};body.addEventListener('scroll',save,{passive:true});save();
+   body.__waRO=new ResizeObserver(()=>{const want=body.scrollHeight-body.clientHeight-fromBottom;if(Math.abs(body.scrollTop-want)>1)body.scrollTop=want;});body.__waRO.observe(body);}
   document.querySelectorAll('.wa-unclip').forEach(x=>x.classList.remove('wa-unclip'));
   for(let a=screen.parentElement;a&&a!==document.body;a=a.parentElement)a.classList.add('wa-unclip');
   const open=mq.matches&&!!screen.closest('.wa-full,.wa-view');document.body.classList.toggle('wa-open',open);if(open)lockPage();else unlockPage();
