@@ -634,3 +634,22 @@ test('v216 · si no llega el justificante pedido a tiempo, la baja queda injusti
  await aiWithdrawals(st,{AI:{run:async()=>({response:'{}'})}},null,hooks,Date.parse('2030-03-03T10:00:00Z'));assert.equal(done.length,0,'aún en plazo');
  await aiWithdrawals(st,{AI:{run:async()=>({response:'{}'})}},null,hooks,Date.parse('2030-03-04T11:00:00Z'));assert.deepEqual(done.map(d=>d[1]),['unjustified']);assert.match(done[0][2],/justificante/);
 });
+test('v217 · incidencias del trabajador en NOVA Crew: las sube, NOVA IA las filtra, el coordinador ve las de su servicio y salen sus bajas',async()=>{
+ const env={AI:{run:async(m,i)=>{const u=i.messages.at(-1).content;
+  if(/Con compañeros/.test(u))return {response:'{"importancia":"alta","resumen":"Falta de respeto de un compañero","pasar_a_oficina":true,"motivo_oficina":"conflicto","anotar_en_perfil":false,"preguntar":false}'};
+  if(/App \/ software/.test(u))return {response:'{"importancia":"media","resumen":"No puede fichar","pasar_a_oficina":true,"anotar_en_perfil":false,"preguntar":true,"pregunta":"¿Qué móvil usas?"}'};
+  return {response:'{"importancia":"baja","resumen":"Falta agua en el catering","pasar_a_oficina":false,"anotar_en_perfil":false,"preguntar":false}'};}}};
+ const f=await setup(env);
+ let r=await f.call('worker-incident',{scope:'service',serviceId:f.svc.id,description:'No había agua en el catering'},f.h);assert.equal(r.status,200,JSON.stringify(r.body));
+ r=await f.call('worker-incident',{scope:'colleagues',colleague:'Pep',description:'Me ha insultado delante de todos'},f.h);assert.equal(r.status,200);
+ r=await f.call('worker-incident',{scope:'software',device:'iPhone 12',description:'No me deja fichar'},f.h);assert.equal(r.status,200);
+ assert.equal((await f.call('worker-incident',{scope:'service',description:'x'},f.h)).status,400,'servicio obligatorio');
+ await f.api.alarm();
+ let me=(await f.call('state',null,f.h)).body;assert.equal(me.myIncidents.length,3);
+ const sw=me.myIncidents.find(i=>i.type==='software');assert.equal(sw.question,'¿Qué móvil usas?');assert.equal(sw.toOffice,true);
+ assert.equal(me.myIncidents.find(i=>i.type==='colleagues').toOffice,true);assert.equal(me.myIncidents.find(i=>i.scope==='service').toOffice,false);
+ assert.equal((await f.call('incident-ai-answer',{id:sw.id,answer:'Un iPhone 12 con iOS 18'},f.h)).status,200);
+ const co=(await f.call('state',null,f.c)).body;const seen=co.incidents.filter(i=>i.source==='worker');
+ assert.equal(seen.length,1,'el coordinador ve la del servicio, no la de compañeros ni la de la app');assert.equal(seen[0].scope,'service');
+ assert.ok(Array.isArray(me.myWithdrawals));
+});

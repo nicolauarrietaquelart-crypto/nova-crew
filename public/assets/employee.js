@@ -5,7 +5,7 @@ const euro=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).f
 const today=()=>new Date().toLocaleDateString('en-CA');
 const human=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'2-digit',month:'short'}):'—';
 const stamp=d=>d?new Date(d).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
-const names={dashboard:'Inicio',clock:'Fichaje',availability:'Disponibilidad',services:'Mis servicios',calendar:'Mi agenda',coordination:'Coordinación',crewControl:'Crew Control',company:'Datos empresa',training:'Formación',documents:'Documentación',tutorials:'Tutoriales',settlements:'Liquidaciones',contracts:'Contratos',messages:'Mensajes',profile:'Mi ficha',service:'Servicio'};
+const names={dashboard:'Inicio',clock:'Fichaje',availability:'Disponibilidad',services:'Mis servicios',calendar:'Mi agenda',coordination:'Coordinación',crewControl:'Crew Control',company:'Datos empresa',training:'Formación',documents:'Documentación',tutorials:'Tutoriales',settlements:'Liquidaciones',contracts:'Contratos',messages:'Mensajes',incidents:'Incidencias',profile:'Mi ficha',service:'Servicio'};
 const navPaths={
  crewControl:'M3 4h18v16H3z M8 9h8 M8 13h8 M8 17h5',
  dashboard:'m3 10 9-7 9 7v10H4V10 M9 20v-7h6v7',
@@ -16,6 +16,7 @@ const navPaths={
  coordination:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-2a6 6 0 0 1 12 0v2 M17 11a3 3 0 1 0 0-6 M16 14a5 5 0 0 1 6 5v2',
  company:'M4 21V3h16v18 M9 7h2 M14 7h2 M9 12h2 M14 12h2 M10 21v-5h4v5',
  training:'m2 9 10-5 10 5-10 5z M6 11v6c3 3 9 3 12 0v-6',
+ incidents:'M12 3 2 20h20z M12 9v5 M12 17h.01',
  documents:'M6 2h8l5 5v15H6z M14 2v5h5 M9 13h6 M9 17h6',
  tutorials:'M3 4h18v16H3z M10 8l6 4-6 4z',
  settlements:'M3 3h18v18H3z M7 10h10 M7 14h10',
@@ -79,8 +80,8 @@ function empMarkSeen(){try{localStorage.setItem(empSeenKey(),new Date().toISOStr
 function unreadCount(){return (state.messages||[]).filter(m=>m.senderId!==state.user?.id&&m.createdAt>empSeenFor(m.senderId)).length+(state.groupMessages||[]).filter(m=>m.senderId!==state.user?.id&&m.createdAt>empSeenFor('g:'+m.serviceId)).length}
 function pendingTraining(){return [...list('documents').filter(d=>d.type==='training'&&!(state.trainingAcks||[]).some(ack=>ack.documentId===d.id)),...((state.courses||[]).filter(c=>!((state.courseResults||[]).find(r=>r.courseId===c.id)?.passedAt)))]}
 function mapsLink(a){const p=placeForAssignment(a),s=service(a.serviceId);if(p?.mapsUrl)return p.mapsUrl;const q=p?.lat!=null?p.lat+','+p.lng:[p?.name||s.venue,p?.address].filter(Boolean).join(', ');return q?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q):''}
-const NAV_GROUPS=[['DÍA A DÍA',['dashboard','clock','services','calendar','availability']],['COORDINACIÓN',['coordination']],['MI EMPRESA',['messages','documents','contracts','training','settlements','company','tutorials']],['CUENTA',['profile']]];
-function navCount(k){if(k==='services')return myAssignments().filter(a=>!shiftClosed(a)&&a.status==='pending'&&endMs(a)>Date.now()).length;if(k==='messages')return unreadCount();if(k==='training')return pendingTraining().length;if(k==='coordination'){try{return coordEntries().length}catch(e){return 0}}return 0}
+const NAV_GROUPS=[['DÍA A DÍA',['dashboard','clock','services','calendar','availability']],['COORDINACIÓN',['coordination']],['MI EMPRESA',['messages','incidents','documents','contracts','training','settlements','company','tutorials']],['CUENTA',['profile']]];
+function navCount(k){if(k==='services')return myAssignments().filter(a=>!shiftClosed(a)&&a.status==='pending'&&endMs(a)>Date.now()).length;if(k==='messages')return unreadCount();if(k==='training')return pendingTraining().length;if(k==='incidents')return (state.myIncidents||[]).filter(i=>i.question).length+(state.myWithdrawals||[]).filter(w=>w.needProof).length;if(k==='coordination'){try{return coordEntries().length}catch(e){return 0}}return 0}
 function renderNav(){
  const isCoord=isNormalCoordinator()||isCrewHead();
  const item=key=>{const n=navCount(key);return '<button type="button" data-page="'+key+'" class="'+(page===key||(page==='service'&&key==='services')?'active':'')+'"><span class="nova-nav-icon">'+navIcon(key)+'</span><span class="nav-text">'+esc(names[key])+'</span>'+(n?'<b class="nav-count">'+n+'</b>':'')+'</button>'};
@@ -881,7 +882,7 @@ function crewWorkLabel(a){return a.serviceType||'Sin tipo'}
 function crewShiftId(a){return [a.date,a.start,a.end,a.serviceType].join('|')}
 /* ---------- Crew Control v18 · exclusivo del Crew Head, por servicio y día ---------- */
 let crewKey='';
-const INCIDENT_TYPE_ES={general:'General',delay:'Retraso',absence:'Ausencia',behaviour:'Comportamiento',safety:'Seguridad / PRL',material:'Material / equipo',category_change:'Cambio de categoría',other:'Otra'};
+const INCIDENT_TYPE_ES={general:'General',delay:'Retraso',absence:'Ausencia',behaviour:'Comportamiento',safety:'Seguridad / PRL',material:'Material / equipo',category_change:'Cambio de categoría',other:'Otra',colleagues:'Con compañeros',software:'App / software'};
 const SEVERITY_ES={low:'Baja',medium:'Media',high:'Alta'};
 function crewDayList(){return (state.crewHeadDays||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)||a.serviceId.localeCompare(b.serviceId))}
 function isCrewHead(){return crewDayList().length>0}
@@ -1146,6 +1147,45 @@ const courseAppt=c=>c.kind&&c.kind!=='online';
 const courseWhenTxt=c=>c.date?new Date(c.date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+(c.start?' · '+c.start+(c.end?'–'+c.end:''):''):'';
 function courseState(c){const r=myCourseRes(c.id);if(courseAppt(c)){if(r?.attendedAt)return ['ok','Completada'];if(r?.noShowAt)return ['bad','No asististe'];if(r?.rsvp==='yes')return ['seen','Asistencia confirmada'];if(r?.rsvp==='no')return ['bad','Has dicho que no puedes'];return ['todo','Confirma tu asistencia'];}if(r?.passedAt)return ['ok','Aprobado · '+r.bestScore+' %'];const last=(r?.attempts||[]).at(-1);if(last)return ['bad','No superado · '+last.score+' %'];if(r?.viewedAt)return ['seen','Falta el test'];return ['todo','Pendiente'];}
 function pendingCourses(){return (state.courses||[]).filter(c=>!myCourseRes(c.id)?.passedAt);}
+/* v217 · Incidencias: las mías (de un servicio, generales, con compañeros o de la app), mis bajas con su resolución y, si coordino, las que suben mis trabajadores */
+let incTab='mine';
+const INC_SCOPE={service:['Servicio','briefcase'],general:['General','info'],colleagues:['Compañeros','users'],software:['App / software','phone']};
+const INC_ICON={service:'M4 8h16v11H4z M9 8V5h6v3',general:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 8v5 M12 16h.01',colleagues:'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8z M2 21c0-4 3-6 7-6s7 2 7 6 M17 11a3 3 0 1 0 0-6 M22 20c0-3-2-5-5-5',software:'M7 2h10v20H7z M11 18h2'};
+const incSvg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(INC_ICON[k]||INC_ICON.general)+'"/></svg>';
+const incWhen=t=>t?new Date(t).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+function incStatus(i){if(i.status==='resolved')return ['Resuelta','ok'];if(i.question)return ['NOVA IA te pregunta','ask'];if(!i.analyzed)return ['Revisando…','wait'];return i.toOffice?['Enviada a oficina','office']:['Registrada','neutral'];}
+const WD_ST={open:['Pendiente de revisar','wait'],removed:['Aceptada · falta valorar','office'],justified:['Aceptada · justificada','ok'],unjustified:['No justificada · no presentado','bad'],declined:['Rechazada · sigues en el turno','bad'],replaced:['Aceptada · sustituido','ok'],cancelled:['Anulada por ti','neutral']};
+function incidentsPage(){
+ const mine=state.myIncidents||[],wds=state.myWithdrawals||[],coord=hasCoordination()?(state.incidents||[]).filter(i=>i.source==='worker'):[];
+ const tabs=[['mine','Mis incidencias',mine.filter(i=>i.question).length],['bajas','Mis bajas',wds.filter(w=>w.needProof).length],...(coord.length||hasCoordination()?[['coord','De mi coordinación',coord.filter(i=>i.status!=='resolved').length]]:[])];
+ if(!tabs.some(t=>t[0]===incTab))incTab='mine';
+ const card=(i,coordView)=>{const [lab,cls]=incStatus(i),sc=i.scope||'service';return '<article class="inc-card"><div class="inc-top"><span class="inc-ic '+sc+'">'+incSvg(sc)+'</span><div class="grow"><b>'+esc(INC_SCOPE[sc]?.[0]||'Incidencia')+(i.service?' · '+esc(i.service):'')+(i.colleague?' · '+esc(i.colleague):'')+'</b><small>'+(coordView?esc(coordWorkerName(i.reporterWorkerId))+' · ':'')+esc(incWhen(i.createdAt))+'</small></div><span class="inc-st '+cls+'">'+lab+'</span></div><p class="inc-desc">'+esc(i.description)+'</p>'+
+  (i.summary&&!coordView?'<p class="inc-ai">✨ '+esc(i.summary)+(i.toOffice?' · <b>la oficina ya está avisada</b>':'')+'</p>':'')+
+  (i.question&&!coordView?'<form class="inc-q" data-id="'+esc(i.id)+'"><p>✨ <b>NOVA IA:</b> '+esc(i.question)+'</p><textarea name="answer" rows="2" maxlength="1500" required placeholder="Tu respuesta…"></textarea><button class="primary" type="submit">Responder</button></form>':'')+
+  (i.answer&&!i.question&&!coordView?'<p class="inc-ans">Tu respuesta: '+esc(i.answer)+'</p>':'')+
+  (i.photoId?'<a class="inc-photo" href="/api/office/document?id='+encodeURIComponent(i.photoId)+'" target="_blank" rel="noopener">📎 Ver foto</a>':'')+'</article>';};
+ const wdCard=w=>{const [lab,cls]=w.needProof?['Falta tu justificante','ask']:(WD_ST[w.status]||[w.status,'neutral']);return '<article class="inc-card"><div class="inc-top"><span class="inc-ic baja">'+incSvg('general')+'</span><div class="grow"><b>'+esc(w.service)+'</b><small>'+esc(human(w.date)+' '+w.start+'–'+w.end+' · pedida '+incWhen(w.createdAt))+'</small></div><span class="inc-st '+cls+'">'+lab+'</span></div><p class="inc-desc"><b>'+esc(w.category||'')+'</b> — '+esc(w.reason||'')+(w.hasProof?' · 📎 justificante enviado':'')+'</p>'+(w.motive?'<p class="inc-ai">'+(w.status==='open'||w.needProof?'✨ ':'')+'<b>Resolución:</b> '+esc(w.motive)+'</p>':'')+(w.needProof?'<button class="primary inc-btn" data-action="wd-proof" data-id="'+esc(w.id)+'">📎 Adjuntar justificante</button>':'')+'</article>';};
+ const body=incTab==='mine'?(mine.map(i=>card(i)).join('')||'<div class="empty-state"><p>No has subido ninguna incidencia. Si pasa algo en un servicio, con un compañero o con la app, cuéntalo aquí.</p></div>'):
+  incTab==='bajas'?(wds.map(wdCard).join('')||'<div class="empty-state"><p>No has pedido ninguna baja.</p></div>'):
+  (coord.map(i=>card(i,true)).join('')||'<div class="empty-state"><p>Tus trabajadores no han subido incidencias de tus servicios.</p></div>');
+ $('#employee-content').innerHTML='<div class="section-title inc-head"><h2>Incidencias</h2><button class="primary" data-action="inc-new">+ Nueva incidencia</button></div><div class="inc-tabs">'+tabs.map(([k,l,n])=>'<button data-action="inc-tab" data-id="'+k+'" class="'+(incTab===k?'on':'')+'">'+esc(l)+(n?'<b>'+n+'</b>':'')+'</button>').join('')+'</div><div class="inc-list">'+body+'</div>'+(incTab==='mine'?'<p class="muted compact inc-foot">NOVA IA revisa cada incidencia y avisa a la oficina si es importante. Las de compañeros y de la app solo las ve la oficina.</p>':'');
+ document.querySelectorAll('.inc-q').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;try{await api('incident-ai-answer',{id:f.dataset.id,answer:f.elements.answer.value.trim()});await load();notice('Respuesta enviada. NOVA IA vuelve a revisarla.');}catch(ex){b.disabled=false;error(ex)}});
+}
+function incNewModal(pre=''){
+ const t=today(),from=new Date(Date.now()-60*864e5).toISOString().slice(0,10);
+ const svs=[...new Map(myAssignments().filter(a=>a.status!=='rejected'&&a.date>=from).sort((a,b)=>Math.abs(Date.parse(a.date)-Date.parse(t))-Math.abs(Date.parse(b.date)-Date.parse(t))).map(a=>[a.serviceId,a])).values()].slice(0,25);
+ modal('Nueva incidencia','<form id="inc-form" style="display:grid;gap:12px"><div class="inc-scopes">'+Object.entries(INC_SCOPE).map(([k,[l]])=>'<label><input type="radio" name="scope" value="'+k+'"'+((pre||'service')===k?' checked':'')+'><span>'+incSvg(k)+l+'</span></label>').join('')+'</div>'+
+  '<label class="form-label inc-f-svc">Servicio<select class="field" name="serviceId"><option value="">Elige el servicio…</option>'+svs.map(a=>'<option value="'+esc(a.serviceId)+'">'+esc((service(a.serviceId).name||'Servicio')+' · '+human(a.date))+'</option>').join('')+'</select></label>'+
+  '<label class="form-label inc-f-col" hidden>Compañero/a (opcional)<input class="field" name="colleague" maxlength="120" placeholder="Nombre"></label>'+
+  '<label class="form-label">¿Qué ha pasado?<textarea class="field" name="description" required maxlength="2000" rows="5" placeholder="Explícalo con detalle: qué, cuándo y dónde"></textarea></label>'+
+  '<label class="form-label">Foto (opcional)<input class="field" type="file" name="photo" accept="image/jpeg,image/png,application/pdf"></label><button class="primary" type="submit">Enviar incidencia</button></form>');
+ const f=$('#inc-form'),sync=()=>{const sc=f.elements.scope.value;f.querySelector('.inc-f-svc').hidden=!(sc==='service'||sc==='colleagues');f.querySelector('.inc-f-svc select').required=sc==='service';f.querySelector('.inc-f-svc').firstChild.textContent=sc==='colleagues'?'Servicio (opcional)':'Servicio';f.querySelector('.inc-f-col').hidden=sc!=='colleagues';f.elements.description.placeholder=sc==='software'?'¿Qué falla en la app? ¿En qué pantalla? ¿Qué mensaje sale?':'Explícalo con detalle: qué, cuándo y dónde';};
+ f.addEventListener('change',sync);sync();
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('[type=submit]');b.disabled=true;try{const sc=f.elements.scope.value;let photoId='';const file=f.elements.photo.files[0];
+   if(file){if(file.size>5*1024*1024)throw new Error('La foto debe ocupar menos de 5 MB.');const content=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=()=>rej(new Error('No se ha podido leer el archivo.'));fr.readAsDataURL(file);});let name=file.name||'foto';if(!/\.(pdf|png|jpe?g)$/i.test(name))name+=file.type==='application/pdf'?'.pdf':file.type==='image/png'?'.png':'.jpg';photoId=(await api('employee-document-upload',{name,content,type:'other',notes:'Incidencia'})).record?.id||'';}
+   await api('worker-incident',{scope:sc,serviceId:f.elements.serviceId.value,colleague:f.elements.colleague.value.trim(),description:f.elements.description.value.trim(),device:sc==='software'?navigator.userAgent.slice(0,200):'',photoId});
+   $('#employee-modal').close();incTab='mine';page='incidents';await load();notice('Incidencia enviada. NOVA IA la revisa ahora.');}catch(ex){b.disabled=false;error(ex)}};
+}
 function trainingPage(){
  const cs=(state.courses||[]).slice().sort((a,b)=>(myCourseRes(a.id)?.passedAt?1:0)-(myCourseRes(b.id)?.passedAt?1:0)||(b.default?1:0)-(a.default?1:0));
  const docs=list('documents').filter(d=>d.type==='training'),acks=state.trainingAcks||[];
@@ -1401,12 +1441,12 @@ function aiAsksHTML(){const ws=state.coordinatorWorkers||[];return aiAsks().map(
 document.addEventListener('submit',async e=>{const f=e.target.closest&&e.target.closest('form[data-ai-ask]');if(!f)return;e.preventDefault();const btnEl=f.querySelector('button');btnEl.disabled=true;try{await api('incident-ai-answer',{id:f.dataset.aiAsk,answer:f.elements.answer.value});notice('Gracias, NOVA IA lo añade a la incidencia');await load();}catch(ex){btnEl.disabled=false;error(ex);}},true);
 function render(){
  if(!state.user)return;
- if(location.hash.startsWith('#incidencia=')){history.replaceState(null,'',location.pathname);page='dashboard';}
+ if(location.hash.startsWith('#incidencia=')){history.replaceState(null,'',location.pathname);page='incidents';}
  if(location.hash==='#formacion'){history.replaceState(null,'',location.pathname);page='training';}
  if(page==='crewControl'&&!isCrewHead())page='dashboard';if(page==='coordination'&&!hasCoordination()&&!coordKey)page='dashboard';
  renderNav();renderBell();renderOnCallBtn();renderTopAvatar();$('#page-title').textContent=names[page];$('#employee-name').textContent=state.user.name;
  $('#employee-avatar').innerHTML=state.hasProfilePhoto?'<img alt="Foto de perfil" src="'+photoUrl()+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">':esc(state.user.name.split(' ').slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase());
- ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,profile:profilePage})[page]();
+ ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,incidents:incidentsPage,profile:profilePage})[page]();
  novaMount();if(page==='dashboard'){const col=document.querySelector('#employee-content .h-grid .h-col:last-child');if(col&&!col.querySelector('.nv-home'))col.insertAdjacentHTML('afterbegin',novaHomeCard());}
  if(['dashboard','coordination'].includes(page)&&aiAsks().length){const c=$('#employee-content')||$('#content');if(c&&!c.querySelector('.ai-ask'))c.insertAdjacentHTML('afterbegin',aiAsksHTML());}
 }
@@ -1435,6 +1475,7 @@ async function load(){
    if(k==='clock'&&mine.some(a=>a.id===id)){page='dashboard';setTimeout(()=>openClockModal(id),350);}
    if(k==='wdproof'){page='dashboard';setTimeout(()=>wdProofModal(id),350);}
    if(k==='messages')page='messages';
+   if(k==='incident')page='incidents';
    else if(k==='shift'&&mine.some(a=>a.id===id)){if(page!=='service')servicePrev=page;serviceDetailId=id;page='service';}
    else if(k==='svc'){const a=mine.filter(a=>a.serviceId===id).sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start)).find(a=>a.date>=today())||mine.find(a=>a.serviceId===id);if(a){if(page!=='service')servicePrev=page;serviceDetailId=a.id;page='service';}else page='services';}
    else if(k==='offer'){page='dashboard';goOffer=id;}
@@ -1501,6 +1542,8 @@ document.addEventListener('click',async ev=>{
  if(action==='check-location')return verifyClockPosition(id);
  if(action==='open-clock')return openClockModal(id);
  if(action==='wd-proof')return wdProofModal(id);
+ if(action==='inc-new')return incNewModal();
+ if(action==='inc-tab'){incTab=id;return render();}
  if(action==='go-services'){page='services';return render()}
  if(action==='coord-enter'){coordSel.clear();coordKey=id;coordFilter='all';coordShiftSel='all';coordSearch='';coordinationPage();return window.scrollTo({top:0})}
  if(action==='coord-back'){coordKey='';return coordinationPage()}

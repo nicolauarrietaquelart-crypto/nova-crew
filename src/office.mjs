@@ -272,7 +272,7 @@ function coordApply(a,c,all){
  if(c.coordNotes!=null&&text(c.coordNotes,1000)!==(a.coordNotes||'')){next.coordNotes=text(c.coordNotes,1000);events.push('notas');}
  return {next,events};
 }
-const INCIDENT_TYPES=['general','delay','absence','behaviour','safety','material','category_change','other'];
+const INCIDENT_TYPES=['general','delay','absence','behaviour','safety','material','category_change','other','colleagues','software'];
 async function canCoordinateAssignment(db,actor,assignment){
  if(actor.role==='manager')fail('El escaneo operativo QR corresponde a coordinadores trabajadores, no a Gestoría.',403);
  if(actor.role!=='worker'||!actor.workerId)fail('Acceso de trabajador requerido.',403);
@@ -375,7 +375,7 @@ async function view(db,actor){
   /* v146 · versión de la foto para poder guardarla en el móvil (solo cambia al subir otra). */
   const photoVersion=ownPhoto?String(Date.parse(ownPhoto.updatedAt||'')||1):'';
   const controlledWorkerIds=new Set(coordinatorRoster.map(a=>a.workerId));
-  const incidents=(await rows(db,'incidents')).filter(i=>actor.role==='manager'||(assignedServices.includes(i.serviceId)&&(i.createdBy===actor.id||!!i.workerId&&controlledWorkerIds.has(i.workerId)))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const incidents=(await rows(db,'incidents')).filter(i=>actor.role==='manager'||(assignedServices.includes(i.serviceId)&&(i.createdBy===actor.id||!!i.workerId&&controlledWorkerIds.has(i.workerId)||i.source==='worker'&&i.type!=='colleagues'&&controlledWorkerIds.has(i.reporterWorkerId)))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   const coordClosures=(await rows(db,'coordClosures')).filter(c=>!c.archived),crewClosuresAll=(await rows(db,'crewDayClosures')).filter(c=>!c.archived);
   const closedIds=new Set(coordClosures.flatMap(c=>c.assignmentIds));
   const isClosedA=a=>closedIds.has(a.id)||assignmentDates(a).some(d=>crewClosuresAll.some(c=>c.serviceId===a.serviceId&&c.date===d));
@@ -392,6 +392,10 @@ async function view(db,actor){
  {const offs=(await rows(db,'offers'));result.offers=actor.role==='manager'?offs.filter(o=>o.status==='open'||o.closedAt>new Date(Date.now()-14*86400000).toISOString()):offs.filter(o=>o.status==='open'&&o.targets.includes(actor.workerId)&&(o.info.endDate||o.info.date)>=new Date().toISOString().slice(0,10)).map(o=>({id:o.id,info:o.info,message:o.message,urgent:!!o.urgent,status:o.status,createdAt:o.createdAt,myAnswer:o.responses[actor.workerId]?.answer||''}));}
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
+ /* v217 · «Incidencias» en NOVA Crew: las mías y mis bajas con su resolución */
+ if(actor.workerId){const allInc=await rows(db,'incidents'),svN=new Map((await rows(db,'services')).map(x=>[x.id,x.name]));
+  result.myIncidents=allInc.filter(i=>i.createdBy===actor.id&&!i.archived).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,60).map(i=>({id:i.id,scope:i.scope||'service',type:i.type,serviceId:i.serviceId,service:svN.get(i.serviceId)||'',description:i.description,colleague:i.colleague||'',status:i.status,createdAt:i.createdAt,resolvedAt:i.resolvedAt||'',photoId:i.photoId||'',toOffice:!!i.ai?.toOffice,importance:i.ai?.importance||'',summary:i.ai?.summary||'',question:i.ai?.state==='asked'?i.ai.question:'',answer:i.ai?.answer||'',analyzed:!!i.ai?.analyzedAt,officeNote:i.officeNote||''}));
+  result.myWithdrawals=(await rows(db,'staffAlerts')).filter(x=>x.type==='withdrawal'&&x.workerId===actor.workerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,30).map(x=>({id:x.id,service:svN.get(x.serviceId)||'Servicio',date:x.date,start:x.start,end:x.end,category:x.category,reason:x.reason,status:x.status,createdAt:x.createdAt,motive:x.ai?.motivo||String(x.note||'').replace(/^✨ NOVA IA: /,''),needProof:!!x.ai?.needProof&&(!x.proofId||x.proofId===x.ai.proofId),hasProof:!!x.proofId}));}
  if(actor.workerId){const svs=new Map((await rows(db,'services')).map(x=>[x.id,x]));result.proofRequests=(await rows(db,'staffAlerts')).filter(x=>x.type==='withdrawal'&&x.workerId===actor.workerId&&['open','removed'].includes(x.status)&&x.ai?.needProof&&(!x.proofId||x.proofId===x.ai.proofId)).map(x=>({id:x.id,service:svs.get(x.serviceId)?.name||'Servicio',date:x.date,start:x.start,end:x.end,category:x.category,message:x.ai.askMessage||''}));}
  if(actor.role==='manager'){result.dietRates=await rows(db,'dietRates');result.vehicles=(await rows(db,'vehicles')).filter(v=>!v.archived);result.vehicleBookings=(await rows(db,'vehicleBookings')).filter(v=>!v.archived);}
  if(actor.role==='manager')Object.assign(result,{fixedMonthlyTarget:Number((await db.get('office/system/fixedTarget'))?.amount??1400),workerScores:workerScores(assignments,new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Madrid'})),externalCompanies:(await rows(db,'externalCompanies')).filter(c=>!c.archived),staffAlerts:await rows(db,'staffAlerts'),clientMessages:(await rows(db,'clientMessages')).filter(m=>!m.managerId||m.managerId===actor.id),serviceRatings:await rows(db,'serviceRatings'),clientDayReports:await rows(db,'clientDayReports'),clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),employeePhotoVers:Object.fromEntries([...(await db.list({prefix:'office/employeePhotos/'})).values()].filter(p=>p.workerId).map(p=>[p.workerId,String(Date.parse(p.updatedAt||'')||1)])),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
@@ -1472,6 +1476,17 @@ export function createOfficeApi(storage,env={},ctx=null){
      managerOnly(actor);const service=await record(db,'services',required(b.serviceId,'el servicio')),day=date(b.date);
      const closureKey=key('crewDayClosures',service.id+'_'+day);if(!await db.get(closureKey))fail('El día no está cerrado.',409);
      await db.delete(closureKey);await audit(db,actor,'crew-day-reopen','services',service.id);return {};
+    }
+    if(op==='worker-incident'){
+     /* v217 · el trabajador sube una incidencia desde NOVA Crew: de un servicio, general, con compañeros o de la app. NOVA IA la filtra y avisa a la oficina si importa. */
+     if(!actor.workerId)fail('No tienes ficha de trabajador.',403);
+     const scope=['service','general','colleagues','software'].includes(b.scope)?b.scope:'general';
+     let serviceId='';if(b.serviceId){const mine=(await rows(db,'assignments')).some(a=>a.workerId===actor.workerId&&a.serviceId===b.serviceId&&!a.archived);if(!mine)fail('Solo puedes elegir tus servicios.',403);serviceId=(await record(db,'services',b.serviceId)).id;}
+     if(scope==='service'&&!serviceId)fail('Elige el servicio.');
+     const photoId=text(b.photoId,80);if(photoId){const d=await db.get(key('documents',photoId));if(!d||d.workerId!==actor.workerId)fail('Foto no válida.');}
+     const type=scope==='colleagues'?'colleagues':scope==='software'?'software':'general';
+     const id=uid(),value={id,source:'worker',scope,serviceId,workerId:'',reporterWorkerId:actor.workerId,type,severity:'medium',colleague:scope==='colleagues'?text(b.colleague,120):'',device:scope==='software'?text(b.device,200):'',photoId,description:required(b.description,'qué ha pasado').slice(0,2000),status:'open',createdAt:now(),createdBy:actor.id,revision:1};
+     aiKick=true;await db.put(key('incidents',id),value);await audit(db,actor,'worker-incident','incidents',id,type);return {record:value};
     }
     if(op==='incident-ai-answer'){
      /* v202 · respuesta del coordinador a la pregunta del bot NOVA IA: se guarda y la incidencia se vuelve a analizar */
