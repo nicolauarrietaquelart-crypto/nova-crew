@@ -46,7 +46,7 @@ function buildPrompt(inc, ctx) {
   if (inc.type === 'delay' && inc.arrivedAt) lines.push(`- Hora de llegada: ${inc.arrivedAt}${inc.scheduledStart ? ` (entrada prevista ${inc.scheduledStart}${inc.lateMinutes != null ? `, ${inc.lateMinutes} min tarde` : ''})` : ''}`);
   lines.push(`- Descripción: «${clip(inc.description, 1500)}»`);
   if (inc.measure) lines.push(`- Medida tomada: «${clip(inc.measure, 600)}»`);
-  if (inc.ai?.question && inc.ai?.answer) lines.push(`- Pregunta de NOVA IA: «${clip(inc.ai.question, 300)}» · Respuesta: «${clip(inc.ai.answer, 1200)}»`);
+  if (inc.ai?.question && inc.ai?.answer) lines.push(`- Pregunta de NOVA IA: «${clip(inc.ai.question, 300)}» · Respuesta ${inc.source === "worker" ? "del trabajador" : "del coordinador"}: «${clip(inc.ai.answer, 1200)}»`);
   if (ctx.workerName) {
     lines.push('');
     lines.push(`HISTORIAL DEL TRABAJADOR (últimos 180 días): ${ctx.shifts} turnos trabajados.`);
