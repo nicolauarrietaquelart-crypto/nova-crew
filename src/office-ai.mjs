@@ -54,8 +54,12 @@ export async function dailyFacts(R, today = madridToday()) {
   }
   /* incidencias importantes abiertas (3 días) */
   const since = Date.parse(addDays(today, -3) + 'T00:00:00Z');
-  for (const i of incidents.filter(i => i.status !== 'resolved' && Date.parse(i.createdAt) > since && (i.ai?.importance === 'high' || i.severity === 'high')).slice(0, 5))
-    add(1, { kind: 'incident', id: i.id, page: 'incidents', when: 'Incidencia', title: (services.find(s => s.id === i.serviceId) ? sname(services.find(s => s.id === i.serviceId)) : 'General') + (i.workerId ? ' · ' + wname(i.workerId) : ''), detail: clip(i.ai?.summary || i.description, 110) });
+  /* v220 · incidencias que NOVA IA pasa a la oficina (con lo que recomienda hacer) */
+  for (const i of incidents.filter(i => i.status !== 'resolved' && Date.parse(i.createdAt) > since && (i.ai?.importance === 'high' || i.ai?.toOffice || i.severity === 'high')).sort((a, b) => (a.ai?.importance === 'high' ? 0 : 1) - (b.ai?.importance === 'high' ? 0 : 1)).slice(0, 6))
+    add(i.ai?.importance === 'high' || i.severity === 'high' ? 1 : 2, { kind: 'incident', id: i.id, page: 'incidents', when: 'Incidencia', title: (services.find(s => s.id === i.serviceId) ? sname(services.find(s => s.id === i.serviceId)) : i.source === 'worker' ? 'Comunicada por ' + wname(i.reporterWorkerId) : 'General') + (i.workerId ? ' · ' + wname(i.workerId) : ''), detail: clip((i.ai?.summary || i.description) + (i.ai?.action ? ' → ' + i.ai.action : ''), 160) });
+  /* v220 · bajas en las que NOVA IA tiene dudas o falta valorar */
+  try { for (const al of (await R('staffAlerts')).filter(x => x.type === 'withdrawal' && (x.ai?.decision === 'consultar_oficina' && x.status === 'open' || x.status === 'removed' && !x.ai?.needProof)).slice(0, 5))
+    add(1, { kind: 'incident', id: al.id, page: 'staff-alerts', when: 'Baja', title: wname(al.workerId) + ' · ' + (services.find(s => s.id === al.serviceId)?.name || 'Servicio') + ' ' + dmy(al.date), detail: clip(al.ai?.doubt || al.ai?.motivo || (al.category + ' — ' + al.reason), 140) }); } catch {}
   /* liquidaciones pendientes de cerrar */
   const toSettle = services.filter(s => !s.archived && s.status !== 'cancelled' && s.settlementStatus !== 'confirmed' && (s.endDate || s.date) < today && assignments.some(a => a.serviceId === s.id && live(a))).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
   if (toSettle.length) add(toSettle.some(s => (s.endDate || s.date) <= addDays(today, -7)) ? 1 : 2, { kind: 'page', page: 'closed', when: 'Liquidar', title: `${toSettle.length} ${toSettle.length === 1 ? 'liquidación pendiente' : 'liquidaciones pendientes'} de cerrar`, detail: toSettle.slice(0, 3).map(s => `${sname(s)} (${dmy(s.endDate || s.date)})`).join(' · ') + (toSettle.length > 3 ? ` y ${toSettle.length - 3} más` : '') });
