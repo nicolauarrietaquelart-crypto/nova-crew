@@ -55,3 +55,9 @@ test('v211 · NOVA IA oficina contesta sola lo habitual: fechas, disponibilidad,
  assert.match(await officeQuick(R2,'facturas vencidas',now),/F-1/);
  assert.equal(await officeQuick(R2,'redacta un correo para el cliente',now),null);
 });
+import { assistantContext as v226ctx } from '../src/assistant.mjs';
+test('v226 · Nova solo da los teléfonos oficiales (guardia 670 514 308), no el de la ficha de configuración', () => {
+  const ctx = v226ctx({ user: { name: 'Fran', workerId: 'w1' }, company: { phone: '663537861', emergencyPhone: '600000000' }, assignments: [] });
+  assert.match(ctx, /guardia[^·]*670 514 308/); assert.match(ctx, /93 207 00 53/);
+  assert.doesNotMatch(ctx, /663537861|600000000/);
+});

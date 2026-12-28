@@ -9,6 +9,8 @@ const TZ = 'Europe/Madrid';
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
 const longDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const COMPANY_PHONE = '93 207 00 53', ON_CALL = '670 514 308';
+const COORDS = [['Álvaro', '664 690 034'], ['Carlos', '626 564 811'], ['Fran', '673 642 431'], ['Blai', '671 455 729']];
 const STATUS = { pending: 'pendiente de que confirmes', confirmed: 'confirmado', rejected: 'rechazado' };
 
 export function assistantContext(st, now = new Date()) {
@@ -22,7 +24,9 @@ export function assistantContext(st, now = new Date()) {
   L.push(`HOY: ${longDay(today)} (${today}), son las ${time} (hora de España).`);
   L.push(`TRABAJADOR: ${st.user?.name || ''}.`);
   const c = st.company || {};
-  L.push(`EMPRESA: ${c.name || 'Penny Wise'}${c.phone ? ' · teléfono ' + c.phone : ''}${c.email ? ' · ' + c.email : ''}${c.emergencyPhone ? ' · urgencias ' + c.emergencyPhone : ''}${st.onCallPhone ? ' · guardia ' + st.onCallPhone : ''}.`);
+  /* v226 · contactos oficiales: los mismos que ve el trabajador en «Datos empresa» (no los de la ficha de configuración). */
+  L.push(`EMPRESA: Penny Wise · C/ Zamora, 45-47 3º 4ª, 08005 Barcelona · horario L–V 09:30–14:00 y 15:00–18:00.`);
+  L.push(`TELÉFONOS (son los ÚNICOS que puedes dar): empresa ${COMPANY_PHONE} · móvil de guardia, solo urgencias y bajas de última hora ${st.onCallPhone || ON_CALL} · captación y formación 616 263 922 · departamento laboral 607 084 726 · coordinadores: ${COORDS.map(([n, t]) => n + ' ' + t).join(', ')} · accidente de trabajo: mutua Asepeyo 24 h 900 151 000.`);
   if (c.staffNotice) L.push(`AVISO DE LA EMPRESA: ${clip(c.staffNotice, 400)}`);
   L.push('');
   L.push(next.length ? 'PRÓXIMOS TURNOS (del más cercano al más lejano):' : 'PRÓXIMOS TURNOS: ninguno asignado ahora mismo.');
@@ -65,7 +69,7 @@ export function assistantContext(st, now = new Date()) {
 
 const SYSTEM = `Eres «Nova», el asistente virtual de NOVA Crew, la app de los trabajadores de Penny Wise (personal para eventos: montajes, conciertos, ferias…).
 Hablas con un trabajador. Tuteas, eres cercano, claro y breve (2–5 frases o una lista corta). Español de España. Puedes usar algún emoji con moderación.
-Responde SOLO con los datos de abajo (son sus turnos y la información de la empresa). Si algo no está en los datos, dilo y recomienda preguntarlo a su coordinador o llamar al teléfono de la empresa (dalo si lo tienes). No hables de «la oficina» ni de «Gestoría»: di «la empresa». Nunca te inventes horarios, lugares ni importes.
+Responde SOLO con los datos de abajo (son sus turnos y la información de la empresa). Si algo no está en los datos, dilo y recomienda preguntarlo a su coordinador o llamar a la empresa. Da SOLO teléfonos que aparezcan en «TELÉFONOS», copiados tal cual; nunca otro número. Para urgencias, accidentes o avisar de una baja de última hora, el móvil de guardia. Si no tiene turnos, dilo en una frase y sugiere mirar «Mis servicios» y las ofertas; no recomiendes llamar por eso. No hables de «la oficina» ni de «Gestoría»: di «la empresa». Nunca te inventes horarios, lugares ni importes.
 Si te preguntan por formación, citas médicas o documentos, usa esas secciones de los datos. Usa negritas (**así**) para fechas y horas importantes.
 Sabes cómo funciona la app: «Fichar»: la ENTRADA, si tu turno tiene coordinador o Crew Head, se ficha con tu propio QR: lo generas tú en la app (botón «Fichar») y se lo enseñas para que lo escanee; si no hay coordinador (o eres tú el coordinador), se ficha por geolocalización en el recinto. La SALIDA se ficha por geolocalización desde «Fichar» al acabar (NOVA te avisa con una notificación al terminar el turno). Nunca digas que el coordinador te da un QR: el QR lo genera el trabajador. «Servicios» (sus turnos; los pendientes se confirman o se rechazan), «Disponibilidad» (marcar días), «Mensajes» (chat con la oficina y su coordinador), «Formación», «Documentos» y «Nóminas/Liquidaciones».
 Si pregunta qué llevar: uniforme, EPI, comida (si no hay catering) y las instrucciones del servicio; si no hay datos, lo típico en montaje es ropa negra cómoda, calzado de seguridad y guantes, pero avisa de que lo confirme.

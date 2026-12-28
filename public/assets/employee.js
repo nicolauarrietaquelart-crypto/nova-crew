@@ -41,7 +41,7 @@ async function api(op,body){if(body&&window.__waReplyNext&&/^(message-send|group
  let d;try{d=await r.json()}catch{throw Error('Respuesta inválida del servidor.')}
  if(!r.ok)throw Object.assign(Error(d.error||'No se ha podido completar la operación.'),{status:r.status});
  /* v221 · si no ha cambiado nada, se reutiliza la última copia (no se descarga otra vez) */
- if(op==='state'&&!body){if(d.same&&stText){try{return JSON.parse(stText);}catch{}}else if(d.stateTag){stTag=d.stateTag;try{stText=JSON.stringify(d);}catch{stText='';}}}
+ if(op==='state'&&!body){window.__stSame=!!(d.same&&stText);if(d.same&&stText){try{return JSON.parse(stText);}catch{}}else if(d.stateTag){stTag=d.stateTag;try{stText=JSON.stringify(d);}catch{stText='';}}}
  return d;
 }
 function placeForAssignment(a){return (state.servicePlaces||[]).find(p=>p.id===a?.placeId&&!p.archived)||null}
@@ -1449,11 +1449,17 @@ let novaMsgs=null,novaBusy=false;
 function novaFmt(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)[-•*] (.+)/g,'$1<span class="nv-li">• $2</span>').replace(/\n/g,'<br>');}
 function novaFirst(){const n=String(state.user?.name||'').trim().split(' ')[0]||'';return n.charAt(0)+n.slice(1).toLowerCase();}
 /* v206 · acciones rápidas bajo la respuesta de Nova (según tus datos: confirmar turno, fichar, cómo llegar, formación) */
+/* v226 · solo acciones que tienen que ver con lo que se ha preguntado */
 function novaActions(){const out=[],as=myAssignments().filter(a=>a.status!=='rejected'&&!shiftClosed(a));
- const pend=as.filter(a=>a.status==='pending'&&endMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b))[0];if(pend)out.push(['detail',pend.id,'✅ Confirmar turno de '+(service(pend.serviceId).name||'servicio')]);
- const clk=as.find(a=>a.status==='confirmed'&&canClock(a)&&!a.checkOut);if(clk)out.push(['open-clock',clk.id,clk.checkIn?'⏱️ Fichar salida':'⏱️ Fichar entrada']);
- const nx=as.filter(a=>['upcoming','live'].includes(shiftState(a))).sort((a,b)=>startMs(a)-startMs(b))[0];const ml=nx&&mapsLink(nx);if(ml)out.push(['maps',ml,'📍 Cómo llegar a '+(service(nx.serviceId).name||'tu turno')]);
- if(pendingTraining().length)out.push(['page','training','🎓 Ir a Formación']);
+ const q=String([...(novaMsgs||[])].reverse().find(m=>m.role==='user')?.content||'').toLowerCase();
+ const T={svc:/(servicio|turno|bolo|trabaj|ma[ñn]ana|cu[aá]ndo|hora|confirm|coordinador)/,clock:/(fich|entrada|salida|qr)/,way:/(d[oó]nde|lleg|direcci|ubicaci|lugar|mapa)/,train:/(formaci|curso|test|cita|m[eé]dic|reconocimiento)/};
+ const has=k=>T[k].test(q);
+ if(!has('svc')&&!has('clock')&&!has('way')&&!has('train'))return [];
+ if(has('train')){if(pendingTraining().length)out.push(['page','training','🎓 Ir a Formación']);return out;}
+ if(has('svc')&&!as.length){out.push(['page','services','📅 Ver mis servicios']);return out;}
+ const pend0=as.filter(a=>a.status==='pending'&&endMs(a)>Date.now()).sort((a,b)=>startMs(a)-startMs(b))[0];if(pend0&&has('svc'))out.push(['detail',pend0.id,'✅ Confirmar turno de '+(service(pend0.serviceId).name||'servicio')]);
+ const clk0=as.find(a=>a.status==='confirmed'&&canClock(a)&&!a.checkOut);if(clk0&&(has('clock')||has('svc')))out.push(['open-clock',clk0.id,clk0.checkIn?'⏱️ Fichar salida':'⏱️ Fichar entrada']);
+ const nx0=as.filter(a=>['upcoming','live'].includes(shiftState(a))).sort((a,b)=>startMs(a)-startMs(b))[0];const ml0=nx0&&mapsLink(nx0);if(ml0&&(has('way')||has('svc')))out.push(['maps',ml0,'📍 Cómo llegar a '+(service(nx0.serviceId).name||'tu turno')]);
  return out.slice(0,3);}
 function novaRender(){const box=$('#nova-msgs');if(!box)return;const ms=novaMsgs||[];
  box.innerHTML=(ms.length?'':'<div class="nv-hello"><img src="/assets/nova-bot.svg" alt=""><b>¡Hola, '+esc(novaFirst())+'! Soy Nova 👋</b><p>Tu asistente en NOVA Crew. Pregúntame por tus turnos, horarios, qué llevar o cómo hacer algo en la app.</p></div>')+
@@ -1501,6 +1507,7 @@ function render(){
  if(location.hash.startsWith('#incidencia=')){history.replaceState(null,'',location.pathname);page='incidents';}
  if(location.hash==='#formacion'){history.replaceState(null,'',location.pathname);page='training';}
  if(page==='crewControl'&&!isCrewHead())page='dashboard';if(page==='coordination'&&!hasCoordination()&&!coordKey)page='dashboard';
+ document.body.dataset.page=page;
  renderNav();renderBell();renderOnCallBtn();renderTopAvatar();$('#page-title').textContent=names[page];$('#employee-name').textContent=state.user.name;
  $('#employee-avatar').innerHTML=state.hasProfilePhoto?'<img alt="Foto de perfil" src="'+photoUrl()+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">':esc(state.user.name.split(' ').slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase());
  ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,incidents:incidentsPage,profile:profilePage})[page]();
@@ -1515,6 +1522,7 @@ let snapBoot=true;
 let needReal=false;
 async function load(){
  if(isLoading)return;isLoading=true;
+ const __had=!!state?.user,__sig0=()=>[page,serviceDetailId,empMsgPeer,empMsgOpen,coordKey].join('|'),__s0=__sig0();window.__stSame=false;
  try{
   {const s0=snapBoot&&snapRead();snapBoot=false;if(s0&&s0.user?.role==='worker'){state=s0;needReal=navigator.onLine!==false;if(!needReal)offlineMode(true);}else{
    try{state=await api('state');if(state.user?.role==='worker')snapWrite(state);offlineMode(false);}
@@ -1538,6 +1546,8 @@ async function load(){
    else if(k==='svc'){const a=mine.filter(a=>a.serviceId===id).sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start)).find(a=>a.date>=today())||mine.find(a=>a.serviceId===id);if(a){if(page!=='service')servicePrev=page;serviceDetailId=a.id;page='service';}else page='services';}
    else if(k==='offer'){page='dashboard';goOffer=id;}
    else if(names[k])page=k;}}
+  /* v226 · si no ha cambiado nada (ni datos ni pantalla) no se vuelve a pintar: sin parpadeos ni saltos de scroll */
+  if(__had&&window.__stSame&&__s0===__sig0()&&!goOffer){renderBell();try{empNotifyTick()}catch{}return;}
   render();try{empNotifyTick()}catch{}
   if(goOffer)setTimeout(()=>{const el=document.getElementById('offer-'+goOffer);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('go-flash');setTimeout(()=>el.classList.remove('go-flash'),2600);}},80);
  }catch(e){
