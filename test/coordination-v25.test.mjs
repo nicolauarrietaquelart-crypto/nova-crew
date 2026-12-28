@@ -13,8 +13,8 @@ function database(){
  list:async({prefix='',reverse=false,limit=1e9}={})=>new Map([...m].filter(([k])=>k.startsWith(prefix)).sort(([a],[b])=>reverse?b.localeCompare(a):a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]))});
  return {...ops(data),transaction:fn=>{const prev=gate;let release;gate=new Promise(r=>release=r);return prev.then(async()=>{const copy=new Map(structuredClone([...data]));try{const result=await fn(ops(copy));data.clear();for(const [k,v] of copy)data.set(k,v);return result;}finally{release();}});}};
 }
-async function setup(){
- const db=database(),api=createOfficeApi(db,{NOVA_SETUP_TOKEN:token});
+async function setup(env={}){
+ const db=database(),api=createOfficeApi(db,{NOVA_SETUP_TOKEN:token,...env});
  const call=async(op,body,cookie='')=>{const r=await api(new Request('https://nova.test/api/office/'+op,{method:body?'POST':'GET',headers:{origin:'https://nova.test','content-type':'application/json',...(cookie?{cookie}:{})},body:body?JSON.stringify(body):undefined}));const set=r.headers.get('set-cookie');return {status:r.status,body:await r.json().catch(()=>null),cookie:set?set.split(';')[0]:''};};
  const s=await call('setup',{setupToken:token,username:'gestor',name:'Nicolau',password:'gestor-password-123'});
  const g=s.cookie||(await call('login',{username:'gestor',password:'gestor-password-123'})).cookie;
@@ -30,7 +30,7 @@ async function setup(){
  const aHand=await save('assignments',{serviceId:svc.id,workerId:hand.id,role:'HAND B',date:d,endDate:d,start:'08:00',end:'16:00',costRate:9.3,chargeRate:18.6});
  const aCoord=await save('assignments',{serviceId:svc.id,workerId:coordW.id,role:'HAND B',date:d,endDate:d,start:'08:00',end:'16:00',costRate:9.3,chargeRate:18.6});
  const c=(await call('login',{username:'coord',password:'coord-password-123'})).cookie,h=(await call('login',{username:'hand',password:'hand-password-123'})).cookie;
- return {call,g,c,h,svc,aHand,aCoord,save};
+ return {call,g,c,h,svc,aHand,aCoord,save,db,api};
 }
 
 test('the service coordinator clocks themself by geolocation; a plain worker cannot',async()=>{
@@ -600,4 +600,37 @@ test('v214 · fichar entrada y salida (registro legal) no cambia las horas del t
  r=await f.call('clock',{id:a.id,revision:a.revision,action:'out'},f.g);assert.equal(r.status,200,JSON.stringify(r.body));
  a=(await f.call('state',null,f.g)).body.assignments.find(x=>x.id===f.aHand.id);
  assert.ok(a.checkOut);assert.equal(a.workerHours??a.hours,8);assert.equal(a.actualHours??null,null);
+});
+
+test('v216 · NOVA IA revisa las bajas: justificada, rechazada, pide justificante y consulta a la oficina',async()=>{
+ const answers=[];const env={AI:{run:async(m,i)=>{const u=i.messages.at(-1).content;answers.push(u);
+  if(/«me ha surgido algo»/.test(u))return {response:'{"decision":"rechazar","motivo":"No explica qué le pasa."}'};
+  if(/fiebre/i.test(u)&&/NO hay justificante/.test(u))return {response:'{"decision":"pedir_justificante","motivo":"Enfermedad sin parte médico.","justificante":"no_hay","mensaje_trabajador":"Adjunta el parte o informe médico, por favor."}'};
+  if(/fiebre/i.test(u))return {response:'{"decision":"justificada","motivo":"Informe médico del mismo día.","justificante":"valido"}'};
+  if(/concierto/i.test(u))return {response:'{"decision":"injustificada","motivo":"Ir a un concierto no justifica faltar."}'};
+  return {response:'{"decision":"consultar_oficina","duda":"Dice que se le cae la casa, no sé si es literal."}'};},
+  toMarkdown:async([f])=>[{data:'Informe médico: fiebre 39º, reposo 3 días. '+f.name}]}};
+ const f=await setup(env);
+ const mk=async(d,reason,cat='Otro')=>{const s=await f.save('services',{name:'Baja '+d,clientId:f.svc.clientId,venue:'X',date:d,endDate:d,start:'08:00',end:'12:00',required:1});const a=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:d,endDate:d,start:'08:00',end:'12:00',status:'confirmed',costRate:10,chargeRate:20});const r=await f.call('assignment-withdraw',{id:a.id,category:cat,reason},f.h);assert.equal(r.status,200,JSON.stringify(r.body));return a;};
+ const a1=await mk('2030-02-05','me ha surgido algo'),a2=await mk('2030-02-06','Tengo fiebre alta','Enfermedad'),a3=await mk('2030-02-07','Me voy a un concierto'),a4=await mk('2030-02-08','Se me cae la casa');
+ await f.api.alarm();await f.api.alarm();
+ let st=(await f.call('state',null,f.g)).body;const al=id=>st.staffAlerts.find(x=>x.assignmentId===id),as=id=>st.assignments.find(x=>x.id===id);
+ assert.equal(al(a1.id).status,'declined');assert.notEqual(as(a1.id).status,'rejected','rechazada: sigue asignado');assert.match(al(a1.id).note,/No explica/);
+ assert.equal(al(a2.id).status,'removed','acepta la baja para buscar sustituto');assert.equal(al(a2.id).ai.needProof,true);
+ assert.equal(al(a3.id).status,'unjustified');assert.equal(as(a3.id).withdrawUnjustified,true);
+ assert.equal(al(a4.id).status,'open','con dudas no decide');assert.match(al(a4.id).ai.doubt,/casa/);
+ /* el trabajador ve la petición y adjunta el justificante → se vuelve a analizar */
+ let me=(await f.call('state',null,f.h)).body;assert.equal(me.proofRequests.length,1);assert.match(me.proofRequests[0].message,/parte/);
+ const doc=await f.call('employee-document-upload',{name:'informe.pdf',content:btoa('%PDF-1.4 informe'),type:'justification'},f.h);assert.equal(doc.status,200,JSON.stringify(doc.body));
+ assert.equal((await f.call('withdraw-proof',{id:al(a2.id).id,proofId:doc.body.record.id},f.h)).status,200);
+ await f.api.alarm();st=(await f.call('state',null,f.g)).body;
+ assert.equal(al(a2.id).status,'justified');assert.match(answers.at(-1),/Informe médico/);
+ me=(await f.call('state',null,f.h)).body;assert.equal(me.proofRequests.length,0);
+});
+test('v216 · si no llega el justificante pedido a tiempo, la baja queda injustificada',async()=>{
+ const {aiWithdrawals}=await import('../src/withdraw-ai.mjs');const m=new Map(),st={get:async k=>m.get(k),put:async(k,v)=>m.set(k,v),list:async({prefix})=>new Map([...m].filter(([k])=>k.startsWith(prefix)))};
+ m.set('office/staffAlerts/x',{id:'x',type:'withdrawal',status:'removed',workerId:'w',serviceId:'s',date:'2030-03-10',start:'08:00',end:'12:00',ai:{needProof:true,askedAt:'2030-03-01T10:00:00Z',at:'2030-03-01T10:00:00Z'}});
+ const done=[];const hooks={resolve:async(id,status,note)=>done.push([id,status,note])};
+ await aiWithdrawals(st,{AI:{run:async()=>({response:'{}'})}},null,hooks,Date.parse('2030-03-03T10:00:00Z'));assert.equal(done.length,0,'aún en plazo');
+ await aiWithdrawals(st,{AI:{run:async()=>({response:'{}'})}},null,hooks,Date.parse('2030-03-04T11:00:00Z'));assert.deepEqual(done.map(d=>d[1]),['unjustified']);assert.match(done[0][2],/justificante/);
 });

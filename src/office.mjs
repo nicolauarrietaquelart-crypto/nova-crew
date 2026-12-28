@@ -2,6 +2,7 @@ import {NOVA_VERSION} from './version.mjs';
 import {STANDARD_TARIFFS, STANDARD_EXCEPTIONS} from './tariffs.mjs';
 import {createCrewBridge} from './crew-bridge.mjs';
 import {aiIncidents,aiProvider} from './incident-ai.mjs';
+import {aiWithdrawals} from './withdraw-ai.mjs';
 import {assistantAnswer} from './assistant.mjs';
 import {dailyFacts,dailySummary,workerFacts,workerReport,teamExplain,settlementCheck,quoteDraft,writeMessage,madridToday,pptxText,courseQuestions,officeContext,officeAnswer,officeQuick} from './office-ai.mjs';
 import {DEFAULT_COURSE,DEFAULT_COURSE_ID,coursesFor,assignedTo,unlockCategories,KINDS,normalizeQuestions,grade,storePart,fileKind,CONTENT_TYPE,PART,MAX_COURSE_FILE} from './training.mjs';
@@ -391,6 +392,7 @@ async function view(db,actor){
  {const offs=(await rows(db,'offers'));result.offers=actor.role==='manager'?offs.filter(o=>o.status==='open'||o.closedAt>new Date(Date.now()-14*86400000).toISOString()):offs.filter(o=>o.status==='open'&&o.targets.includes(actor.workerId)&&(o.info.endDate||o.info.date)>=new Date().toISOString().slice(0,10)).map(o=>({id:o.id,info:o.info,message:o.message,urgent:!!o.urgent,status:o.status,createdAt:o.createdAt,myAnswer:o.responses[actor.workerId]?.answer||''}));}
  result.onCall=actor.role==='manager'?await rows(db,'onCall'):[];
  result.onCallPhone=ON_CALL_PHONE;
+ if(actor.workerId){const svs=new Map((await rows(db,'services')).map(x=>[x.id,x]));result.proofRequests=(await rows(db,'staffAlerts')).filter(x=>x.type==='withdrawal'&&x.workerId===actor.workerId&&['open','removed'].includes(x.status)&&x.ai?.needProof&&(!x.proofId||x.proofId===x.ai.proofId)).map(x=>({id:x.id,service:svs.get(x.serviceId)?.name||'Servicio',date:x.date,start:x.start,end:x.end,category:x.category,message:x.ai.askMessage||''}));}
  if(actor.role==='manager'){result.dietRates=await rows(db,'dietRates');result.vehicles=(await rows(db,'vehicles')).filter(v=>!v.archived);result.vehicleBookings=(await rows(db,'vehicleBookings')).filter(v=>!v.archived);}
  if(actor.role==='manager')Object.assign(result,{fixedMonthlyTarget:Number((await db.get('office/system/fixedTarget'))?.amount??1400),workerScores:workerScores(assignments,new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Madrid'})),externalCompanies:(await rows(db,'externalCompanies')).filter(c=>!c.archived),staffAlerts:await rows(db,'staffAlerts'),clientMessages:(await rows(db,'clientMessages')).filter(m=>!m.managerId||m.managerId===actor.id),serviceRatings:await rows(db,'serviceRatings'),clientDayReports:await rows(db,'clientDayReports'),clientRequests:(await rows(db,'clientRequests')).filter(r=>!r.archived),clientUsers:(await rows(db,'users')).filter(u=>u.role==='client'&&!u.archived).map(u=>({id:u.id,username:u.username,name:u.name,clientId:u.clientId,active:u.active,revision:u.revision})),coordClosures,employeeProfiles:await rows(db,'employeeProfiles'),weeklyAvailabilityRows:await rows(db,'weeklyAvailability'),employeePhotoIds:[...(await db.list({prefix:'office/employeePhotos/'})).values()].map(p=>p.workerId).filter(Boolean),employeePhotoVers:Object.fromEntries([...(await db.list({prefix:'office/employeePhotos/'})).values()].filter(p=>p.workerId).map(p=>[p.workerId,String(Date.parse(p.updatedAt||'')||1)])),tariffs:await tariffCatalog(db),tariffExceptions:STANDARD_EXCEPTIONS,orderLines:await rows(db,'orderLines'),serviceDays:await rows(db,'serviceDays'),serviceBlocks:await rows(db,'serviceBlocks'),serviceBlockOperators:await rows(db,'serviceBlockOperators'),serviceCoordinators:await rows(db,'serviceCoordinators'),clients:await rows(db,'clients'),invoices:await rows(db,'invoices'),quotes:await rows(db,'quotes'),users:(await rows(db,'users')).map(cleanUser),settings:await settings(db),audit:[...(await db.list({prefix:'office/audit/',reverse:true,limit:200})).values()]});
  return result;
@@ -696,6 +698,29 @@ async function confirmSettlement(db,actor,s){
      await db.put(key('services',s.id),{...s,status:'completed',settlementStatus:'confirmed',settledAt:stamp,settlementCost:cost,settlementRevenue:revenue,...(s.closedBy?{}:{closedBy:actor.id,closedByName:actor.name}),revision:s.revision+1,updatedAt:stamp});
      await audit(db,actor,'settlement-confirm','services',s.id);return {cost,revenue,margin:money(revenue-cost)};
 }
+/* v216 · resolver una baja (botones de la oficina o NOVA IA) */
+async function resolveStaffAlert(db,actor,al,status_,note_){
+    if(!['removed','declined','justified','unjustified','replaced'].includes(status_))fail('Estado no válido.');
+    const stamp=now(),a=await db.get(key('assignments',al.assignmentId));
+    if(status_==='declined'&&al.status!=='open')fail('Esta baja ya se ha aceptado.',409);
+    let removed=!!al.removed||al.status==='replaced';
+    if(a&&status_!=='declined'&&!removed&&a.status!=='rejected'&&!a.archived){
+     if(a.checkIn)fail('El trabajador ya ha fichado en este turno.',409);
+     const value={...a,status:'rejected',withdrawRequested:false,withdrawn:true,withdrawnAt:stamp,revision:a.revision+1,updatedAt:stamp};
+     await db.put(key('assignments',a.id),value);if(a.vehicle)await syncAssignmentVehicle(db,actor,{...value,archived:true},'');
+    }
+    if(status_!=='declined')removed=true;
+    const status=status_==='removed'?(al.status==='open'?'removed':al.status):status_;
+    const value={...al,status,removed,resolvedBy:actor.name,resolvedAt:stamp,note:text(note_,500)};await db.put(key('staffAlerts',al.id),value);
+    const cur=await db.get(key('assignments',al.assignmentId));
+    if(cur){const patch=status_==='declined'?{withdrawRequested:false,withdrawDeclined:true}:{withdrawUnjustified:status==='unjustified'};await db.put(key('assignments',cur.id),{...cur,...patch,revision:cur.revision+1,updatedAt:stamp});}
+    if(al.status==='open'&&(status_==='declined'||removed)){
+     const wu=(await rows(db,'users')).find(u=>u.workerId===al.workerId&&u.active),s=await db.get(key('services',al.serviceId));
+     if(wu){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:wu.id,content:(status_==='declined'?'❌ No se ha aceptado tu solicitud de baja de ':'✅ Baja aceptada: ya no estás en ')+(s?.name||'el servicio')+' el '+dmy(al.date)+' ('+al.start+'–'+al.end+').'+(status_==='declined'?' Sigues asignado al turno; si no puedes venir, llama a guardia: '+ON_CALL_PHONE+'.':'')+(note_&&status_==='declined'?'\n'+String(note_).replace(/^✨ NOVA IA: /,'Motivo: '):''),createdAt:stamp});}
+    }
+    if(note_&&['justified','unjustified'].includes(status_)&&al.status!==status_){const wu=(await rows(db,'users')).find(u=>u.workerId===al.workerId&&u.active),s=await db.get(key('services',al.serviceId));if(wu){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:wu.id,content:(status_==='justified'?'✅ Tu baja de ':'⚠️ Tu baja de ')+(s?.name||'el servicio')+' el '+dmy(al.date)+(status_==='justified'?' queda JUSTIFICADA.':' queda como NO JUSTIFICADA (cuenta como no presentado).')+'\n'+String(note_).replace(/^✨ NOVA IA: /,'Motivo: '),createdAt:stamp});}}
+    await audit(db,actor,'staff-alert-'+status_,'workers',al.workerId,String(al.reason||'').slice(0,120));return {record:value};
+}
 /* v211 · horas de trabajo de un turno (sin pausa) y tope de 12 h */
 const SHIFT_MAX_H=12,DIET_MIN_H=7;
 function workHours(start,end,pause){const m=t=>Number(String(t).slice(0,2))*60+Number(String(t).slice(3,5));const a=m(start),z=m(end);return ((z<=a?z+1440:z)-a)/60-Number(pause||0);}
@@ -738,6 +763,20 @@ export function createOfficeApi(storage,env={},ctx=null){
   });
  }
  /* v202 · lanza el análisis de IA de incidencias justo después de responder (alarma del objeto en 1,5 s) */
+ /* v216 · NOVA IA revisa las bajas: decide, pide justificante o consulta a la oficina */
+ async function runWithdrawAi(){const F=env.__pushFetch||globalThis.fetch;const users=await rows(storage,'users'),mgrs=users.filter(u=>u.role==='manager'&&u.active);if(!mgrs.length||!aiProvider(env))return {left:0};
+  const bot={...mgrs[0],name:'NOVA IA'},notes=[],wUser=wid=>users.find(u=>u.workerId===wid&&u.active),svc=async id=>(await storage.get(key('services',id)))?.name||'el servicio';
+  const r=await aiWithdrawals(storage,env,F,{
+   resolve:async(id,status,note)=>{const al=await storage.get(key('staffAlerts',id));if(!al)return;try{await resolveStaffAlert(storage,bot,al,status,note);}catch(e){console.error('NOVA IA bajas resolver',e?.message);return;}
+    const wu=wUser(al.workerId);if(wu&&status!=='removed')notes.push({userIds:[wu.id],title:status==='declined'?'❌ Baja no aceptada':status==='justified'?'✅ Baja justificada':'⚠️ Baja no justificada',body:(await svc(al.serviceId))+' · '+dmy(al.date)+'. '+String(note||'').replace(/^✨ NOVA IA: /,''),url:'/empleado#go=messages:',tag:'wd-'+al.id});
+    else if(wu&&al.status==='open')notes.push({userIds:[wu.id],title:'✅ Baja aceptada',body:'Ya no estás en '+(await svc(al.serviceId))+' el '+dmy(al.date)+'.',url:'/empleado#go=messages:',tag:'wd-'+al.id});},
+   askProof:async(al,msg)=>{const wu=wUser(al.workerId);if(!wu)return;const id=uid();await storage.put(key('messages',id),{id,senderId:bot.id,recipientId:wu.id,content:'📎 Justificante para tu baja de '+(await svc(al.serviceId))+' el '+dmy(al.date)+': '+msg+'\nAdjúntalo desde el aviso de Inicio en la app.',createdAt:now()});
+    notes.push({userIds:[wu.id],title:'📎 Adjunta el justificante de tu baja',body:msg,url:'/empleado#go=wdproof:'+al.id,tag:'wdp-'+al.id,urgent:true});},
+   askOffice:async(al,duda)=>{const w=await storage.get(key('workers',al.workerId));notes.push({userIds:mgrs.map(u=>u.id),title:'✨ NOVA IA tiene dudas con una baja',body:(w?.name||'Trabajador')+' · '+(await svc(al.serviceId))+' '+dmy(al.date)+': '+duda,url:'/',tag:'wdq-'+al.id,urgent:true});}
+  });
+  if(notes.length){try{await deliver(storage,env,notes,F);}catch{}}
+  if(r.done){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}
+  return r;}
  async function kickAi(){if(!storage.setAlarm)return;try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+1500)await storage.setAlarm(Date.now()+1500);}catch{}}
  async function rate(name,limit){const k='office/rate/'+await digest(name);await storage.transaction(async db=>{const r=await db.get(k);const t=Date.now();if(r&&r.until>t&&r.count>=limit)fail('Demasiados intentos. Espera 15 minutos.',429);await db.put(k,{until:r&&r.until>t?r.until:t+900000,count:r&&r.until>t?r.count+1:1});});}
  async function auth(req){const token=(req.headers.get('cookie')||'').match(/(?:^|;\s*)__Host-nova_session=([a-f0-9]{64})(?:;|$)/)?.[1];if(!token)fail('Inicia sesión para continuar.',401);const k='office/session/'+await digest(token),s=await storage.get(k);if(!s||s.expires<Date.now()) {if(s)await storage.delete(k);fail('La sesión ha caducado.',401);}const u=await storage.get(key('users',s.userId));if(!u?.active||u.version!==s.version)fail('La cuenta o sesión ya no está activa.',401);if(u.role==='client'){const c=await storage.get(key('clients',u.clientId));if(!c||c.archived||c.active===false)fail('La cuenta de cliente está desactivada.',401);}if(u.role==='worker'){const w=await storage.get(key('workers',u.workerId));if(!w?.active||w.archived)fail('La ficha de trabajador está inactiva.',401);}/* v88 · sesión deslizante: caduca tras 12 h sin uso (máximo 30 días), para no echar al gestor a mitad de trabajo. */
@@ -745,7 +784,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   return {actor:u,sessionKey:k};}
  async function session(u){const token=random();await storage.put('office/session/'+await digest(token),{userId:u.id,version:u.version,expires:Date.now()+SESSION_IDLE,createdAt:Date.now()});return reply({ok:true,user:cleanUser(u)},200,{'set-cookie':cookie(token)});}
  /* v90 · alarma del Durable Object: recordatorios de urgentes cada 2 minutos mientras sigan sin cubrir. */
- handle.alarm=async()=>{let left=0;let aiLeft=0;try{aiLeft=(await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA IA alarm',e?.message);}if(aiLeft&&storage.setAlarm){try{await storage.setAlarm(Date.now()+20000);}catch{}}try{left=(await retryPending(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA push retry failed',e?.name);}try{const r=await urgentReminders(storage,env,env.__pushFetch||globalThis.fetch);if(storage.setAlarm&&(r.pending||left))await storage.setAlarm(Date.now()+(r.pending?URGENT_EVERY:60000));}catch(e){console.error('NOVA urgent reminders failed',e?.name);if(storage.setAlarm)try{await storage.setAlarm(Date.now()+URGENT_EVERY)}catch{}}};
+ handle.alarm=async()=>{let left=0;let aiLeft=0;try{aiLeft=(await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA IA alarm',e?.message);}try{aiLeft+=(await runWithdrawAi()).left;}catch(e){console.error('NOVA IA bajas alarm',e?.message);}if(aiLeft&&storage.setAlarm){try{await storage.setAlarm(Date.now()+20000);}catch{}}try{left=(await retryPending(storage,env,env.__pushFetch||globalThis.fetch)).left;}catch(e){console.error('NOVA push retry failed',e?.name);}try{const r=await urgentReminders(storage,env,env.__pushFetch||globalThis.fetch);if(storage.setAlarm&&(r.pending||left))await storage.setAlarm(Date.now()+(r.pending?URGENT_EVERY:60000));}catch(e){console.error('NOVA urgent reminders failed',e?.name);if(storage.setAlarm)try{await storage.setAlarm(Date.now()+URGENT_EVERY)}catch{}}};
  return handle;
  async function handle(req){try{
   const url=new URL(req.url),op=url.pathname.slice('/api/office/'.length)||'status';
@@ -757,7 +796,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   }
   if(op==='status'&&req.method==='GET')return reply({ok:true,version:NOVA_VERSION,configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
   /* v181 · tarea programada (cada 5 min): recordatorios de turno. Solo llega desde el propio Worker (la ruta pública está bloqueada). */
-  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);let ai={};try{ai=await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch);}catch(e){console.error('NOVA IA cron',e?.message);}
+  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);let ai={};try{ai=await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch);}catch(e){console.error('NOVA IA cron',e?.message);}try{await runWithdrawAi();}catch(e){console.error('NOVA IA bajas cron',e?.message);}
    /* v207 · resumen de la mañana a las 7:30 (hora de Madrid) para la oficina */
    try{const hhmm=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()),day=madridToday(),F='office/ai/dailyPushed/'+day;
     if(hhmm>='07:30'&&hhmm<'10:00'&&!(await storage.get(F))){await storage.put(F,{at:now()});const R=kind=>kind==='tariffs'?tariffCatalog(storage):rows(storage,kind),facts=await dailyFacts(R,day),text=await dailySummary(env,facts,env.__aiFetch||globalThis.fetch);
@@ -1919,7 +1958,16 @@ export function createOfficeApi(storage,env={},ctx=null){
     await db.put(key('staffAlerts',alert.id),alert);
     const mgr=(await rows(db,'users')).find(u=>u.role==='manager'&&u.active);
     if(mgr){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:mgr.id,content:'⚠️ SOLICITUD DE BAJA: no podré asistir a '+(s?.name||'servicio')+' el '+dmy(a.date)+' ('+a.start+'–'+a.end+', '+(a.role||'')+'). Motivo: '+value.withdrawCategory+' — '+reason,createdAt:stamp});}
-    await audit(db,actor,'withdraw-request','assignments',a.id,value.withdrawCategory+': '+reason.slice(0,120)+(w?' · '+w.name:''));return {record:value};
+    await audit(db,actor,'withdraw-request','assignments',a.id,value.withdrawCategory+': '+reason.slice(0,120)+(w?' · '+w.name:''));await kickAi();return {record:value};
+   }
+   if(op==='withdraw-proof'){
+    /* v216 · el trabajador adjunta el justificante que le pide NOVA IA (o uno nuevo) */
+    const al=await record(db,'staffAlerts',required(b.id,'la baja'));if(!actor.workerId||al.workerId!==actor.workerId)fail('No es tu baja.',403);
+    if(!['open','removed'].includes(al.status))fail('Esta baja ya está resuelta.',409);
+    const proofId=required(text(b.proofId),'el justificante'),d=await db.get(key('documents',proofId));if(!d||d.workerId!==actor.workerId)fail('Justificante no válido.');
+    const v={...al,proofId,proofAddedAt:now(),...(al.ai&&!al.ai.needProof&&al.status==='open'?{ai:{...al.ai,at:''}}:{})};await db.put(key('staffAlerts',al.id),v);
+    const cur=await db.get(key('assignments',al.assignmentId));if(cur)await db.put(key('assignments',cur.id),{...cur,withdrawProofId:proofId,revision:cur.revision+1,updatedAt:now()});
+    await audit(db,actor,'withdraw-proof','staffAlerts',al.id,d.name);await kickAi();return {record:{id:v.id,proofId}};
    }
    if(op==='assignment-withdraw-cancel'){
     const a=await record(db,'assignments',required(b.id,'el turno'));if(!actor.workerId||a.workerId!==actor.workerId)fail('Solo puedes gestionar tus turnos.',403);
@@ -1928,28 +1976,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     for(const al of (await rows(db,'staffAlerts')).filter(x=>x.assignmentId===a.id&&x.status==='open'))await db.put(key('staffAlerts',al.id),{...al,status:'cancelled',resolvedAt:stamp,resolvedBy:actor.name});
     await audit(db,actor,'withdraw-cancel','assignments',a.id,'');return {record:value};
    }
-   if(op==='staff-alert-resolve'){
-    managerOnly(actor);const al=await record(db,'staffAlerts',required(b.id,'el aviso'));
-    if(!['removed','declined','justified','unjustified','replaced'].includes(b.status))fail('Estado no válido.');
-    const stamp=now(),a=await db.get(key('assignments',al.assignmentId));
-    if(b.status==='declined'&&al.status!=='open')fail('Esta baja ya se ha aceptado.',409);
-    let removed=!!al.removed||al.status==='replaced';
-    if(a&&b.status!=='declined'&&!removed&&a.status!=='rejected'&&!a.archived){
-     if(a.checkIn)fail('El trabajador ya ha fichado en este turno.',409);
-     const value={...a,status:'rejected',withdrawRequested:false,withdrawn:true,withdrawnAt:stamp,revision:a.revision+1,updatedAt:stamp};
-     await db.put(key('assignments',a.id),value);if(a.vehicle)await syncAssignmentVehicle(db,actor,{...value,archived:true},'');
-    }
-    if(b.status!=='declined')removed=true;
-    const status=b.status==='removed'?(al.status==='open'?'removed':al.status):b.status;
-    const value={...al,status,removed,resolvedBy:actor.name,resolvedAt:stamp,note:text(b.note,500)};await db.put(key('staffAlerts',al.id),value);
-    const cur=await db.get(key('assignments',al.assignmentId));
-    if(cur){const patch=b.status==='declined'?{withdrawRequested:false,withdrawDeclined:true}:{withdrawUnjustified:status==='unjustified'};await db.put(key('assignments',cur.id),{...cur,...patch,revision:cur.revision+1,updatedAt:stamp});}
-    if(al.status==='open'&&(b.status==='declined'||removed)){
-     const wu=(await rows(db,'users')).find(u=>u.workerId===al.workerId&&u.active),s=await db.get(key('services',al.serviceId));
-     if(wu){const id=uid();await db.put(key('messages',id),{id,senderId:actor.id,recipientId:wu.id,content:(b.status==='declined'?'❌ No se ha aceptado tu solicitud de baja de ':'✅ Baja aceptada: ya no estás en ')+(s?.name||'el servicio')+' el '+dmy(al.date)+' ('+al.start+'–'+al.end+').'+(b.status==='declined'?' Sigues asignado al turno; si no puedes venir, llama a guardia: '+ON_CALL_PHONE+'.':''),createdAt:stamp});}
-    }
-    await audit(db,actor,'staff-alert-'+b.status,'workers',al.workerId,String(al.reason||'').slice(0,120));return {record:value};
-   }
+   if(op==='staff-alert-resolve'){managerOnly(actor);const al=await record(db,'staffAlerts',required(b.id,'el aviso'));return await resolveStaffAlert(db,actor,al,b.status,b.note);}
    if(op==='qr-issue'){
     const a=await record(db,'assignments',b.id);if(!actor.workerId||a.workerId!==actor.workerId||a.archived)fail('Solo puedes generar tu propio QR.',403);
     const service=await record(db,'services',a.serviceId);if(service.archived||['completed','cancelled'].includes(service.status)||a.checkOut||a.status==='rejected')fail('La asignación no admite fichajes.',409);

@@ -122,6 +122,11 @@ function serviceCard(a,opts={}){
  return '<article class="service-card ph-'+ph.tone+(st==='live'?' is-live':'')+'" data-action="detail" data-id="'+esc(a.id)+'">'+dateTile+text+acts+'</article>';
 }
 /* v212 · mientras estás fichado, aviso fijo para fichar la salida (fichar es registro legal; las horas las ajusta el coordinador o el Crew Head) */
+/* v216 · NOVA IA pide el justificante de una baja */
+function proofBanner(){return (state.proofRequests||[]).map(p=>'<section class="h-open late wd-proof"><span class="h-open-dot"></span><div class="grow"><b>📎 Adjunta el justificante de tu baja</b><small>'+esc(p.service+' · '+human(p.date)+' '+p.start+'–'+p.end)+(p.message?' · '+esc(p.message):'')+'</small></div><button type="button" class="btn primary" data-action="wd-proof" data-id="'+esc(p.id)+'">Adjuntar</button></section>').join('');}
+function wdProofModal(id){const p=(state.proofRequests||[]).find(x=>x.id===id);if(!p)return notice('Esta baja ya no necesita justificante.');
+ modal('Justificante de tu baja','<p class="muted">'+esc(p.service+' · '+human(p.date)+' '+p.start+'–'+p.end+' · '+(p.category||''))+'</p>'+(p.message?'<div class="wd-warn">'+esc(p.message)+'</div>':'')+'<form id="wdp-form" style="display:grid;gap:12px"><label class="form-label">Justificante · foto o PDF<input class="field" type="file" name="proof" required accept="image/jpeg,image/png,application/pdf"></label><p class="muted compact">Si no llega a tiempo, la baja contará como no justificada.</p><button class="primary" type="submit">Enviar justificante</button></form>');
+ $('#wdp-form').onsubmit=async e=>{e.preventDefault();const file=e.target.elements.proof.files[0];if(!file)return error(new Error('Elige el archivo.'));const b=e.target.querySelector('[type=submit]');b.disabled=true;try{const proofId=await uploadProof(file,'Justificante · baja de '+p.service+' '+p.date);await api('withdraw-proof',{id,proofId});$('#employee-modal').close();await load();notice('Justificante enviado. NOVA IA lo revisará en unos minutos.');}catch(ex){b.disabled=false;error(ex)}};}
 function openShifts(){return myAssignments().filter(a=>a.checkIn&&!a.checkOut&&!a.noShow);}
 function openShiftBanner(){return openShifts().map(a=>{const s=service(a.serviceId),e=endMs(a),over=Number.isFinite(e)&&Date.now()>e;
  return '<section class="h-open'+(over?' late':'')+'"><span class="h-open-dot"></span><div class="grow"><b>'+(over?'Tu turno terminó a las '+esc(a.end)+': ficha la salida':'Estás fichado desde las '+esc(hm(a.checkIn)))+'</b><small>'+esc((s.name||'Servicio')+' · '+a.start+'–'+a.end)+(over?' · solo pulsa el botón':'')+'</small></div><button type="button" class="btn primary" data-action="open-clock" data-id="'+esc(a.id)+'">⏱️ Fichar salida</button></section>';}).join('');}
@@ -162,7 +167,7 @@ function dashboard(){
   ...alerts.filter(([p])=>p!=='messages'&&!(p==='availability'&&!focus)).map(([p,t])=>{const sh={training:'Formación pendiente',documents:'Documentos por renovar',availability:'Indica tu disponibilidad'}[p];return '<button class="h-row" data-page="'+p+'"><span class="h-row-ic">'+navIcon(p)+'</span><span class="grow"><b>'+esc(sh||t)+'</b>'+(sh?'<small>'+esc(p==='availability'?'Así podremos contar contigo':t)+'</small>':'')+'</span><span class="h-chev">›</span></button>'})];
  const nextRows=week.filter(a=>a.status!=='pending'&&a!==focus&&a.status!=='rejected'&&['upcoming','live'].includes(shiftState(a))).slice(0,5).map(a=>{const d=new Date(a.date+'T12:00:00');return '<button class="h-row" data-action="detail" data-id="'+esc(a.id)+'"><span class="h-mini-date"><b>'+d.getDate()+'</b><small>'+esc(d.toLocaleDateString('es-ES',{weekday:'short'}).replace('.',''))+'</small></span><span class="grow"><b>'+esc(service(a.serviceId).name||'Servicio')+'</b><small>'+esc(a.start+'–'+a.end+((placeForAssignment(a)?.name||service(a.serviceId).venue)?' · '+(placeForAssignment(a)?.name||service(a.serviceId).venue):''))+'</small></span><span class="h-chev">›</span></button>'});
  $('#employee-content').innerHTML='<div class="h-home">'+(urgentOffers().length?'<section class="urgent-offers"><div class="urgent-head"><span class="urgent-dot"></span><b>SERVICIO URGENTE</b><small>Necesitamos cubrir '+(urgentOffers().length===1?'este puesto':'estos puestos')+' cuanto antes</small></div>'+urgentOffers().map(o=>offerCard(o)).join('')+'</section>':'')+(crewToday?'<a class="crew-banner" href="/crew-control/?service='+encodeURIComponent(crewToday.serviceId)+'&date='+encodeURIComponent(crewToday.date)+'"><span><b>'+(crewToday.date===today()?'Hoy eres Crew Head':'Serás Crew Head el '+esc(human(crewToday.date)))+'</b><small>'+esc(service(crewToday.serviceId).name||'')+'</small></span><strong>Abrir Crew Control →</strong></a>':'')+
- '<div class="h-greet"><h2>Hola, '+esc((n=>n.charAt(0).toUpperCase()+n.slice(1).toLowerCase())(String(state.user.name||'').trim().split(' ')[0]))+'</h2><small>'+esc(new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))+'</small></div>'+'<div class="h-grid"><div class="h-col">'+openShiftBanner()+pendingBlock(pending.filter(a=>a!==focus))+hero+chips+
+ '<div class="h-greet"><h2>Hola, '+esc((n=>n.charAt(0).toUpperCase()+n.slice(1).toLowerCase())(String(state.user.name||'').trim().split(' ')[0]))+'</h2><small>'+esc(new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))+'</small></div>'+'<div class="h-grid"><div class="h-col">'+proofBanner()+openShiftBanner()+pendingBlock(pending.filter(a=>a!==focus))+hero+chips+
  (rowsTodo.length?'<h3 class="h-sec">Pendiente <b>'+rowsTodo.length+'</b></h3><div class="h-list">'+rowsTodo.join('')+'</div>':'')+'</div><div class="h-col">'+
  tiles+
  (offersOpen.length?'<h3 class="h-sec">Servicios disponibles</h3><div class="offer-list">'+offersOpen.map(o=>offerCard(o)).join('')+'</div>':'')+
@@ -1428,6 +1433,8 @@ async function load(){
    /* v136 · el aviso lleva a lo suyo */
    const mine=myAssignments().filter(a=>a.status!=='rejected');
    if(k==='clock'&&mine.some(a=>a.id===id)){page='dashboard';setTimeout(()=>openClockModal(id),350);}
+   if(k==='wdproof'){page='dashboard';setTimeout(()=>wdProofModal(id),350);}
+   if(k==='messages')page='messages';
    else if(k==='shift'&&mine.some(a=>a.id===id)){if(page!=='service')servicePrev=page;serviceDetailId=id;page='service';}
    else if(k==='svc'){const a=mine.filter(a=>a.serviceId===id).sort((x,y)=>(x.date+x.start).localeCompare(y.date+y.start)).find(a=>a.date>=today())||mine.find(a=>a.serviceId===id);if(a){if(page!=='service')servicePrev=page;serviceDetailId=a.id;page='service';}else page='services';}
    else if(k==='offer'){page='dashboard';goOffer=id;}
@@ -1493,6 +1500,7 @@ document.addEventListener('click',async ev=>{
  if(action==='refresh')return load();
  if(action==='check-location')return verifyClockPosition(id);
  if(action==='open-clock')return openClockModal(id);
+ if(action==='wd-proof')return wdProofModal(id);
  if(action==='go-services'){page='services';return render()}
  if(action==='coord-enter'){coordSel.clear();coordKey=id;coordFilter='all';coordShiftSel='all';coordSearch='';coordinationPage();return window.scrollTo({top:0})}
  if(action==='coord-back'){coordKey='';return coordinationPage()}
