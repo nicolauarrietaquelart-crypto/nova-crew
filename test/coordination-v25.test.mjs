@@ -727,3 +727,17 @@ test('v223 · justificantes falsos: PDF retocado o el mismo archivo en otra baja
  assert.equal(al(a2.id).status,'open');assert.equal(al(a2.id).ai.decision,'consultar_oficina');assert.equal(al(a2.id).ai.fraud.risk,'alto');assert.ok(al(a2.id).ai.fraud.signals.some(x=>/Photoshop/.test(x)));
  assert.equal(al(a3.id).ai.decision,'consultar_oficina');assert.ok(al(a3.id).ai.fraud.signals.some(x=>/mismo archivo/.test(x)));
 });
+test('v224 · con sospecha de justificante falso (también riesgo medio) la IA no decide ni avisa al trabajador',async()=>{
+ const env={AI:{run:async()=>({response:'{"decision":"injustificada","motivo":"El parte parece retocado","fraude":{"riesgo":"medio","senales":["la fecha tiene otra tipografía"]}}'}),toMarkdown:async()=>[{data:'Parte'}]}};
+ const f=await setup(env);
+ const s=await f.save('services',{name:'Baja M',clientId:f.svc.clientId,venue:'X',date:'2030-05-01',endDate:'2030-05-01',start:'08:00',end:'12:00',required:1});
+ const a=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:'2030-05-01',endDate:'2030-05-01',start:'08:00',end:'12:00',costRate:10,chargeRate:20});
+ const before=(await f.call('state',null,f.h)).body.messages?.length||0;
+ const p=(await f.call('employee-document-upload',{name:'parte.pdf',content:btoa('%PDF-1.7 parte %%EOF'),type:'justification'},f.h)).body.record.id;
+ assert.equal((await f.call('assignment-withdraw',{id:a.id,category:'Enfermedad',reason:'Fiebre',proofId:p},f.h)).status,200);
+ await new Promise(r=>setTimeout(r,80));await f.api.alarm();
+ const al=(await f.call('state',null,f.g)).body.staffAlerts.find(x=>x.assignmentId===a.id);
+ assert.equal(al.status,'open','no decide');assert.equal(al.ai.decision,'consultar_oficina');assert.match(al.ai.doubt,/justificante/);
+ const me=(await f.call('state',null,f.h)).body;assert.ok(!(me.messages||[]).slice(before).some(m=>/retoc|falso|justificad|no justificada|aceptad|rechaz/i.test(m.content)),'al trabajador no le llega ninguna decisión: '+JSON.stringify((me.messages||[]).slice(before).map(m=>m.content)));
+ const w=me.myWithdrawals.find(x=>x.id===al.id);assert.equal(w.motive,'','el trabajador no ve la sospecha');
+});
