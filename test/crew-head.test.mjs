@@ -395,3 +395,22 @@ test('v180 · la salida se ficha por geolocalización aunque haya coordinador o 
  const out=await geo(b,'out');assert.equal(out.status,200,JSON.stringify(out.body));
  assert.ok((await st('hand2')).find(x=>x.id===s.a2.id).checkOut);
 });
+
+test('v235 · «No presentado» y «Contactado» van de Coordinación a Crew Control y al revés',async()=>{
+ const s=await scenario();globalThis.NOVA_CLOCK_WINDOW_OFF=true;
+ const env={OFFICE_STATE:{idFromName:()=>1,get:()=>({fetch:r=>s.api(r)})}};
+ const cc=async(code,cookie,method='GET',payload)=>{const r=await worker.fetch(new Request('https://nova.test/api/services/'+code+'?format=snapshot',{method,headers:{cookie,'x-service-code':code,'content-type':'application/json',origin:'https://nova.test'},body:payload?JSON.stringify(payload):undefined}),env);return {status:r.status,body:await r.json()};};
+ const code=(await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-01'},s.people.head.cookie)).body.code;
+ let a2=(await s.request('state',null,s.people.coord.cookie)).body.coordinatorRoster.find(x=>x.id===s.a2.id);
+ let up=await s.request('coord-update',{id:a2.id,revision:a2.revision,changes:{status:'absent'}},s.people.coord.cookie);assert.equal(up.status,200,JSON.stringify(up.body));
+ let snap=(await cc(code,s.people.head.cookie)).body.service;
+ assert.equal(snap.workers.find(w=>w.id===s.a2.id).status,'NO PRESENTADO','coordinación → Crew Control');
+ // Crew Control lo deshace y marca «No presentado» a otra persona
+ const e=structuredClone(snap),w2=e.workers.find(x=>x.id===s.a2.id),w1=e.workers.find(x=>x.id===s.a1.id);
+ w2.status='PENDIENTE';w2._fieldTimes={...w2._fieldTimes,status:Number(w2._fieldTimes?.status||0)+1};
+ w1.status='NO PRESENTADO';w1._fieldTimes={...w1._fieldTimes,status:Number(w1._fieldTimes?.status||0)+1};
+ const r=await cc(code,s.people.head.cookie,'PUT',{service:e,revision:snap._syncRevision});assert.equal(r.status,200,JSON.stringify(r.body));
+ const st=(await s.m('state')).body.assignments;
+ assert.equal(st.find(a=>a.id===s.a1.id).noShow,true,'Crew Control → NOVA');
+ assert.equal(!!st.find(a=>a.id===s.a2.id).noShow,false,'deshacer en Crew Control quita el no presentado');
+});

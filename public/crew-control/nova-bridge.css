@@ -43,3 +43,7 @@ header{position:relative}
 @media(max-width:700px){.nova-hdr .nova-scan,.nova-scan{width:40px!important;height:40px!important;padding:0!important;justify-content:center}.nova-scan span{display:none!important}}
 /* v118 · líneas sin cubrir */
 .nova-vacant{opacity:.6;font-style:italic;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(0,0,0,.03) 0 8px,transparent 8px 16px)}
+
+/* v235 · volver al área de empleado: solo una flecha */
+header .nova-back,.nova-hdr .nova-back{width:40px!important;height:40px!important;padding:0!important;justify-content:center!important;border-radius:12px!important;gap:0!important}
+header .nova-back span{display:none!important}

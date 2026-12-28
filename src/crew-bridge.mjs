@@ -92,6 +92,14 @@ export function createCrewBridge(h){
    row.status='PENDIENTE';bump('status');
    if(row.arrivalAt){row.arrivalAt='';bump('arrivalAt');}
   }
+  /* v235 · también llegan a Crew Control «No presentado», «Contactado» y las dietas que se cambian en Coordinación */
+  if(a.noShow&&!a.checkIn&&!a.present){if(row.status!=='NO PRESENTADO'){row.status='NO PRESENTADO';bump('status');}}
+  else if(row.status==='NO PRESENTADO'&&!a.noShow){row.status=a.contacted?'CONTACTADO':'PENDIENTE';bump('status');}
+  if(!a.checkIn&&!a.present&&!a.noShow){
+   if(a.contacted&&row.status==='PENDIENTE'){row.status='CONTACTADO';bump('status');}
+   else if(a.contacted===false&&row.status==='CONTACTADO'){row.status='PENDIENTE';bump('status');}
+  }
+  if(row.actualDiet!==''&&row.actualDiet!=null&&a.dietCount!=null&&Number(row.actualDiet)!==Number(a.dietCount))row.actualDiet=String(Number(a.dietCount||0));
   if(a.checkOut)row.actualEnd=localHM(a.checkOut);
   row._fieldTimes=ft;
   return row;
@@ -225,6 +233,9 @@ export function createCrewBridge(h){
    }
    if(!w.actualEnd&&p.actualEnd&&a.checkOut&&!older('realOut','actualEnd')){mark('realOut','actualEnd');a.checkOut='';changed=true;events.push('undo-out');}
    if(w.status==='CONTACTADO'&&!a.contacted){a.contacted=true;changed=true;}
+   /* v235 · «No presentado» en Crew Control = no presentado en NOVA (y deshacerlo también) */
+   const noShowCC=w.status==='NO PRESENTADO';
+   if(noShowCC!==(a.noShow===true)&&w.status!==p.status&&!a.checkIn&&!older('status','status')){mark('status','status');a.noShow=noShowCC;if(noShowCC)a.present=false;changed=true;events.push(noShowCC?'no-show':'undo-no-show');}
    const team=teams.get(String(w.teamId||''));
    const teamName=team?text(team.name,100):'';
    if(teamName!==(a.team||'')&&String(w.teamId||'')!==String(p.teamId||'')){a.team=teamName;a.vestColor=team&&!team.noVest?text(team.colorName||'',30):'';changed=true;}
