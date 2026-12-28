@@ -129,3 +129,45 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .fit-card ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}
 .fit-good{margin:0;font-size:13px;color:#1E7A4A}.fit-alt{margin:0;font-size:13px;color:#3C3F46}
 .fit-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+
+/* v231 · Días y turnos más claros (crear y ver servicios / presupuestos) */
+.day-tile{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:60px;padding:0 6px;border-radius:16px;background:#FFF0E5;color:#B4500F;line-height:1.05;flex-shrink:0}
+.day-tile b{font-family:"Sora",system-ui,sans-serif;font-size:22px;font-weight:800;color:#16171B}
+.day-tile small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+/* creador */
+#sf-days{display:flex;flex-direction:column;gap:28px}
+.sf-day{background:#FFFFFF!important;border:0!important;box-shadow:none!important;border-radius:24px!important;padding:18px!important;position:relative}
+.sf-day+.sf-day{margin-top:4px}
+.sf-day-h{display:flex!important;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:14px!important;margin-bottom:14px!important;border-bottom:1px solid #EEEEEA!important}
+.sf-day-h>b{font-family:"Sora",system-ui,sans-serif;font-size:18px}
+.sf-turnos{display:flex;flex-direction:column;gap:14px}
+.sf-turno{background:#F7F7F4!important;border:0!important;box-shadow:none!important;border-radius:20px!important;border-left:4px solid #FF6B1A!important}
+.sf-turno header .sf-sum{font-family:"Sora",system-ui,sans-serif;font-size:17px;font-weight:700;color:#16171B}
+.sf-turno header small{color:#6A6D75}
+.sf-turno header .sf-n{background:#FFFFFF!important;color:#B4500F!important;box-shadow:none!important}
+.sf-add{border-radius:16px!important;border:1.5px dashed #F2B48C!important;background:#FFFBF7!important}
+.sf-xdiet{border-radius:14px!important}
+.sf-dico{display:inline-flex;align-items:center}
+.sf-xdiet.on .sf-dico{color:#1E7A4A}.sf-xdiet.over .sf-dico{color:#B4500F}
+.ic-diet,.ic-warn{display:inline-block;vertical-align:-3px}
+.diet-chip .ic-diet{margin-right:4px}
+/* ver servicio */
+.service-day-panel{background:#FFFFFF!important;border:0!important;box-shadow:none!important;border-radius:24px!important;padding:20px!important;margin-bottom:24px!important}
+.service-day-panel>header{display:flex!important;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #EEEEEA}
+.service-day-panel>header .grow{flex:1;min-width:180px}
+.service-day-panel>header h3{font-size:19px!important;margin:2px 0!important}
+.service-block{background:#F7F7F4!important;border:0!important;box-shadow:none!important;border-radius:20px!important;border-left:4px solid #FF6B1A!important;margin-top:12px!important}
+.blk-time{font-family:"Sora",system-ui,sans-serif;font-size:20px;font-weight:800;color:#16171B;margin:2px 0}
+/* presupuesto */
+.qp-dayhead{display:flex;align-items:center;gap:12px;margin:22px 0 10px}
+.qp-dayhead:first-child{margin-top:4px}
+.qp-dayhead>b{font-family:"Sora",system-ui,sans-serif;font-size:17px}
+.quote-plan-row{border-radius:20px!important;border-left:4px solid #FF6B1A!important;box-shadow:none!important}
+/* incidencias del servicio */
+.svinc-list{display:flex;flex-direction:column;gap:10px}
+.svinc{display:flex;gap:14px;align-items:flex-start;background:#FFFFFF;border-radius:18px;padding:14px 16px;border-left:4px solid #F2B48C}
+.svinc.high{border-left-color:#D93B3B}.svinc.done{opacity:.65;border-left-color:#9FD3B5}
+.svinc-top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.svinc-top small{color:#6A6D75}
+.svinc p{margin:6px 0 0;font-size:14px;line-height:1.45}
+.svinc-do{color:#3C3F46}
+.svinc-side{display:flex;flex-direction:column;gap:8px;align-items:flex-end;flex-shrink:0}
