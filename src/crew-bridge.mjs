@@ -172,7 +172,7 @@ export function createCrewBridge(h){
   if(!versionsValid(prev,snap))fail('El servicio contiene fichajes de una versión anterior. Recarga el servicio antes de volver a guardar.',422);
 
   const prevById=new Map(prev.workers.map(w=>[w.id,w])),stamp=now(),date=ctx.map.date;
-  /* v142 · las líneas certificadas por Gestoría no se tocan desde Crew Control: se queda lo que había. */
+  /* v142 · las líneas realizadas por Gestoría no se tocan desde Crew Control: se queda lo que había. */
   const certified=new Set(ctx.assignments.filter(x=>x.certifiedAt).map(x=>x.id));
   snap.workers=snap.workers.map(w=>certified.has(w.id)?prevById.get(w.id):w);
   const teams=new Map((snap.teams||[]).map(t=>[String(t.id),t]));

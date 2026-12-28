@@ -60,16 +60,16 @@ export async function dailyFacts(R, today = madridToday()) {
   /* v225 · borradores preparados automáticamente: solo hay que revisarlos y validarlos */
   try { const aq = (await R('quotes')).filter(q => q.autoDraft && q.status === 'draft' && !q.archived), ai = invoices.filter(i => i.autoDraft && i.status === 'draft' && !i.archived);
     if (aq.length) add(2, { kind: 'page', page: 'quotes', when: 'Presupuestos', title: `${aq.length} presupuesto${aq.length > 1 ? 's' : ''} preparado${aq.length > 1 ? 's' : ''} por NOVA`, detail: clip('Revisar y enviar: ' + aq.map(q => q.serviceName || '').filter(Boolean).join(', '), 140) });
-    if (ai.length) add(2, { kind: 'page', page: 'invoices', when: 'Facturas', title: `${ai.length} factura${ai.length > 1 ? 's' : ''} preparada${ai.length > 1 ? 's' : ''} por NOVA`, detail: 'Servicios certificados: revisar y emitir.' }); } catch {}
+    if (ai.length) add(2, { kind: 'page', page: 'invoices', when: 'Facturas', title: `${ai.length} factura${ai.length > 1 ? 's' : ''} preparada${ai.length > 1 ? 's' : ''} por NOVA`, detail: 'Servicios realizados: revisar y emitir.' }); } catch {}
   /* v220 · bajas en las que NOVA IA tiene dudas o falta valorar */
   try { for (const al of (await R('staffAlerts')).filter(x => x.type === 'withdrawal' && (x.ai?.decision === 'consultar_oficina' && x.status === 'open' || x.status === 'removed' && !x.ai?.needProof)).slice(0, 5))
     add(1, { kind: 'incident', id: al.id, page: 'staff-alerts', when: 'Baja', title: wname(al.workerId) + ' · ' + (services.find(s => s.id === al.serviceId)?.name || 'Servicio') + ' ' + dmy(al.date), detail: clip(al.ai?.doubt || al.ai?.motivo || (al.category + ' — ' + al.reason), 140) }); } catch {}
   /* liquidaciones pendientes de cerrar */
   const toSettle = services.filter(s => !s.archived && s.status !== 'cancelled' && s.settlementStatus !== 'confirmed' && (s.endDate || s.date) < today && assignments.some(a => a.serviceId === s.id && live(a))).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
   if (toSettle.length) add(toSettle.some(s => (s.endDate || s.date) <= addDays(today, -7)) ? 1 : 2, { kind: 'page', page: 'closed', when: 'Liquidar', title: `${toSettle.length} ${toSettle.length === 1 ? 'liquidación pendiente' : 'liquidaciones pendientes'} de cerrar`, detail: toSettle.slice(0, 3).map(s => `${sname(s)} (${dmy(s.endDate || s.date)})`).join(' · ') + (toSettle.length > 3 ? ` y ${toSettle.length - 3} más` : '') });
-  /* certificados sin facturar */
+  /* realizados sin facturar */
   const toInvoice = services.filter(s => !s.archived && s.settlementStatus === 'confirmed' && s.status !== 'cancelled' && !invoices.some(f => f.serviceId === s.id && !f.archived));
-  if (toInvoice.length) add(2, { kind: 'page', page: 'closed', when: 'Facturar', title: `${toInvoice.length} ${toInvoice.length === 1 ? 'servicio certificado' : 'servicios certificados'} sin facturar`, detail: toInvoice.slice(0, 3).map(s => sname(s)).join(' · ') });
+  if (toInvoice.length) add(2, { kind: 'page', page: 'closed', when: 'Facturar', title: `${toInvoice.length} ${toInvoice.length === 1 ? 'servicio realizado' : 'servicios realizados'} sin facturar`, detail: toInvoice.slice(0, 3).map(s => sname(s)).join(' · ') });
   /* facturas vencidas */
   const overdue = invoices.filter(i => i.status === 'issued' && i.dueDate && i.dueDate < today && !i.paidAt);
   if (overdue.length) add(2, { kind: 'page', page: 'invoices', when: 'Cobrar', title: `${overdue.length} ${overdue.length === 1 ? 'factura vencida' : 'facturas vencidas'}`, detail: overdue.slice(0, 3).map(i => `${i.number || 'borrador'} · ${cname(i.clientId)}`).join(' · ') });
@@ -323,7 +323,7 @@ export async function officeQuick(R, question, now = new Date()) {
   /* liquidaciones */
   if (has('liquid', 'certific', 'cerrar servicio', 'por cerrar')) {
     const pend = D.services.filter(s => !s.archived && s.status !== 'cancelled' && s.settlementStatus !== 'confirmed' && (s.endDate || s.date) < today && D.assignments.some(a => a.serviceId === s.id && liveA(a))).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
-    return pend.length ? `Liquidaciones pendientes: **${pend.length}**\n` + pend.map(s => { const as = D.assignments.filter(a => a.serviceId === s.id && liveA(a)), c = as.filter(a => a.certifiedAt).length, open = as.filter(a => a.checkIn && !a.checkOut).length; return `- ${s.ref || ''} ${s.name} · ${cn(s.clientId)} · ${s.endDate || s.date} · ${c}/${as.length} líneas certificadas${open ? ' · ' + open + ' fichaje' + (open > 1 ? 's' : '') + ' abierto' + (open > 1 ? 's' : '') : ''}`; }).join('\n') : 'No hay liquidaciones pendientes. ✅';
+    return pend.length ? `Liquidaciones pendientes: **${pend.length}**\n` + pend.map(s => { const as = D.assignments.filter(a => a.serviceId === s.id && liveA(a)), c = as.filter(a => a.certifiedAt).length, open = as.filter(a => a.checkIn && !a.checkOut).length; return `- ${s.ref || ''} ${s.name} · ${cn(s.clientId)} · ${s.endDate || s.date} · ${c}/${as.length} líneas realizadas${open ? ' · ' + open + ' fichaje' + (open > 1 ? 's' : '') + ' abierto' + (open > 1 ? 's' : '') : ''}`; }).join('\n') : 'No hay liquidaciones pendientes. ✅';
   }
   /* incidencias */
   if (has('incidenc')) {
@@ -354,7 +354,7 @@ export async function officeContext(R, now = new Date(), question = '') {
   L.push('', '=== PRÓXIMOS 10 DÍAS ==='); for (let i = 0; i < 10; i++) L.push(dayText(dayFacts(D, addDays(today, i))));
   const svc = D.services.filter(s => !s.archived && s.status !== 'cancelled' && (s.endDate || s.date) >= addDays(today, -14) && s.date <= addDays(today, 30)).sort((a, b) => a.date.localeCompare(b.date));
   L.push('', '=== SERVICIOS (últimas 2 semanas y próximo mes) ===');
-  for (const s of svc.slice(0, 50)) L.push(`- ${s.ref || ''} ${s.name} · cliente ${cn(s.clientId) || '—'} · del ${s.date} al ${s.endDate || s.date} · ${s.venue || ''} · ${s.settlementStatus === 'confirmed' ? 'certificado' : (s.endDate || s.date) < today ? 'POR LIQUIDAR' : 'próximo'}`);
+  for (const s of svc.slice(0, 50)) L.push(`- ${s.ref || ''} ${s.name} · cliente ${cn(s.clientId) || '—'} · del ${s.date} al ${s.endDate || s.date} · ${s.venue || ''} · ${s.settlementStatus === 'confirmed' ? 'realizado' : (s.endDate || s.date) < today ? 'POR LIQUIDAR' : 'próximo'}`);
   const ym = today.slice(0, 7);
   L.push('', '=== TRABAJADORES (turnos este mes · categorías) ===');
   for (const w of D.workers.filter(activeW).slice(0, 300)) L.push(`- ${w.name}: ${D.assignments.filter(a => liveA(a) && a.workerId === w.id && (a.date || '').startsWith(ym)).length} turnos · ${(w.categories || []).slice(0, 5).join(', ') || 'sin categoría'} · ${w.contractType || 'eventual'}`);

@@ -63,7 +63,7 @@ export function assistantContext(st, now = new Date()) {
   if (avail.length) L.push(`DISPONIBILIDAD MARCADA: ${avail.map(a => a.date + ' ' + (a.status === 'available' ? 'disponible' : a.status === 'unavailable' ? 'no disponible' : a.status)).join('; ')}.`);
   const ym = today.slice(0, 7), month = mine.filter(a => (a.date || '').startsWith(ym));
   const hours = month.reduce((n, a) => n + Number(a.hours || 0), 0), gross = month.reduce((n, a) => n + Number(a.grossPay || 0), 0);
-  L.push(`ESTE MES: ${month.length} turnos, ${Math.round(hours * 10) / 10} h${gross ? ', ' + Math.round(gross * 100) / 100 + ' € brutos ya certificados' : ''}.`);
+  L.push(`ESTE MES: ${month.length} turnos, ${Math.round(hours * 10) / 10} h${gross ? ', ' + Math.round(gross * 100) / 100 + ' € brutos ya realizados' : ''}.`);
   return L.join('\n');
 }
 

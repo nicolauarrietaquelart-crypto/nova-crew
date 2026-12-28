@@ -15271,10 +15271,10 @@ function crewCanEditWorkerIds(ids){
     alert('Este día está cerrado. Los cambios están bloqueados.');
     return false;
   }
-  /* v142 · líneas certificadas por Gestoría: bloqueadas */
+  /* v142 · líneas realizadas por Gestoría: bloqueadas */
   const certified=(state.service.workers||[]).filter(w=>w.certified&&ids.some(id=>String(id)===String(w.id)));
   if(certified.length){
-    alert((certified.length===1?certified[0].personal+' ya está certificado':'Hay '+certified.length+' trabajadores ya certificados')+'. Esa línea no se puede modificar.');
+    alert((certified.length===1?certified[0].personal+' ya está realizado':'Hay '+certified.length+' trabajadores ya realizados')+'. Esa línea no se puede modificar.');
     return false;
   }
   const duplicates=new Set(crewDuplicateWorkerIds(state.service));
@@ -19110,7 +19110,7 @@ function workerRowHtml(w){
   return `<tr data-worker-row="${escapeAttr(w.id)}" data-shift-key="${escapeAttr(shiftKey)}"
     aria-selected="${state.selected.has(w.id)?'true':'false'}"
     onclick="handleWorkerRowClick(event,'${escapeAttr(w.id)}')"
-    class="${w.included?'':'excluded'} ${w.certified?'crew-certified':''} ${shiftCollapsed?'shift-row-hidden':''} ${state.selected.has(w.id)?'worker-row-selected':''}" ${w.certified?'title="Línea certificada: bloqueada"':''}>
+    class="${w.included?'':'excluded'} ${w.certified?'crew-certified':''} ${shiftCollapsed?'shift-row-hidden':''} ${state.selected.has(w.id)?'worker-row-selected':''}" ${w.certified?'title="Línea realizada: bloqueada"':''}>
     <td class="mobile-check"><input type="checkbox" ${state.selected.has(w.id)?'checked':''}
       tabindex="-1" aria-hidden="true"
       onchange="toggleSelected('${escapeAttr(w.id)}',this.checked)"></td>

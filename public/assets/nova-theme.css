@@ -171,3 +171,22 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .svinc p{margin:6px 0 0;font-size:14px;line-height:1.45}
 .svinc-do{color:#3C3F46}
 .svinc-side{display:flex;flex-direction:column;gap:8px;align-items:flex-end;flex-shrink:0}
+
+/* v232 · creador de servicios: botones más limpios */
+.sf-stepper{display:inline-flex!important;align-items:center;height:48px;border:1px solid #E6E6E1!important;border-radius:14px!important;background:#FFFFFF!important;overflow:hidden;box-shadow:none!important;padding:0!important}
+.sf-stepper button{width:42px;height:100%!important;border:0!important;background:transparent!important;color:#16171B!important;font-size:20px!important;font-weight:600!important;box-shadow:none!important;border-radius:0!important}
+.sf-stepper button:hover{background:#F5F5F2!important}
+#content #service-wizard-form .sf-stepper input,#content .sf-stepper input,.sf-stepper input{width:46px!important;height:100%!important;border:0!important;border-left:1px solid #EEEEEA!important;border-right:1px solid #EEEEEA!important;border-radius:0!important;background:transparent!important;text-align:center;font-weight:700!important;outline:none!important;box-shadow:none!important;padding:0!important;-moz-appearance:textfield}
+.sf-stepper input::-webkit-outer-spin-button,.sf-stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.sf-xdel{border:0!important;background:#FFFFFF!important;color:#6A6D75!important;border-radius:14px!important;box-shadow:none!important}
+.sf-xdel:hover{background:#FDECEC!important;color:#B42F2F!important}
+.sf-xdel svg{stroke:currentColor!important;color:currentColor!important}
+.sf-dbtn{border:0!important;border-radius:12px!important;padding:8px 14px!important;font-weight:700!important;font-size:13px!important;box-shadow:none!important;background:#FFFFFF!important;color:#16171B!important}
+.sf-xdiet.on .sf-dbtn,.sf-xdiet.over .sf-dbtn{color:#6A6D75!important}
+.sf-xdiet.on .sf-dbtn:hover{background:#FDECEC!important;color:#B42F2F!important}
+.sf-xdiet.off .sf-dbtn{background:#16171B!important;color:#FFFFFF!important}
+.sf-xdiet{background:#F1F1EE!important;border:0!important}
+.sf-xdiet.on{background:#E7F4EC!important}
+.sf-xdiet.over{background:#FFF0E5!important}
+.sf-xadd{font-weight:700!important}
+.fit-info{margin:0;font-size:13px;color:#6A6D75}

@@ -156,7 +156,7 @@ async function requireCrewHead(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Crew Control es exclusivo del Crew Head asignado.',403);
  if(!isCrewDay(await crewHeadDays(db,actor),a))fail('Solo el Crew Head asignado a este servicio y día puede modificarlo.',403);
  if(await crewDayClosed(db,a))fail('Este día ya está cerrado por el Crew Head. Pide que se reabra.',409);
- if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
+ if(a.certifiedAt)fail('Esta línea ya está realizada y no se puede modificar.',409);
 }
 /* v52 · fichaje por geolocalización: solo si eres el coordinador de tu bloque (o Crew Head de ese día)
    o si tu bloque no tiene coordinador, aunque haya Crew Head. */
@@ -185,7 +185,7 @@ async function coordinatesService(db,actor,serviceId){
 async function requireCoordinatorEdit(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Solo coordinadores trabajadores.',403);
  await canCoordinateAssignment(db,actor,a);
- if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
+ if(a.certifiedAt)fail('Esta línea ya está realizada y no se puede modificar.',409);
  if(await crewDayClosed(db,a))fail('Este día ya está cerrado. Pide que se reabra.',409);
  if((await rows(db,'coordClosures')).some(c=>!c.archived&&c.closedBy===actor.id&&c.assignmentIds.includes(a.id)))fail('Ya cerraste la coordinación de este día. Pide que se reabra.',409);
 }
@@ -303,7 +303,7 @@ function publicAssignment(a,actor){
  /* v153 · el trabajador no ve sus valoraciones; un coordinador sí ve las estrellas de otros (las pone él), nunca el motivo. */
  const rest=a.workerId===actor.workerId?(({rating,ratingUniformidad,ratingActitud,ratingPuntualidad,...x})=>x)(rest0):rest0;
  // Worker receives only their own gross remuneration and settlement state, never customer rates.
- /* v144 · la línea certificada por Gestoría ya muestra al trabajador su importe, aunque el servicio siga abierto. */
+ /* v144 · la línea realizada por Gestoría ya muestra al trabajador su importe, aunque el servicio siga abierto. */
  if(actor.role!=='manager'&&a.workerId===actor.workerId){const ok=a.settlementStatus==='confirmed'||Boolean(a.certifiedAt);return {...rest,dietPayAmount:ok?dietPay(a):null,grossPay:ok?money((a.workerUnits??a.workerHours??a.hours??0)*(a.costRate??0)+dietPay(a)+coordPay(a)+regPay(a)):null,regularization:ok?regPay(a):null,coordPlus:ok?coordPay(a):null,payStatus:ok?'confirmed':'pending',paidHours:ok?(a.workerUnits??a.workerHours??a.hours):null};}
  return rest;
 }
@@ -784,7 +784,7 @@ async function quotePlanSave(db,actor,input){
       await audit(db,actor,'quote-plan-save','quotes',full.id);return {record:full};
     
 }
-/* v225 · factura (borrador) desde las líneas certificadas de un servicio */
+/* v225 · factura (borrador) desde las líneas realizadas de un servicio */
 async function invoiceFromService(db,actor,b){
     managerOnly(actor);const service=await record(db,'services',b.serviceId);if(service.archived||service.status==='cancelled')fail('Servicio inactivo.');
     const day=b.date?date(b.date):'';
@@ -875,7 +875,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   return r;}
  async function kickAi(delay=1500){if(!storage.setAlarm)return;try{const cur=await storage.getAlarm?.();if(!cur||cur>Date.now()+delay)await storage.setAlarm(Date.now()+delay);}catch{}}
  /* v218 · análisis al momento: las incidencias (coordinación, Crew Control, trabajadores) y bajas se analizan nada más guardarse; la alarma queda de reserva */
- /* v225 · Borradores automáticos: cuando llega una petición de cliente, NOVA prepara el presupuesto; cuando un servicio queda certificado, prepara la factura.
+ /* v225 · Borradores automáticos: cuando llega una petición de cliente, NOVA prepara el presupuesto; cuando un servicio queda realizado, prepara la factura.
     La oficina solo revisa y valida (envía el presupuesto o emite la factura). */
  let draftRunning=null;
  async function autoDrafts(){
@@ -900,7 +900,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    try{
     const r=await storage.transaction(async db=>{const res=await invoiceFromService(db,bot,{serviceId:s.id});for(const inv of res.records||[res.record])if(inv)await db.put(key('invoices',inv.id),{...inv,autoDraft:true});const cur=await db.get(key('services',s.id));if(cur)await db.put(key('services',s.id),{...cur,autoInvoiceAt:now()});return res;});
     done++;const total=(r.records||[r.record]).reduce((n,i)=>n+Number(i?.total||0),0);
-    notes.push({userIds:mgrs.map(u=>u.id),title:'🧾 Factura preparada: '+s.name,body:'Servicio certificado'+(total?' · '+total.toLocaleString('es-ES',{style:'currency',currency:'EUR'}):'')+'. Revísala y emítela.',url:'/#invoices',tag:'ai-inv-'+s.id});
+    notes.push({userIds:mgrs.map(u=>u.id),title:'🧾 Factura preparada: '+s.name,body:'Servicio realizado'+(total?' · '+total.toLocaleString('es-ES',{style:'currency',currency:'EUR'}):'')+'. Revísala y emítela.',url:'/#invoices',tag:'ai-inv-'+s.id});
    }catch(e){await storage.put(key('services',s.id),{...s,autoInvoiceAt:now(),autoInvoiceError:String(e?.message||'error').slice(0,200)});}
   }
   if(notes.length){try{await deliver(storage,env,notes,env.__pushFetch||globalThis.fetch);}catch{}}
@@ -2087,7 +2087,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     const ticket=await db.get('office/qr/'+b.qrHash);const scanAt=Number(b.scannedAt)>0&&Number(b.scannedAt)<=Date.now()+60000&&Number(b.scannedAt)>=Date.now()-12*3600000?Math.min(Number(b.scannedAt),Date.now()):Date.now();
     if(ticket?.usedAt){if(ticket.usedBy===actor.id&&ticket.result)return ticket.result;fail('Este QR ya se ha utilizado.',409);}
     if(!ticket||ticket.expires<scanAt||(ticket.supersededAt&&ticket.supersededAt<scanAt))fail('QR caducado, utilizado o sustituido. Genera uno nuevo.',409);
-    const a=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,a);await canService(db,actor,a.serviceId);const service=await record(db,'services',a.serviceId);if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
+    const a=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,a);await canService(db,actor,a.serviceId);const service=await record(db,'services',a.serviceId);if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está realizada y no se puede modificar.',409);
     if(a.archived||service.archived||['completed','cancelled'].includes(service.status))fail('Servicio no disponible.',409);
     const effectivePlace=a.placeId?await db.get(key('servicePlaces',a.placeId)):null;
     validateGeofence(effectivePlace?.lat!=null?{venueLat:effectivePlace.lat,venueLng:effectivePlace.lng,radiusMeters:effectivePlace.radiusMeters}:service,b);
@@ -2277,7 +2277,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='clock'){
     const a=await record(db,'assignments',b.id);revision(a,b);const s=await record(db,'services',a.serviceId);
     if(a.archived||s.archived||['cancelled','completed'].includes(s.status))fail('El servicio no admite fichajes.',409);
-    if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
+    if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está realizada y no se puede modificar.',409);
      if(actor.role!=='manager'&&actor.workerId===a.workerId&&b.mode==='geo'){
       /* v180 · la salida siempre se ficha con geolocalización (nadie escanea QRs al final de la jornada). */
       if(!(b.action==='out'&&a.checkIn)&&!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);
@@ -2303,8 +2303,8 @@ export function createOfficeApi(storage,env={},ctx=null){
     await db.put(key('availability',id),{id,workerId,date:day,status,start,end,...(slots?{slots}:{}),notes:text(b.notes,500),revision:(old?.revision||0)+1,updatedAt:now()});await audit(db,actor,'availability','availability',id);return {};
    }
    if(op==='settlement-reopen'){
-     /* v92 · reabrir una liquidación certificada para corregirla (queda registrado). */
-     managerOnly(actor);const s=await record(db,'services',b.serviceId);if(s.settlementStatus!=='confirmed')fail('La liquidación no está certificada.',409);
+     /* v92 · reabrir una liquidación realizada para corregirla (queda registrado). */
+     managerOnly(actor);const s=await record(db,'services',b.serviceId);if(s.settlementStatus!=='confirmed')fail('La liquidación no está realizada.',409);
      const stamp=now();for(const a of (await rows(db,'assignments')).filter(a=>a.serviceId===s.id&&a.settlementStatus==='confirmed'))await db.put(key('assignments',a.id),{...a,settlementStatus:'',reopenedAt:stamp,revision:a.revision+1,updatedAt:stamp});
      await db.put(key('services',s.id),{...s,settlementStatus:'reopened',reopenedAt:stamp,reopenedBy:actor.name,revision:s.revision+1,updatedAt:stamp});
      await audit(db,actor,'settlement-reopen','services',s.id,text(b.reason,300));return {};
@@ -2319,7 +2319,7 @@ export function createOfficeApi(storage,env={},ctx=null){
       let auto={};if(on&&a.checkIn&&!a.checkOut&&!a.noShow){let d=a.endDate||a.date;if(d===a.date&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);let o=madridISO(d,a.end);if(o<a.checkIn)o=a.checkIn;auto={checkOut:o,autoCheckOut:true};}
       const v={...a,...auto,certifiedAt:on?stamp:'',certifiedBy:on?actor.id:'',revision:a.revision+1,updatedAt:stamp};await db.put(key('assignments',a.id),v);out.push(v);
       await audit(db,actor,on?'line-certify':'line-uncertify','assignments',a.id);}
-     /* v211 · cuando todas las líneas de un servicio están certificadas, el servicio pasa solo a «Certificadas» */
+     /* v211 · cuando todas las líneas de un servicio están realizadas, el servicio pasa solo a «Realizadas» */
      const moved=[];if(on)for(const sid of new Set(out.map(a=>a.serviceId))){const sv=await db.get(key('services',sid));if(!sv||sv.archived||sv.status==='cancelled'||sv.settlementStatus==='confirmed')continue;
       const live=(await rows(db,'assignments')).filter(a=>a.serviceId===sid&&!a.archived&&(a.status!=='rejected'||a.noShowChargeApproved));
       if(live.length&&live.every(a=>a.certifiedAt)){await confirmSettlement(db,actor,sv);moved.push(sid);}}
@@ -2353,7 +2353,7 @@ export function createOfficeApi(storage,env={},ctx=null){
      return {record:await saveEntity(db,actor,'quotes',{clientId:service.clientId,serviceId:service.id,date:issuedDate,dueDate,notes:'Presupuesto generado desde comanda; revisar cantidades y condiciones.',lines})};
     }
     if(op==='assignment-diets'){
-     /* v110 · dietas en el cierre: pago al trabajador y cobro al cliente. Con liquidación certificada se puede corregir el pago; el cobro, mientras no haya factura emitida. */
+     /* v110 · dietas en el cierre: pago al trabajador y cobro al cliente. Con liquidación realizada se puede corregir el pago; el cobro, mientras no haya factura emitida. */
      managerOnly(actor);const a=await record(db,'assignments',required(b.id,'la asignación'));
      const wc=b.dietCount==null||b.dietCount===''?Number(a.dietCount||0):number(b.dietCount,0,3),cc=b.dietClientCount==null||b.dietClientCount===''?dietClientCount(a):number(b.dietClientCount,0,3);
      if(!Number.isInteger(wc)||!Number.isInteger(cc))fail('Número de dietas no válido.');
@@ -2373,7 +2373,7 @@ export function createOfficeApi(storage,env={},ctx=null){
      const same=(x,y)=>JSON.stringify((x||[]).map(z=>[z.start,z.end,z.pause]))===JSON.stringify((y||[]).map(z=>[z.start,z.end,z.pause]));
      let value;
      if(svc?.settlementStatus==='confirmed'||invoiced){
-      /* v92 · con liquidación certificada o factura emitida se puede corregir el horario del trabajador (su pago); el del cliente ya no. */
+      /* v92 · con liquidación realizada o factura emitida se puede corregir el horario del trabajador (su pago); el del cliente ya no. */
       if(!same(cs,a.clientSchedule))fail(invoiced?'La factura ya está emitida: el horario del cliente no se puede cambiar (haz una rectificativa).':'Reabre la liquidación para cambiar el horario del cliente.',409);
       const actual=ws.length?sum(ws):((a.workerSchedule||[]).length?a.hours:a.actualHours);const wh=a.noShow?0:Math.max(Number(a.minimumHours||0),actual??a.hours);
       value={...a,workerSchedule:ws,actualHours:actual,workerHours:wh,workerUnits:a.rateUnit==='day'?(a.noShow?0:1):wh,revision:a.revision+1,updatedAt:now()};
