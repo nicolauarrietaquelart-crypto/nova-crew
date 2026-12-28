@@ -1507,7 +1507,7 @@ function render(){
  if(location.hash.startsWith('#incidencia=')){history.replaceState(null,'',location.pathname);page='incidents';}
  if(location.hash==='#formacion'){history.replaceState(null,'',location.pathname);page='training';}
  if(page==='crewControl'&&!isCrewHead())page='dashboard';if(page==='coordination'&&!hasCoordination()&&!coordKey)page='dashboard';
- document.body.dataset.page=page;
+ document.body.dataset.view=page;
  renderNav();renderBell();renderOnCallBtn();renderTopAvatar();$('#page-title').textContent=names[page];$('#employee-name').textContent=state.user.name;
  $('#employee-avatar').innerHTML=state.hasProfilePhoto?'<img alt="Foto de perfil" src="'+photoUrl()+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;display:block">':esc(state.user.name.split(' ').slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase());
  ({service:serviceDetailPage,dashboard,clock:dashboard,availability:availabilityPage,services:servicesPage,calendar:calendarPage,coordination:coordinationPage,crewControl:crewControlPage,company:companyPage,training:trainingPage,documents:documentsPage,tutorials:tutorialsPage,settlements:settlementsPage,contracts:contractsPage,messages:messagesPage,incidents:incidentsPage,profile:profilePage})[page]();
@@ -1548,6 +1548,8 @@ async function load(){
    else if(names[k])page=k;}}
   /* v226 · si no ha cambiado nada (ni datos ni pantalla) no se vuelve a pintar: sin parpadeos ni saltos de scroll */
   if(__had&&window.__stSame&&__s0===__sig0()&&!goOffer){renderBell();try{empNotifyTick()}catch{}return;}
+  /* v227 · si llegan datos nuevos mientras escribes en un campo, la pantalla espera a que termines (no te quita el campo) */
+  {const f=document.activeElement;if(__had&&__s0===__sig0()&&!goOffer&&f&&f.matches&&f.matches('input,textarea,select,[contenteditable]')&&f.closest('#employee-content')){renderBell();if(!window.__empDefer){window.__empDefer=true;const go=()=>setTimeout(()=>{const g=document.activeElement;if(g&&g.matches&&g.matches('input,textarea,select,[contenteditable]')&&g.closest('#employee-content'))return;document.removeEventListener('focusout',go,true);window.__empDefer=false;if(!formDirty&&!$('#employee-modal').open)render();},250);document.addEventListener('focusout',go,true);}return;}}
   render();try{empNotifyTick()}catch{}
   if(goOffer)setTimeout(()=>{const el=document.getElementById('offer-'+goOffer);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('go-flash');setTimeout(()=>el.classList.remove('go-flash'),2600);}},80);
  }catch(e){
