@@ -653,3 +653,12 @@ test('v217 · incidencias del trabajador en NOVA Crew: las sube, NOVA IA las fil
  assert.equal(seen.length,1,'el coordinador ve la del servicio, no la de compañeros ni la de la app');assert.equal(seen[0].scope,'service');
  assert.ok(Array.isArray(me.myWithdrawals));
 });
+test('v219 · incidencia del trabajador con varios archivos (fotos o PDF)',async()=>{
+ const f=await setup();
+ const up=async n=>(await f.call('employee-document-upload',{name:n,content:btoa(n.endsWith('.pdf')?'%PDF-1.4 x':'\xff\xd8\xff\xe0 x'),type:'other'},f.h)).body.record.id;
+ const ids=[await up('a.pdf'),await up('b.jpg')];
+ const r=await f.call('worker-incident',{scope:'general',description:'Se ha roto la valla',fileIds:ids},f.h);assert.equal(r.status,200,JSON.stringify(r.body));
+ assert.deepEqual(r.body.record.fileIds,ids);
+ const me=(await f.call('state',null,f.h)).body;assert.deepEqual(me.myIncidents[0].fileIds,ids);
+ assert.equal((await f.call('worker-incident',{scope:'general',description:'x',fileIds:['nope']},f.h)).status,400);
+});

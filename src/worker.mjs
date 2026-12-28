@@ -111,7 +111,7 @@ export function createDemoApi(storage) {
         if(!['CONFIRMADO','NO DISPONIBLE','PENDIENTE'].includes(status))return bad('Estado de confirmación incorrecto.');
         const key=`confirmation/${actor}/${id}`;
         const current=await get(key);
-        if(current?.status==='CONFIRMADO'&&status!=='CONFIRMADO')return bad('Servicio ya confirmado. Contacta con oficina para cambios.',409);
+        if(current?.status==='CONFIRMADO'&&status!=='CONFIRMADO')return bad('Servicio ya confirmado. Llama a guardia para cambios.',409);
         const reason=st(body.reason,500);
         if(status==='NO DISPONIBLE'&&!reason)return bad('Indica el motivo de no disponibilidad.');
         const record={status,reason,updatedAt:new Date().toISOString()};
@@ -151,10 +151,10 @@ export function createDemoApi(storage) {
         if(request.method!=='POST')return bad('Método no permitido.',405);
         const id=st(body.shiftId,40),shift=OPEN_SHIFTS.find(s=>s.id===id);if(!shift)return bad('Servicio libre desconocido.',404);
         const key=`interest/${actor}/${id}`;
-        if(body.withdraw===true)return bad('Una disponibilidad ya enviada no puede retirarse desde la app. Contacta con oficina.',409);
+        if(body.withdraw===true)return bad('Una disponibilidad ya enviada no puede retirarse desde la app.',409);
         const existing=await get(key);if(existing)return json({ok:true,status:'ENVIADO',shiftId:id});const others=(await Promise.all(Object.keys(DEMO_ACCOUNTS).map(who=>get(`interest/${who}/${id}`)))).filter(Boolean).length;if(others>=shift.places)return bad('El servicio ya no tiene plazas disponibles.',409);
         await put(key,{requestedAt:new Date().toISOString()});
-        return json({ok:true,status:'ENVIADO',shiftId:id,message:'Interés registrado. La oficina decidirá si asigna el servicio. No se ha asignado.'});
+        return json({ok:true,status:'ENVIADO',shiftId:id,message:'Interés registrado. Te avisaremos si se te asigna el servicio. No se ha asignado.'});
       }
       if(op==='worker'){
         if(!DEMO_ACCOUNTS[actor].canScan.length)return bad('Sin permisos.',403);
@@ -268,7 +268,7 @@ async function crewControlApi(request,env,url){
   if(!env.OFFICE_STATE)return reply({ok:false,error:'Almacenamiento de gestión no configurado.'},503);
   const match=url.pathname.match(/^\/api\/services\/([^/]+)(\/pdf)?$/);
   const format=url.searchParams.get('format')||'';
-  if(!match||match[2])return reply({ok:false,error:'En NOVA Crew el personal y los documentos los gestiona Gestoría.'},403);
+  if(!match||match[2])return reply({ok:false,error:'Esta opción no está disponible en NOVA Crew.'},403);
   const code=decodeURIComponent(match[1]);
   if(request.headers.get('x-service-code')!==code)return reply({ok:false,error:'Código de servicio incorrecto'},403);
   if(format==='presence')return reply({ok:true,serverTime:Math.floor(Date.now()/1000),devices:[]});

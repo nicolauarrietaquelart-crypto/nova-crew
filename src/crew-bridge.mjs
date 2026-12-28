@@ -161,14 +161,14 @@ export function createCrewBridge(h){
   const snap=input?.service;
   if(!snap||typeof snap!=='object'||Array.isArray(snap)||!Array.isArray(snap.workers))fail('Instantánea de servicio no válida',422);
   if(new TextEncoder().encode(JSON.stringify(snap)).byteLength>1900000)fail('El servicio supera el tamaño máximo que se puede guardar',413);
-  if(prev.closed)fail('El servicio está cerrado por Gestoría.',409);
-  if(ctx.closure)fail('Este día ya está cerrado. Solo Gestoría puede reabrirlo.',409);
-  if(snap.closed)fail('El cierre del servicio completo corresponde a Gestoría. Usa «Cerrar el día actual».',403);
+  if(prev.closed)fail('El servicio está cerrado.',409);
+  if(ctx.closure)fail('Este día ya está cerrado y no se puede modificar.',409);
+  if(snap.closed)fail('Desde aquí solo puedes cerrar el día. Usa «Cerrar el día actual».',403);
   const ids=new Set(snap.workers.map(w=>String(w.id||'')));
   if(ids.size!==snap.workers.length)fail('ID de trabajador vacío o duplicado. Guardado bloqueado para proteger los fichajes.',422);
   const prevIds=new Set(prev.workers.map(w=>w.id));
-  if([...ids].some(id=>!prevIds.has(id)))fail('Solo Gestoría puede añadir personal al servicio.',403);
-  if([...prevIds].some(id=>!ids.has(id)))fail('Solo Gestoría puede retirar personal del servicio.',403);
+  if([...ids].some(id=>!prevIds.has(id)))fail('Desde aquí no se puede añadir personal al servicio.',403);
+  if([...prevIds].some(id=>!ids.has(id)))fail('Desde aquí no se puede retirar personal del servicio.',403);
   if(!versionsValid(prev,snap))fail('El servicio contiene fichajes de una versión anterior. Recarga el servicio antes de volver a guardar.',422);
 
   const prevById=new Map(prev.workers.map(w=>[w.id,w])),stamp=now(),date=ctx.map.date;

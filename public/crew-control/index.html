@@ -15274,7 +15274,7 @@ function crewCanEditWorkerIds(ids){
   /* v142 · líneas certificadas por Gestoría: bloqueadas */
   const certified=(state.service.workers||[]).filter(w=>w.certified&&ids.some(id=>String(id)===String(w.id)));
   if(certified.length){
-    alert((certified.length===1?certified[0].personal+' ya está certificado':'Hay '+certified.length+' trabajadores ya certificados')+' por Gestoría. Esa línea no se puede modificar.');
+    alert((certified.length===1?certified[0].personal+' ya está certificado':'Hay '+certified.length+' trabajadores ya certificados')+'. Esa línea no se puede modificar.');
     return false;
   }
   const duplicates=new Set(crewDuplicateWorkerIds(state.service));
@@ -19110,7 +19110,7 @@ function workerRowHtml(w){
   return `<tr data-worker-row="${escapeAttr(w.id)}" data-shift-key="${escapeAttr(shiftKey)}"
     aria-selected="${state.selected.has(w.id)?'true':'false'}"
     onclick="handleWorkerRowClick(event,'${escapeAttr(w.id)}')"
-    class="${w.included?'':'excluded'} ${w.certified?'crew-certified':''} ${shiftCollapsed?'shift-row-hidden':''} ${state.selected.has(w.id)?'worker-row-selected':''}" ${w.certified?'title="Línea certificada por Gestoría: bloqueada"':''}>
+    class="${w.included?'':'excluded'} ${w.certified?'crew-certified':''} ${shiftCollapsed?'shift-row-hidden':''} ${state.selected.has(w.id)?'worker-row-selected':''}" ${w.certified?'title="Línea certificada: bloqueada"':''}>
     <td class="mobile-check"><input type="checkbox" ${state.selected.has(w.id)?'checked':''}
       tabindex="-1" aria-hidden="true"
       onchange="toggleSelected('${escapeAttr(w.id)}',this.checked)"></td>
@@ -21489,7 +21489,7 @@ function crewLowRatingReason(before,draft,who){
   const names={ratingUniformidad:'uniformidad',ratingActitud:'actitud',ratingPuntualidad:'puntualidad'};
   const low=Object.keys(names).filter(k=>{const v=Number(draft[k]||0);return v>0&&v<3&&v!==Number(before[k]||0);});
   if(!low.length)return '';
-  const why=(window.prompt('Has puesto menos de 3 estrellas en '+low.map(k=>names[k]).join(', ')+' a '+(who||'este trabajador')+'.\n\nEscribe el motivo (lo verá solo la oficina):','')||'').trim();
+  const why=(window.prompt('Has puesto menos de 3 estrellas en '+low.map(k=>names[k]).join(', ')+' a '+(who||'este trabajador')+'.\n\nEscribe el motivo (es confidencial, el trabajador no lo verá):','')||'').trim();
   if(why.length<4){alert('Sin motivo no se puede guardar una valoración de menos de 3 estrellas.');return null;}
   return why.slice(0,500);
 }

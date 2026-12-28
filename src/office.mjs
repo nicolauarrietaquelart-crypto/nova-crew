@@ -156,7 +156,7 @@ async function requireCrewHead(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Crew Control es exclusivo del Crew Head asignado.',403);
  if(!isCrewDay(await crewHeadDays(db,actor),a))fail('Solo el Crew Head asignado a este servicio y día puede modificarlo.',403);
  if(await crewDayClosed(db,a))fail('Este día ya está cerrado por el Crew Head. Pide que se reabra.',409);
- if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
+ if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
 }
 /* v52 · fichaje por geolocalización: solo si eres el coordinador de tu bloque (o Crew Head de ese día)
    o si tu bloque no tiene coordinador, aunque haya Crew Head. */
@@ -185,7 +185,7 @@ async function coordinatesService(db,actor,serviceId){
 async function requireCoordinatorEdit(db,actor,a){
  if(actor.role!=='worker'||!actor.workerId)fail('Solo coordinadores trabajadores.',403);
  await canCoordinateAssignment(db,actor,a);
- if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
+ if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
  if(await crewDayClosed(db,a))fail('Este día ya está cerrado. Pide que se reabra.',409);
  if((await rows(db,'coordClosures')).some(c=>!c.archived&&c.closedBy===actor.id&&c.assignmentIds.includes(a.id)))fail('Ya cerraste la coordinación de este día. Pide que se reabra.',409);
 }
@@ -396,7 +396,7 @@ async function view(db,actor){
  result.onCallPhone=ON_CALL_PHONE;
  /* v217 · «Incidencias» en NOVA Crew: las mías y mis bajas con su resolución */
  if(actor.workerId){const allInc=await rows(db,'incidents'),svN=new Map((await rows(db,'services')).map(x=>[x.id,x.name]));
-  result.myIncidents=allInc.filter(i=>i.createdBy===actor.id&&!i.archived).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,60).map(i=>({id:i.id,scope:i.scope||'service',type:i.type,serviceId:i.serviceId,service:svN.get(i.serviceId)||'',description:i.description,colleague:i.colleague||'',status:i.status,createdAt:i.createdAt,resolvedAt:i.resolvedAt||'',photoId:i.photoId||'',toOffice:!!i.ai?.toOffice,question:i.ai?.state==='asked'?i.ai.question:'',answer:i.ai?.answer||'',analyzed:!!i.ai?.analyzedAt,officeNote:i.officeNote||''}));
+  result.myIncidents=allInc.filter(i=>i.createdBy===actor.id&&!i.archived).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,60).map(i=>({id:i.id,scope:i.scope||'service',type:i.type,serviceId:i.serviceId,service:svN.get(i.serviceId)||'',description:i.description,colleague:i.colleague||'',status:i.status,createdAt:i.createdAt,resolvedAt:i.resolvedAt||'',photoId:i.photoId||'',fileIds:i.fileIds||(i.photoId?[i.photoId]:[]),toOffice:!!i.ai?.toOffice,question:i.ai?.state==='asked'?i.ai.question:'',answer:i.ai?.answer||'',analyzed:!!i.ai?.analyzedAt,officeNote:i.officeNote||''}));
   result.myWithdrawals=(await rows(db,'staffAlerts')).filter(x=>x.type==='withdrawal'&&x.workerId===actor.workerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,30).map(x=>({id:x.id,service:svN.get(x.serviceId)||'Servicio',date:x.date,start:x.start,end:x.end,category:x.category,reason:x.reason,status:x.status,createdAt:x.createdAt,motive:x.ai?.motivo||String(x.note||'').replace(/^✨ NOVA IA: /,''),needProof:!!x.ai?.needProof&&(!x.proofId||x.proofId===x.ai.proofId),hasProof:!!x.proofId}));}
  if(actor.workerId){const svs=new Map((await rows(db,'services')).map(x=>[x.id,x]));result.proofRequests=(await rows(db,'staffAlerts')).filter(x=>x.type==='withdrawal'&&x.workerId===actor.workerId&&['open','removed'].includes(x.status)&&x.ai?.needProof&&(!x.proofId||x.proofId===x.ai.proofId)).map(x=>({id:x.id,service:svs.get(x.serviceId)?.name||'Servicio',date:x.date,start:x.start,end:x.end,category:x.category,message:x.ai.askMessage||''}));}
  if(actor.role==='manager'){result.dietRates=await rows(db,'dietRates');result.vehicles=(await rows(db,'vehicles')).filter(v=>!v.archived);result.vehicleBookings=(await rows(db,'vehicleBookings')).filter(v=>!v.archived);}
@@ -1487,9 +1487,10 @@ export function createOfficeApi(storage,env={},ctx=null){
      const scope=['service','general','colleagues','software'].includes(b.scope)?b.scope:'general';
      let serviceId='';if(b.serviceId){const mine=(await rows(db,'assignments')).some(a=>a.workerId===actor.workerId&&a.serviceId===b.serviceId&&!a.archived);if(!mine)fail('Solo puedes elegir tus servicios.',403);serviceId=(await record(db,'services',b.serviceId)).id;}
      if(scope==='service'&&!serviceId)fail('Elige el servicio.');
-     const photoId=text(b.photoId,80);if(photoId){const d=await db.get(key('documents',photoId));if(!d||d.workerId!==actor.workerId)fail('Foto no válida.');}
+     /* v219 · archivos adjuntos (fotos o PDF, hasta 5) */
+     const fileIds=[...new Set([...(Array.isArray(b.fileIds)?b.fileIds:[]),b.photoId].map(x=>text(x,80)).filter(Boolean))].slice(0,5);for(const fid of fileIds){const d=await db.get(key('documents',fid));if(!d||d.workerId!==actor.workerId)fail('Archivo no válido.');}const photoId=fileIds[0]||'';
      const type=scope==='colleagues'?'colleagues':scope==='software'?'software':'general';
-     const id=uid(),value={id,source:'worker',scope,serviceId,workerId:'',reporterWorkerId:actor.workerId,type,severity:'medium',colleague:scope==='colleagues'?text(b.colleague,120):'',device:scope==='software'?text(b.device,200):'',photoId,description:required(b.description,'qué ha pasado').slice(0,2000),status:'open',createdAt:now(),createdBy:actor.id,revision:1};
+     const id=uid(),value={id,source:'worker',scope,serviceId,workerId:'',reporterWorkerId:actor.workerId,type,severity:'medium',colleague:scope==='colleagues'?text(b.colleague,120):'',device:scope==='software'?text(b.device,200):'',photoId,fileIds,description:required(b.description,'qué ha pasado').slice(0,2000),status:'open',createdAt:now(),createdBy:actor.id,revision:1};
      aiKick=true;await db.put(key('incidents',id),value);await audit(db,actor,'worker-incident','incidents',id,type);return {record:value};
     }
     if(op==='incident-ai-answer'){
@@ -2005,7 +2006,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='qr-redeem'){
     if(actor.role==='worker'||actor.role==='coordinator'){const ticket=await db.get('office/qr/'+b.qrHash);if(!ticket)fail('QR no válido o caducado.',409);const assignment=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,assignment);}
     const ticket=await db.get('office/qr/'+b.qrHash);if(!ticket||ticket.expires<Date.now())fail('QR caducado, utilizado o sustituido. Genera uno nuevo.',409);
-    const a=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,a);await canService(db,actor,a.serviceId);const service=await record(db,'services',a.serviceId);if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
+    const a=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,a);await canService(db,actor,a.serviceId);const service=await record(db,'services',a.serviceId);if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
     if(a.archived||service.archived||['completed','cancelled'].includes(service.status))fail('Servicio no disponible.',409);
     const effectivePlace=a.placeId?await db.get(key('servicePlaces',a.placeId)):null;
     validateGeofence(effectivePlace?.lat!=null?{venueLat:effectivePlace.lat,venueLng:effectivePlace.lng,radiusMeters:effectivePlace.radiusMeters}:service,b);
@@ -2190,7 +2191,7 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='clock'){
     const a=await record(db,'assignments',b.id);revision(a,b);const s=await record(db,'services',a.serviceId);
     if(a.archived||s.archived||['cancelled','completed'].includes(s.status))fail('El servicio no admite fichajes.',409);
-    if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada por Gestoría y no se puede modificar.',409);
+    if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
      if(actor.role!=='manager'&&actor.workerId===a.workerId&&b.mode==='geo'){
       /* v180 · la salida siempre se ficha con geolocalización (nadie escanea QRs al final de la jornada). */
       if(!(b.action==='out'&&a.checkIn)&&!(await geoClockAllowed(db,actor,a)))fail('Tu turno tiene coordinador: muéstrale tu QR para fichar.',403);

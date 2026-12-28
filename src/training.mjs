@@ -17,7 +17,7 @@ export const DEFAULT_COURSE = {
     { q: '¿Qué haces si ves una situación de riesgo (cables sueltos, carga mal amarrada…)?', options: ['Nada, no es mi tarea', 'Lo comento al acabar el día', 'Aviso enseguida al coordinador o al responsable', 'Lo grabo con el móvil'], correct: 2 },
     { q: 'Al llegar al servicio, lo primero es…', options: ['Fichar la entrada y presentarme al coordinador', 'Empezar a trabajar en lo que vea', 'Ir a por un café', 'Esperar en la furgoneta'], correct: 0 },
     { q: 'Cuando trabaja una carretilla elevadora cerca…', options: ['Paso por delante para ir más rápido', 'Me mantengo fuera de su zona de trabajo', 'Me subo a las horquillas', 'No pasa nada si llevo chaleco'], correct: 1 },
-    { q: 'Si no puedes acudir a un turno confirmado…', options: ['No digo nada', 'Aviso cuanto antes desde la app o a la oficina', 'Mando a un amigo', 'Aviso al día siguiente'], correct: 1 },
+    { q: 'Si no puedes acudir a un turno confirmado…', options: ['No digo nada', 'Aviso cuanto antes desde la app o por teléfono', 'Mando a un amigo', 'Aviso al día siguiente'], correct: 1 },
     { q: 'El uniforme y la imagen en un evento…', options: ['Da igual, nadie se fija', 'Son parte del trabajo: ropa indicada, limpia y sin distintivos ajenos', 'Solo importan en la cena', 'Los decide cada uno'], correct: 1 }
   ]
 };
