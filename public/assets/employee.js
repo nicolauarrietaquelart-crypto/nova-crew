@@ -231,26 +231,41 @@ function calDayPanel(date,as,avail,bare){
  (events.length?'<div class="cal-dp-list">'+events.map(a=>{const sv=service(a.serviceId),sc=(a.workerSchedule||[]).length?a.workerSchedule:[{start:a.start,end:a.end}];
   return '<button type="button" class="cal-dp-item '+esc(a.status)+'" data-action="detail" data-id="'+esc(a.id)+'"><span class="cal-dp-time"><b>'+esc(sc[0].start||a.start||'')+'</b><small>'+esc(sc.at(-1).end||a.end||'')+'</small></span><span class="cal-dp-info"><strong>'+esc(sv.name||'Servicio')+'</strong><small>'+esc([a.role,sv.venue||sv.clientName].filter(Boolean).join(' · '))+'</small><em class="cal-dp-st">'+esc(st[a.status]||a.status||'')+'</em></span><span class="cal-dp-go" aria-hidden="true">›</span></button>';}).join('')+'</div>':'<p class="muted compact">'+(av?.status==='unavailable'?'Marcaste este día como no disponible.':'No tienes servicios este día.')+'</p>')+'</div>';
 }
-function availabilityPage(){
- const [y,m]=month.split('-').map(Number),last=new Date(y,m,0).getDate(),records=list('availability'),as=myAssignments().filter(a=>a.status!=='rejected');
+function availMonthGrid(mm,head){
+ const [y,m]=mm.split('-').map(Number),last=new Date(y,m,0).getDate(),records=list('availability'),as=myAssignments().filter(a=>a.status!=='rejected');
  const offset=(new Date(y,m-1,1).getDay()+6)%7;
  const weekly=state.weeklyAvailability?.days||{},keys=['sun','mon','tue','wed','thu','fri','sat'];
- const dayNames=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
- let html=dayNames.map(d=>'<div class="availability-day-heading">'+d+'</div>').join('');
+ let html=head?['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>'<div class="availability-day-heading">'+d+'</div>').join(''):'';
  html+=Array.from({length:offset},()=>'<div class="availability-cell-spacer" aria-hidden="true"></div>').join('');
  for(let d=1;d<=last;d++){
-  const date=month+'-'+String(d).padStart(2,'0'),a=records.find(r=>r.date===date),st=a?.status||'',past=date<today();
+  const date=mm+'-'+String(d).padStart(2,'0'),a=records.find(r=>r.date===date),st=a?.status||'',past=date<today();
   const habit=weekly[keys[new Date(date+'T12:00:00').getDay()]],habitSlots=Array.isArray(habit?.slots)?habit.slots.length:habit?.available?1:0;
   const shift=as.find(x=>x.date<=date&&(x.endDate||x.date)>=date);
   const label=shift?'Turno '+shift.start:a?.slots?.length?a.slots.length+' h':st==='unavailable'?'No disponible':st==='available'?'Disponible':habitSlots?(weekShiftLabel(habit)||'Habitual'):'Sin indicar';
   html+='<button class="availability-cell '+esc(st||(habitSlots?'habit':''))+(shift?' has-shift':'')+(date===today()?' today':'')+'" data-action="availability" data-date="'+date+'" '+(past?'disabled':'')+'><strong>'+d+'</strong><small>'+esc(label)+'</small></button>';
  }
+ return html;
+}
+/* v229 · en el móvil los meses van uno debajo de otro y se pasa de mes deslizando hacia abajo (sin flechas) */
+let availMonths=4;
+function availabilityPage(){
+ const weekly=state.weeklyAvailability?.days||{};
+ const legend='<div class="cal-legend"><span class="lg available">Disponible</span><span class="lg habit">Semana habitual</span><span class="lg unavail">No disponible</span><span class="lg shift">Con turno</span></div>';
+ let calHTML;
+ if(calDesk()){
+  calHTML='<div class="panel"><div class="cal-head"><button class="secondary" data-action="prev-month" aria-label="Mes anterior"><svg class="cal-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h2>'+esc(monthLabel(month))+'</h2><button class="secondary" data-action="next-month" aria-label="Mes siguiente"><svg class="cal-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div><div class="availability-grid">'+availMonthGrid(month,true)+'</div>'+legend+'</div>';
+ }else{
+  const t=today(),[ty,tm]=t.split('-').map(Number),ms=Array.from({length:availMonths},(_,k)=>{const d=new Date(ty,tm-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');});
+  calHTML='<div class="panel avail-scroll"><div class="avail-week-head">'+['L','M','X','J','V','S','D'].map(d=>'<span>'+d+'</span>').join('')+'</div>'+legend+
+   ms.map(mm=>'<section class="avail-month"><h3>'+esc((l=>l.charAt(0).toUpperCase()+l.slice(1))(monthLabel(mm)))+'</h3><div class="availability-grid">'+availMonthGrid(mm,false)+'</div></section>').join('')+
+   '<button type="button" class="secondary avail-more" data-action="avail-more">Ver más meses</button></div>';
+ }
  const hasWeekly=Object.values(weekly).some(d=>d?.slots?.length||d?.available);
- $('#employee-content').innerHTML='<div class="section-title"><h2>Disponibilidad</h2></div>'+
- '<div class="panel"><div class="cal-head"><button class="secondary" data-action="prev-month" aria-label="Mes anterior"><svg class="cal-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h2>'+esc(monthLabel(month))+'</h2><button class="secondary" data-action="next-month" aria-label="Mes siguiente"><svg class="cal-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div>'+
- '<div class="availability-grid">'+html+'</div><div class="cal-legend"><span class="lg available">Disponible</span><span class="lg habit">Semana habitual</span><span class="lg unavail">No disponible</span><span class="lg shift">Con turno</span></div></div>'+
+ const habitHTML=
  /* v149 · la semana habitual va debajo del calendario y plegada (se abre al tocarla); abierta si aún no está configurada. */
  '<details class="panel avail-habit avail-habit-fold"'+((availHabitOpen??!hasWeekly)?' open':'')+'><summary><span class="ahf-t"><b>Disponibilidad habitual</b><small class="muted">'+(hasWeekly?'Se aplica sola cada semana':'Sin configurar · tócala para indicarla')+'</small></span><span class="ahf-btn">'+((availHabitOpen??!hasWeekly)?'Ocultar':'Editar')+'</span></summary>'+weekGridHTML(weekly)+'<p class="muted compact">Mañana 08–16 h · Tarde 16–24 h · Noche 00–08 h (madrugada de ese día). Para un día concreto, tócalo en el calendario.</p></details>';
+ /* v229 · en el móvil la semana habitual va arriba, antes de la lista de meses */
+ $('#employee-content').innerHTML='<div class="section-title"><h2>Disponibilidad</h2></div>'+(calDesk()?calHTML+habitHTML:habitHTML+calHTML);
  const fold=$('#employee-content .avail-habit-fold');if(fold)fold.addEventListener('toggle',()=>{availHabitOpen=fold.open;const b=fold.querySelector('.ahf-btn');if(b)b.textContent=fold.open?'Ocultar':'Editar';});
 }
 let availHabitOpen=null;
@@ -1713,6 +1728,7 @@ document.addEventListener('click',async ev=>{
   if(action==='set-available'&&!slots.length)return error(new Error('Selecciona al menos una hora disponible.'));
   $('#employee-modal').close();return mutation('availability',{date:id,status:action==='set-available'?'available':'unavailable',slots,...(a?{revision:a.revision}:{})},'Disponibilidad actualizada');
  }
+ if(action==='avail-more'){const y=window.scrollY;availMonths+=3;render();window.scrollTo(0,y);return;}
  if(action==='prev-month'||action==='next-month'){
   const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+(action==='next-month'?1:-1),1);month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return render();
  }

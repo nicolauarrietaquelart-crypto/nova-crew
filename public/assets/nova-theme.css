@@ -106,3 +106,12 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
  .mobile-nav button.active,.mobile-nav a.active{color:#B4500F!important}
  #employee-content{padding-bottom:110px!important}
 }
+
+/* v229 · Disponibilidad en el móvil: meses uno debajo de otro */
+.avail-scroll{padding-top:0!important}
+.avail-week-head{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:12px 0 8px;background:#FFFFFF;border-bottom:1px solid #EEEEEA;margin-bottom:6px}
+.avail-week-head span{text-align:center;font-size:12px;font-weight:700;color:#6A6D75}
+.avail-scroll .cal-legend{margin:6px 0 4px!important}
+.avail-month{padding-top:14px}
+.avail-month h3{margin:0 0 10px!important;font-size:18px!important;font-weight:700!important}
+.avail-more{width:100%;margin-top:16px;height:48px}
