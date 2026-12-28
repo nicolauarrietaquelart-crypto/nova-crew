@@ -26,7 +26,7 @@ Decide UNA de estas opciones en "decision":
 - "pedir_justificante": el motivo sería justificado pero necesita justificante y NO hay ninguno adjunto (y todavía no se le ha pedido). Se le pedirá al trabajador.
 - "consultar_oficina": tienes dudas reales y no puedes decidir con seguridad. Úsalo poco, solo si de verdad no está claro.
 Responde SOLO con un objeto JSON con estas claves:
-{"decision":"…","motivo":"por qué decides esto, una frase clara para la oficina (máx. 200 caracteres)","justificante":"valido" | "no_valido" | "no_hay" | "no_hace_falta","mensaje_trabajador":"si decision es pedir_justificante: mensaje corto y amable tuteando pidiendo qué documento concreto debe adjuntar (máx. 220 caracteres); si no, vacío","duda":"si consultas a la oficina, la duda concreta (máx. 200 caracteres)"}`;
+{"decision":"…","motivo":"por qué decides esto, una frase clara (máx. 200 caracteres); la puede leer el trabajador, así que sin mencionar que eres una IA","analisis":"análisis EXHAUSTIVO para la oficina (4–8 frases): credibilidad del motivo, qué acredita o no el justificante (fechas, nombre, centro, tipo de documento, señales de manipulación), coherencia con la antelación del aviso y con su historial de bajas y no presentados, y riesgo de repetición","justificante":"valido" | "no_valido" | "no_hay" | "no_hace_falta","mensaje_trabajador":"si decision es pedir_justificante: mensaje corto y amable tuteando pidiendo qué documento concreto debe adjuntar (máx. 220 caracteres); si no, vacío","duda":"si consultas a la oficina, la duda concreta (máx. 200 caracteres)"}`;
 
 async function proofOf(storage, env, al) {
   if (!al.proofId) return null;
@@ -64,14 +64,14 @@ async function decide(env, fetchImpl, al, ctx, proof) {
     const content = [];
     if (proof?.b64) content.push(proof.type === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: proof.b64 } } : { type: 'image', source: { type: 'base64', media_type: proof.type, data: proof.b64 } });
     content.push({ type: 'text', text: buildWithdrawPrompt(al, ctx, proof?.b64 ? `adjunto (${proof.name}), revísalo arriba` : proof?.missing ? 'adjunto pero no se puede abrir' : 'NO hay justificante adjunto') });
-    const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: env.NOVA_AI_MODEL || 'claude-haiku-5-5', max_tokens: 500, system: SYSTEM, messages: [{ role: 'user', content }] }) });
+    const r = await fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model: env.NOVA_AI_MODEL || 'claude-haiku-5-5', max_tokens: 1200, system: SYSTEM, messages: [{ role: 'user', content }] }) });
     if (!r.ok) throw new Error('IA ' + r.status);
     const d = await r.json(); return parseJson((d.content || []).map(c => c.text || '').join(''));
   }
   let note = 'NO hay justificante adjunto';
   if (proof?.missing) note = 'adjunto pero no se puede abrir';
   else if (proof?.b64) { const t = await proofText(env, proof); note = t ? `adjunto (${proof.name}). Contenido leído del documento:\n"""\n${t}\n"""` : `adjunto (${proof.name}) pero no se ha podido leer su contenido`; }
-  const input = { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: buildWithdrawPrompt(al, ctx, note) }], max_tokens: 500, temperature: 0.1, response_format: { type: 'json_object' } };
+  const input = { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: buildWithdrawPrompt(al, ctx, note) }], max_tokens: 1200, temperature: 0.1, response_format: { type: 'json_object' } };
   let d; try { d = await env.AI.run(env.NOVA_AI_MODEL || WF, input); } catch { const { response_format, ...rest } = input; d = await env.AI.run(WF_SMALL, rest); }
   const raw = d?.response; return typeof raw === 'object' && raw ? raw : parseJson(raw);
 }
@@ -101,7 +101,7 @@ export async function aiWithdrawals(storage, env = {}, fetchImpl = globalThis.fe
     try { r = await decide(env, fetchImpl, al, ctx, await proofOf(storage, env, al)); } catch (e) { console.error('NOVA IA bajas', e?.message); }
     const at = new Date(nowMs).toISOString(), cur = await storage.get('office/staffAlerts/' + al.id); if (!cur || !['open', 'removed'].includes(cur.status)) continue;
     const dec = String(r?.decision || '').toLowerCase().replace(/[^a-z_]/g, '');
-    const motivo = clip(r?.motivo, 240), base = { ...(cur.ai || {}), at, proofId: cur.proofId || '', provider: aiProvider(env), justificante: clip(r?.justificante, 20) };
+    const motivo = clip(r?.motivo, 240), base = { ...(cur.ai || {}), analysis: clip(r?.analisis, 1500), at, proofId: cur.proofId || '', provider: aiProvider(env), justificante: clip(r?.justificante, 20) };
     if (!['rechazar', 'justificada', 'injustificada', 'pedir_justificante', 'consultar_oficina'].includes(dec)) { await storage.put('office/staffAlerts/' + al.id, { ...cur, ai: { ...base, at: '', retry: nowMs + 15 * 60000, error: true } }); continue; }
     done++;
     if (dec === 'pedir_justificante' && cur.ai?.askedAt && !cur.proofId) { /* ya se pidió: esperar */ await storage.put('office/staffAlerts/' + al.id, { ...cur, ai: { ...base, needProof: true } }); continue; }

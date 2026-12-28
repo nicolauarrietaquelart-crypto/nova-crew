@@ -37,7 +37,7 @@ test('v202 · NOVA IA: valora, anota en la ficha, avisa y pregunta al coordinado
  const f=await setup({AI});
  const r=await f.call('incident-report',{serviceId:f.svc.id,workerId:f.w.id,type:'material',severity:'medium',description:'Ha roto una mesa al moverla'},f.g);
  assert.equal(r.status,200);
- const st=await aiIncidents(f.db,{AI},async()=>new Response('{}'));assert.equal(st.done,1);
+ await new Promise(r=>setTimeout(r,40));const st=await aiIncidents(f.db,{AI},async()=>new Response('{}'));assert.equal(st.done,0,'v218: ya se analizó al momento al guardarla');
  let inc=await f.db.get('office/incidents/'+r.body.record.id);
  assert.equal(inc.ai.importance,'high');assert.equal(inc.ai.state,'asked');assert.equal(inc.ai.noted,true);assert.match(inc.ai.question,/mesa/);
  assert.match(prompts[0],/Ha roto una mesa/);
@@ -45,7 +45,7 @@ test('v202 · NOVA IA: valora, anota en la ficha, avisa y pregunta al coordinado
  // el coordinador responde → segundo análisis, sin repetir la nota ni volver a preguntar
  const a=await f.call('incident-ai-answer',{id:inc.id,answer:'Mesa plegable del proveedor Eventos Sur, unos 80 €'},f.g);assert.equal(a.status,200,JSON.stringify(a.body));
  answer={...answer,resumen:'Mesa plegable de Eventos Sur rota (≈80 €)',preguntar:true,pregunta:'otra'};
- await aiIncidents(f.db,{AI},async()=>new Response('{}'));
+ await new Promise(r=>setTimeout(r,40));await aiIncidents(f.db,{AI},async()=>new Response('{}'));
  inc=await f.db.get('office/incidents/'+inc.id);
  assert.equal(inc.ai.state,'done');assert.match(inc.ai.summary,/Eventos Sur/);assert.match(prompts[1],/Respuesta del coordinador: «Mesa plegable/);
  const w2=await f.db.get('office/workers/'+f.w.id);assert.equal((w2.internalNotes.match(/NOVA IA/g)||[]).length,1);
@@ -55,6 +55,6 @@ test('v202 · NOVA IA: valora, anota en la ficha, avisa y pregunta al coordinado
 test('v202 · sin proveedor de IA se usan reglas: 3 retrasos en 60 días se anotan en la ficha', async()=>{
  const f=await setup();
  for(const t of ['08:10','08:20','08:40'])assert.equal((await f.call('incident-report',{serviceId:f.svc.id,workerId:f.w.id,type:'delay',severity:'low',description:'Tarde',arrivedAt:t},f.g)).status,200);
- await aiIncidents(f.db,{},async()=>new Response('{}'),10);
+ await new Promise(r=>setTimeout(r,60));await aiIncidents(f.db,{},async()=>new Response('{}'),10);
  const w=await f.db.get('office/workers/'+f.w.id);assert.match(w.internalNotes||'',/3 retrasos/);assert.equal((w.internalNotes.match(/NOVA IA/g)||[]).length,1);
 });
