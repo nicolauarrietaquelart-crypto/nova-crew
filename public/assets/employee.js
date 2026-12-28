@@ -36,6 +36,8 @@ async function api(op,body){if(body&&window.__waReplyNext&&/^(message-send|group
  try{r=await fetch('/api/office/'+op,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json','x-nova-mode':'worker'}:{'x-nova-mode':'worker',...(op==='state'&&stTag?{'x-state-tag':stTag}:{})},body:body?JSON.stringify(body):undefined,signal:ctl?.signal});}
  catch(e){throw Object.assign(Error(body?'Sin conexión o conexión muy lenta: no se ha podido enviar. Vuelve a intentarlo.':'Sin conexión.'),{offline:true});}
  finally{clearTimeout(tmo);}
+ /* v223 · se corrige la hora del móvil con la del servidor (por si el reloj del móvil va adelantado o atrasado) */
+ try{const sd=Date.parse(r.headers.get('date')||'');if(sd)window.__novaSkew=sd+500-Date.now();}catch{}
  let d;try{d=await r.json()}catch{throw Error('Respuesta inválida del servidor.')}
  if(!r.ok)throw Object.assign(Error(d.error||'No se ha podido completar la operación.'),{status:r.status});
  /* v221 · si no ha cambiado nada, se reutiliza la última copia (no se descarga otra vez) */
@@ -394,9 +396,11 @@ const OBX=()=>'nova-outbox-'+(state.user?.id||'x'),OBXF=()=>'nova-outbox-failed-
 const obxRead=()=>{try{return JSON.parse(localStorage.getItem(OBX())||'[]')}catch{return []}},obxWrite=l=>{try{localStorage.setItem(OBX(),JSON.stringify(l))}catch{}};
 const obxFailedRead=()=>{try{return JSON.parse(localStorage.getItem(OBXF())||'[]')}catch{return []}},obxFailedWrite=l=>{try{localStorage.setItem(OBXF(),JSON.stringify(l.slice(-20)))}catch{}};
 const obxNewId=()=>{try{return 'op'+crypto.randomUUID().replace(/-/g,'').slice(0,30)}catch{return 'op'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)}};
+try{window.__novaSkew=window.__novaSkew??Number(localStorage.getItem('nova-skew')||0);setInterval(()=>{try{localStorage.setItem('nova-skew',String(window.__novaSkew||0))}catch{}},60000);}catch{}
+const nowServer=()=>Date.now()+(Math.abs(window.__novaSkew||0)<6*3600000?(window.__novaSkew||0):0);
 const obxNet=e=>!!e&&(e.offline||!e.status||e.status>=500||e.status===408||e.status===429);
 async function safeSend(op,body,label){
- const id=obxNewId(),at=Date.now(),b={...body,opId:id};if(/^coord-/.test(op))b.at=at;if(op==='qr-redeem'&&!b.scannedAt)b.scannedAt=at;
+ const id=obxNewId(),at=nowServer(),b={...body,opId:id};if(/^coord-/.test(op))b.at=at;if(op==='qr-redeem'&&!b.scannedAt)b.scannedAt=at;
  if(navigator.onLine!==false){try{return {ok:true,r:await api(op,b)};}catch(e){if(!obxNet(e))throw e;}}
  const l=obxRead();l.push({id,op,body:b,label:label||'Cambio',at});obxWrite(l);obxPaint();obxSoon();return {ok:false,queued:true};
 }
@@ -617,7 +621,7 @@ function coordBulkModal(){
   $('#employee-modal').close();await coordSend(ids,changes,'Edición masiva aplicada a '+ids.length);coordSel.clear();coordinationPage();};
 }
 async function redeemToken(token,serviceId){
- const scannedAt=Date.now();
+ const scannedAt=nowServer();
  try{return await api('qr-redeem',{token,scannedAt,opId:obxNewId()});}
  catch(e){
   if(obxNet(e)){const geo=geoCache&&Date.now()-geoCache.at<600000?{latitude:geoCache.latitude,longitude:geoCache.longitude}:{};await safeSend('qr-redeem',{token,scannedAt,...geo},'Fichaje con QR');return {queued:true,time:new Date(scannedAt).toISOString()};}

@@ -180,8 +180,12 @@ export function createCrewBridge(h){
   for(const w of snap.workers){
    const p=prevById.get(w.id),a0=ctx.assignments.find(x=>x.id===w.id);if(!a0)continue;
    const a={...a0};let changed=false;const events=[];
+   /* v223 · se compara cuándo se hizo cada cambio (aquí y en NOVA Crew): si en NOVA hay un cambio más reciente de ese dato, el de Crew Control (p. ej. hecho sin cobertura) no lo pisa */
+   const tOf=f=>{const t=Number(w._fieldTimes?.[f]||0);return t>1e12&&t<=Date.now()+60000?t:Date.now();};
+   const older=(novaField,crewField)=>Number(a0.coordAt?.[novaField]||0)>tOf(crewField);
+   const mark=(novaField,crewField)=>{a.coordAt={...(a.coordAt||{}),[novaField]:tOf(crewField)};};
    // Schedule: the Crew Head may adjust planned start and end on the same service day.
-   if(w.inicio!==p.inicio||w.fin!==p.fin){
+   if((w.inicio!==p.inicio||w.fin!==p.fin)&&!(older('start','inicio')||older('end','fin'))){mark('start','inicio');mark('end','fin');
     if(a.checkOut)fail('No se modifica el horario de un turno ya finalizado ('+p.personal+').',409);
     if(!validHM(w.inicio)||!validHM(w.fin))fail('Horario incorrecto para '+p.personal+'.');
     const sameDay=(a.endDate||a.date)===a.date||((a.endDate||a.date)===addDays(a.date,1)&&a.end<=a.start);
@@ -214,18 +218,18 @@ export function createCrewBridge(h){
    // Attendance in Crew Control becomes NOVA check-in and check-out.
    /* v144 · PRESENTE en Crew Control marca que está, no ficha: el fichaje solo se hace con el QR. */
    const present=w.status==='PRESENTE';
-   if(present!==(a.present===true)){a.present=present;if(present){a.noShow=false;if(a.status==='pending')a.status='confirmed';}changed=true;events.push(present?'present':'undo-present');}
-   if(a.checkIn&&validHM(w.actualEnd)&&w.actualEnd!==p.actualEnd){
+   if(present!==(a.present===true)&&!older('status','status')){mark('status','status');a.present=present;if(present){a.noShow=false;if(a.status==='pending')a.status='confirmed';}changed=true;events.push(present?'present':'undo-present');}
+   if(a.checkIn&&validHM(w.actualEnd)&&w.actualEnd!==p.actualEnd&&!older('realOut','actualEnd')){mark('realOut','actualEnd');
     const reference=validHM(w.actualStart)?w.actualStart:(a.start||localHM(a.checkIn)),endDay=w.actualEnd<=reference?addDays(date,1):date;
     a.checkOut=localISO(endDay,w.actualEnd);changed=true;events.push('out');
    }
-   if(!w.actualEnd&&p.actualEnd&&a.checkOut){a.checkOut='';changed=true;events.push('undo-out');}
+   if(!w.actualEnd&&p.actualEnd&&a.checkOut&&!older('realOut','actualEnd')){mark('realOut','actualEnd');a.checkOut='';changed=true;events.push('undo-out');}
    if(w.status==='CONTACTADO'&&!a.contacted){a.contacted=true;changed=true;}
    const team=teams.get(String(w.teamId||''));
    const teamName=team?text(team.name,100):'';
    if(teamName!==(a.team||'')&&String(w.teamId||'')!==String(p.teamId||'')){a.team=teamName;a.vestColor=team&&!team.noVest?text(team.colorName||'',30):'';changed=true;}
    const diet=w.actualDiet===''||w.actualDiet==null?null:Math.max(0,Math.min(3,Math.round(Number(w.actualDiet))));
-   if(diet!=null&&Number.isFinite(diet)&&diet!==Number(a.dietCount||0)&&String(w.actualDiet)!==String(p.actualDiet)){a.dietCount=diet;changed=true;}
+   if(diet!=null&&Number.isFinite(diet)&&diet!==Number(a.dietCount||0)&&String(w.actualDiet)!==String(p.actualDiet)&&!older('dietCount','actualDiet')){mark('dietCount','actualDiet');a.dietCount=diet;changed=true;}
    const ratings=[w.ratingPuntualidad,w.ratingUniformidad,w.ratingActitud].map(Number).filter(n=>n>0&&n<=5);
    const rating=ratings.length?Math.round(ratings.reduce((n,x)=>n+x,0)/ratings.length):0;
    if(JSON.stringify([w.ratingPuntualidad,w.ratingUniformidad,w.ratingActitud])!==JSON.stringify([p.ratingPuntualidad,p.ratingUniformidad,p.ratingActitud])){const n=v=>{const x=Number(v);return x>0&&x<=5?Math.round(x):0;};const r3=[n(w.ratingPuntualidad),n(w.ratingUniformidad),n(w.ratingActitud)];

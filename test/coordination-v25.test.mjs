@@ -695,3 +695,35 @@ test('v222 · QR escaneado sin cobertura vale con la hora del escaneo, aunque el
  const again=await f.call('qr-redeem',{token:q1.body.token,scannedAt},f.c);assert.equal(again.status,200,'reintento idempotente');
  assert.equal((await f.call('qr-redeem',{token:q2.body.token},f.c)).status,409,'el estado ya cambió');
 });
+test('v223 · se comparan las horas en que se hicieron los cambios, vengan de donde vengan (QR, coordinación)',async()=>{
+ const f=await setup();const a=f.aHand;
+ const q=await f.call('qr-issue',{id:a.id},f.h);assert.equal(q.status,200);
+ const T=Date.now();assert.equal((await f.call('qr-redeem',{token:q.body.token,scannedAt:T},f.c)).status,200);
+ /* un cambio de coordinación hecho ANTES del QR (sin cobertura) que llega después: no deshace la entrada */
+ assert.equal((await f.call('coord-update',{id:a.id,changes:{realIn:''},at:T-60000,opId:'op-old-undo-1'},f.c)).status,200);
+ let r=(await f.call('state',null,f.c)).body.coordinatorRoster.find(x=>x.id===a.id);assert.ok(r.checkIn,'la entrada del QR (más nueva) se mantiene');
+ /* uno hecho DESPUÉS sí se aplica */
+ assert.equal((await f.call('coord-update',{id:a.id,changes:{realIn:''},at:T+1000,opId:'op-new-undo-2'},f.c)).status,200);
+ r=(await f.call('state',null,f.c)).body.coordinatorRoster.find(x=>x.id===a.id);assert.ok(!r.checkIn,'el cambio más nuevo gana');
+});
+test('v223 · justificantes falsos: PDF retocado o el mismo archivo en otra baja → no se da por justificada, decide la oficina',async()=>{
+ const env={AI:{run:async(m,i)=>{const u=i.messages.at(-1).content;return {response:/ANÁLISIS TÉCNICO[\s\S]*riesgo alto/.test(u)?'{"decision":"justificada","motivo":"Parte médico","fraude":{"riesgo":"medio","senales":["tipografía distinta en la fecha"]}}':'{"decision":"justificada","motivo":"Parte médico correcto","fraude":{"riesgo":"bajo","senales":[]}}'};},toMarkdown:async([f])=>[{data:'Informe médico fiebre'}]}};
+ const f=await setup(env);
+ const mk=async(d)=>{const s=await f.save('services',{name:'Baja '+d,clientId:f.svc.clientId,venue:'X',date:d,endDate:d,start:'08:00',end:'12:00',required:1});const a=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:d,endDate:d,start:'08:00',end:'12:00',costRate:10,chargeRate:20});return a;};
+ const up=async(n,content)=>(await f.call('employee-document-upload',{name:n,content:btoa(content),type:'justification'},f.h)).body.record.id;
+ /* 1) PDF limpio → justificada */
+ const a1=await mk('2030-04-01'),p1=await up('informe.pdf','%PDF-1.7 Informe /Producer (Hospital HIS) %%EOF');
+ assert.equal((await f.call('assignment-withdraw',{id:a1.id,category:'Enfermedad',reason:'Fiebre',proofId:p1},f.h)).status,200);
+ /* 2) PDF editado con Photoshop y varias versiones → alto → oficina */
+ const a2=await mk('2030-04-02'),p2=await up('parte.pdf','%PDF-1.4 Parte /Producer (Adobe Photoshop 25.0) /CreationDate (D:20300101) /ModDate (D:20300401) %%EOF x %%EOF');
+ assert.equal((await f.call('assignment-withdraw',{id:a2.id,category:'Enfermedad',reason:'Fiebre',proofId:p2},f.h)).status,200);
+ await new Promise(r=>setTimeout(r,80));await f.api.alarm();await f.api.alarm();
+ /* 3) el mismo archivo limpio otra vez en otra baja → alto */
+ const a3=await mk('2030-04-03'),p3=await up('informe-copia.pdf','%PDF-1.7 Informe /Producer (Hospital HIS) %%EOF');
+ assert.equal((await f.call('assignment-withdraw',{id:a3.id,category:'Enfermedad',reason:'Fiebre otra vez',proofId:p3},f.h)).status,200);
+ await new Promise(r=>setTimeout(r,80));await f.api.alarm();await f.api.alarm();
+ const st=(await f.call('state',null,f.g)).body,al=id=>st.staffAlerts.find(x=>x.assignmentId===id);
+ assert.equal(al(a1.id).status,'justified');assert.equal(al(a1.id).ai.fraud.risk,'bajo');
+ assert.equal(al(a2.id).status,'open');assert.equal(al(a2.id).ai.decision,'consultar_oficina');assert.equal(al(a2.id).ai.fraud.risk,'alto');assert.ok(al(a2.id).ai.fraud.signals.some(x=>/Photoshop/.test(x)));
+ assert.equal(al(a3.id).ai.decision,'consultar_oficina');assert.ok(al(a3.id).ai.fraud.signals.some(x=>/mismo archivo/.test(x)));
+});

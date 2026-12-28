@@ -832,3 +832,8 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 @media(min-width:900px){#obx-pill{bottom:24px}}
 body.wa-open #obx-pill{bottom:calc(76px + env(safe-area-inset-bottom))}
 .qrc-q .qrc-ok{background:#f59e0b!important}
+/* v223 · posible justificante falso */
+.sa-fraud{margin:6px 0;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.4;background:#fff6e8;color:#7a3e00;border:1px solid #fcd9a8}
+.sa-fraud.alto{background:#fff1f0;color:#8a1c12;border-color:#f6c2bc}
+.sa-fraud b{display:block;font-size:13px}.sa-fraud ul{margin:4px 0 2px;padding-left:18px}.sa-fraud small{opacity:.75}
+.sa-fraud-ok{margin:4px 0;font-size:12px;color:#14603a}

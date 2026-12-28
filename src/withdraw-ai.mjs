@@ -9,6 +9,7 @@
    - CONSULTAR A LA OFICINA si tiene dudas: no decide y avisa a la oficina.
    La oficina puede cambiar cualquier decisión después. */
 import { aiProvider, WF_SMALL } from './incident-ai.mjs';
+import { analyzeProof, sha256Hex } from './proof-forensics.mjs';
 
 const WF = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const PROOF_WAIT = 72 * 3600000;
@@ -25,15 +26,21 @@ Decide UNA de estas opciones en "decision":
 - "injustificada": el motivo está claro pero NO justifica faltar (otro trabajo mejor pagado, plan de ocio, cansancio, «no me apetece», excusas absurdas), o el justificante no sirve (no tiene nada que ver, fechas que no cuadran, ilegible, falso o de otra persona). Cuenta como NO PRESENTADO.
 - "pedir_justificante": el motivo sería justificado pero necesita justificante y NO hay ninguno adjunto (y todavía no se le ha pedido). Se le pedirá al trabajador.
 - "consultar_oficina": tienes dudas reales y no puedes decidir con seguridad. Úsalo poco, solo si de verdad no está claro.
+DETECCIÓN DE JUSTIFICANTES FALSOS (muy importante: hay gente que sube justificantes falsos o retocados, también con IA). Sé exigente y desconfiado:
+- Revisa si el documento es coherente: nombre del trabajador, fechas (que cubran el día del turno), centro o empresa reales, número de colegiado del médico, firma y sello, membrete, número de expediente o de parte, código de verificación (CSV), formato típico de ese tipo de documento (parte de baja del INSS, informe de urgencias, justificante de asistencia, citación del juzgado…).
+- Señales de manipulación: tipografías o tamaños distintos en una misma línea, texto desalineado o pegado encima, fechas o nombres con otro color o nitidez, fondos manchados alrededor de un dato, sellos borrosos o copiados, logotipos genéricos o inventados, datos imposibles (fechas que no existen, colegiados con formato raro, centros inexistentes), errores de ortografía impropios de un documento oficial, plantillas descargadas.
+- Señales de imagen hecha o retocada con IA: texto deformado o sin sentido, letras que se funden, manos o sellos raros, brillos y sombras incoherentes, bordes demasiado perfectos, aspecto de render.
+- Ten MUY en cuenta el «ANÁLISIS TÉCNICO DEL ARCHIVO» que te damos (metadatos, editores, credenciales de IA, archivo repetido).
+- Si el riesgo de falsificación es ALTO, no lo marques justificado: usa "consultar_oficina" explicando las señales. Nunca acuses directamente al trabajador en "motivo".
 Responde SOLO con un objeto JSON con estas claves:
-{"decision":"…","motivo":"por qué decides esto, una frase clara (máx. 200 caracteres); la puede leer el trabajador, así que sin mencionar que eres una IA ni a la oficina o la Gestoría","analisis":"análisis EXHAUSTIVO para la oficina (4–8 frases): credibilidad del motivo, qué acredita o no el justificante (fechas, nombre, centro, tipo de documento, señales de manipulación), coherencia con la antelación del aviso y con su historial de bajas y no presentados, y riesgo de repetición","justificante":"valido" | "no_valido" | "no_hay" | "no_hace_falta","mensaje_trabajador":"si decision es pedir_justificante: mensaje corto y amable tuteando, en primera persona del plural («necesitamos…»), pidiendo qué documento concreto debe adjuntar, sin mencionar la oficina, la Gestoría ni la IA (máx. 220 caracteres); si no, vacío","duda":"si consultas a la oficina, la duda concreta (máx. 200 caracteres)"}`;
+{"decision":"…","fraude":{"riesgo":"bajo" | "medio" | "alto","senales":["señal concreta 1","señal concreta 2"]},"motivo":"por qué decides esto, una frase clara (máx. 200 caracteres); la puede leer el trabajador, así que sin mencionar que eres una IA ni a la oficina o la Gestoría","analisis":"análisis EXHAUSTIVO para la oficina (4–8 frases): credibilidad del motivo, qué acredita o no el justificante (fechas, nombre, centro, tipo de documento, señales de manipulación), coherencia con la antelación del aviso y con su historial de bajas y no presentados, y riesgo de repetición","justificante":"valido" | "no_valido" | "no_hay" | "no_hace_falta","mensaje_trabajador":"si decision es pedir_justificante: mensaje corto y amable tuteando, en primera persona del plural («necesitamos…»), pidiendo qué documento concreto debe adjuntar, sin mencionar la oficina, la Gestoría ni la IA (máx. 220 caracteres); si no, vacío","duda":"si consultas a la oficina, la duda concreta (máx. 200 caracteres)"}`;
 
 async function proofOf(storage, env, al) {
   if (!al.proofId) return null;
   const d = await storage.get('office/documents/' + al.proofId); if (!d) return null;
   const parts = []; for (let i = 0; i < (d.chunks || 0); i++) { const x = await storage.get(`office/file/${d.id}/${i}`); if (typeof x !== 'string') return { name: d.name, missing: true }; parts.push(x); }
   const b64 = parts.join(''), type = /\.pdf$/i.test(d.name) ? 'application/pdf' : /\.png$/i.test(d.name) ? 'image/png' : 'image/jpeg';
-  return { name: d.name, b64, type, createdAt: d.createdAt };
+  return { name: d.name, b64, type, createdAt: d.createdAt, docId: d.id, workerId: d.workerId };
 }
 async function proofText(env, p) {
   if (!p?.b64 || !env.AI?.toMarkdown) return '';
@@ -53,6 +60,7 @@ export function buildWithdrawPrompt(al, ctx, proofNote) {
   L.push(`MOTIVO ELEGIDO: ${al.category || '—'}`);
   L.push(`EXPLICACIÓN DEL TRABAJADOR: «${clip(al.reason, 1000) || '—'}»`);
   L.push(`JUSTIFICANTE: ${proofNote}`);
+  if (ctx.forensic) { L.push(`ANÁLISIS TÉCNICO DEL ARCHIVO: riesgo ${ctx.forensic.risk}.`); for (const s of ctx.forensic.signals) L.push(`- [${s.level}] ${s.text}`); if (!ctx.forensic.signals.length) L.push('- Sin señales técnicas de edición.'); if (ctx.forensic.meta?.producer || ctx.forensic.meta?.software) L.push(`- Programa: ${ctx.forensic.meta.producer || ctx.forensic.meta.software}`); }
   if (al.ai?.askedAt) L.push(`YA SE LE PIDIÓ UN JUSTIFICANTE el ${dmy(al.ai.askedAt)}${al.proofId ? ' y lo ha enviado' : ' y todavía no lo ha enviado'}.`);
   L.push(`HISTORIAL (últimos 120 días): ${ctx.prev} bajas pedidas, ${ctx.unjust} injustificadas, ${ctx.noShows} no presentados.`);
   return L.join('\n');
@@ -97,11 +105,29 @@ export async function aiWithdrawals(storage, env = {}, fetchImpl = globalThis.fe
     const from = new Date(nowMs - 120 * 86400000).toISOString();
     const mine = alerts.filter(x => x.workerId === al.workerId && x.id !== al.id && String(x.createdAt) >= from);
     const ctx = { today, worker: workers.find(w => w.id === al.workerId)?.name, service: services.find(s => s.id === al.serviceId)?.name, hoursAhead: (madridMs(al.date, al.start) - nowMs) / 3600000, prev: mine.length, unjust: mine.filter(x => x.status === 'unjustified').length, noShows: assignments.filter(a => a.workerId === al.workerId && a.noShow && String(a.date) >= from.slice(0, 10)).length };
-    let r = null;
-    try { r = await decide(env, fetchImpl, al, ctx, await proofOf(storage, env, al)); } catch (e) { console.error('NOVA IA bajas', e?.message); }
+    let r = null, proof = null;
+    try { proof = await proofOf(storage, env, al); } catch {}
+    /* v223 · análisis técnico del justificante y búsqueda del mismo archivo en otras bajas */
+    if (proof?.b64) {
+      try {
+        const bytes = Uint8Array.from(atob(proof.b64), c => c.charCodeAt(0));
+        const fz = analyzeProof(bytes, proof.name, al.date), hash = await sha256Hex(bytes);
+        const dup = alerts.filter(x => x.id !== al.id && x.ai?.proofHash === hash);
+        for (const x of dup) fz.signals.push({ level: 'alto', text: `Este mismo archivo ya se presentó en otra baja (${x.workerId === al.workerId ? 'de la misma persona' : 'de OTRA persona: ' + (workers.find(w => w.id === x.workerId)?.name || '—')}, turno del ${dmy(x.date)}).` });
+        if (dup.length) fz.risk = 'alto';
+        ctx.forensic = fz; ctx.proofHash = hash;
+      } catch (e) { console.error('NOVA IA bajas: análisis técnico', e?.message); }
+    }
+    try { r = await decide(env, fetchImpl, al, ctx, proof); } catch (e) { console.error('NOVA IA bajas', e?.message); }
     const at = new Date(nowMs).toISOString(), cur = await storage.get('office/staffAlerts/' + al.id); if (!cur || !['open', 'removed'].includes(cur.status)) continue;
-    const dec = String(r?.decision || '').toLowerCase().replace(/[^a-z_]/g, '');
-    const motivo = clip(r?.motivo, 240), base = { ...(cur.ai || {}), analysis: clip(r?.analisis, 1500), at, proofId: cur.proofId || '', provider: aiProvider(env), justificante: clip(r?.justificante, 20) };
+    let dec = String(r?.decision || '').toLowerCase().replace(/[^a-z_]/g, '');
+    const aiFraud = r?.fraude && typeof r.fraude === 'object' ? r.fraude : {}, aiRisk = String(aiFraud.riesgo || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+    const rank = { bajo: 0, medio: 1, alto: 2 }, techRisk = ctx.forensic?.risk || 'bajo';
+    const fraudRisk = (rank[aiRisk] ?? 0) > (rank[techRisk] ?? 0) ? aiRisk : techRisk;
+    const fraud = cur.proofId ? { risk: fraudRisk, signals: [...(ctx.forensic?.signals || []).map(s => s.text), ...(Array.isArray(aiFraud.senales) ? aiFraud.senales : []).map(x => clip(x, 200))].slice(0, 12), meta: ctx.forensic?.meta || {} } : null;
+    /* con riesgo ALTO de justificante falso nunca se da por justificada: decide la oficina */
+    if (fraud && fraudRisk === 'alto' && ['justificada', 'pedir_justificante'].includes(dec)) { dec = 'consultar_oficina'; r = { ...r, duda: 'Posible justificante falso o manipulado: ' + fraud.signals.slice(0, 3).join(' · ') }; }
+    const motivo = clip(r?.motivo, 240), base = { ...(cur.ai || {}), analysis: clip(r?.analisis, 1500), ...(fraud ? { fraud, proofHash: ctx.proofHash || '' } : {}), at, proofId: cur.proofId || '', provider: aiProvider(env), justificante: clip(r?.justificante, 20) };
     if (!['rechazar', 'justificada', 'injustificada', 'pedir_justificante', 'consultar_oficina'].includes(dec)) { await storage.put('office/staffAlerts/' + al.id, { ...cur, ai: { ...base, at: '', retry: nowMs + 15 * 60000, error: true } }); continue; }
     done++;
     if (dec === 'pedir_justificante' && cur.ai?.askedAt && !cur.proofId) { /* ya se pidió: esperar */ await storage.put('office/staffAlerts/' + al.id, { ...cur, ai: { ...base, needProof: true } }); continue; }
