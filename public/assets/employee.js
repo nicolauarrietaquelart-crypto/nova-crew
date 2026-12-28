@@ -256,8 +256,8 @@ function availabilityPage(){
   calHTML='<div class="panel"><div class="cal-head"><button class="secondary" data-action="prev-month" aria-label="Mes anterior"><svg class="cal-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><h2>'+esc(monthLabel(month))+'</h2><button class="secondary" data-action="next-month" aria-label="Mes siguiente"><svg class="cal-ch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button></div><div class="availability-grid">'+availMonthGrid(month,true)+'</div>'+legend+'</div>';
  }else{
   const t=today(),[ty,tm]=t.split('-').map(Number),ms=Array.from({length:availMonths},(_,k)=>{const d=new Date(ty,tm-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');});
-  calHTML='<div class="panel avail-scroll"><div class="avail-week-head">'+['L','M','X','J','V','S','D'].map(d=>'<span>'+d+'</span>').join('')+'</div>'+legend+
-   ms.map(mm=>'<section class="avail-month"><h3>'+esc((l=>l.charAt(0).toUpperCase()+l.slice(1))(monthLabel(mm)))+'</h3><div class="availability-grid">'+availMonthGrid(mm,false)+'</div></section>').join('')+
+  calHTML='<div class="avail-scroll">'+legend+
+   ms.map(mm=>'<section class="panel avail-month"><h3>'+esc((l=>l.charAt(0).toUpperCase()+l.slice(1))(monthLabel(mm)))+'</h3><div class="availability-grid">'+availMonthGrid(mm,true)+'</div></section>').join('')+
    '<button type="button" class="secondary avail-more" data-action="avail-more">Ver más meses</button></div>';
  }
  const hasWeekly=Object.values(weekly).some(d=>d?.slots?.length||d?.available);

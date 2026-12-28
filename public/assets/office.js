@@ -1307,6 +1307,58 @@ function vehicleChoiceHTML(name,l,current,excludeAssignment=''){
  const vs=(data.vehicles||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
  return `<label class="veh-pick">Vehículo del runner<select name="${name}" id="${name}" required><option value="" ${!current?'selected':''} disabled>Elige el vehículo…</option>${vs.map(v=>{const bb=busyBy(v);return `<option value="${esc(v.id)}" ${current===v.id?'selected':''} ${bb?'disabled':''}>${esc(v.name)}${v.plate?' · '+esc(v.plate):''}${bb?' — ocupada '+esc(bb.start+'–'+bb.end+(bb.driver?' ('+bb.driver+')':'')):' — libre'}</option>`;}).join('')}<option value="external" ${current==='external'?'selected':''}>Otro · vehículo externo (no de la empresa)</option></select><small>Obligatorio para runners. «Runner sin vehículo» significa sin vehículo propio: se le asigna una furgoneta de la empresa (queda reservada a su nombre) u otro externo.</small></label>`;
 }
+/* v230 · NOVA IA en la asignación manual: avisa si la persona no encaja y propone compañeros que funcionan bien.
+   Usa lo que ya hay en NOVA: notas de coordinadores, no presentados, bajas, incidencias, historial con el cliente y con el equipo ya asignado. */
+const FIT_W={ratingUniformidad:.2,ratingPuntualidad:.2,ratingActitud:.6};
+function fitGrade(a){let s=0,t=0;for(const [k,w] of Object.entries(FIT_W)){const v=Number(a?.[k]||0);if(v>0&&v<=5){s+=v*w;t+=w;}}if(t)return s/t;const r=Number(a?.rating||0);return r>0&&r<=5?r:null;}
+let fitIdxCache=null;
+function fitIdx(){if(fitIdxCache&&fitIdxCache.d===data)return fitIdxCache;const byW=new Map(),bySD=new Map(),t=day();
+ for(const a of list('assignments')){if(a.archived||a.status==='rejected'||!a.workerId)continue;const k=a.serviceId+'|'+a.date;if(!bySD.has(k))bySD.set(k,new Set());bySD.get(k).add(a.workerId);if(a.date<t){if(!byW.has(a.workerId))byW.set(a.workerId,[]);byW.get(a.workerId).push(a);}}
+ return fitIdxCache={d:data,byW,bySD};}
+function fitShared(wid,oid){const I=fitIdx();return (I.byW.get(wid)||[]).filter(a=>I.bySD.get(a.serviceId+'|'+a.date)?.has(oid)).length;}
+function fitMates(l){const sv=l.serviceId;return list('assignments').filter(a=>a.serviceId===sv&&!a.archived&&a.status!=='rejected'&&a.workerId&&a.date<=(l.endDate||l.date)&&(a.endDate||a.date)>=l.date).map(a=>a.workerId);}
+function assignFit(w,l){
+ const out={bad:[],warn:[],good:[]},since=new Date(Date.now()-180*864e5).toLocaleDateString('en-CA'),recent=new Date(Date.now()-120*864e5).toISOString();
+ const svc=find('services',l.serviceId)||{},clientId=svc.clientId,clientName=clientId?name('clients',clientId):'';
+ const mine=fitIdx().byW.get(w.id)||[];
+ const sc=(data.workerScores||{})[w.id];
+ if(sc&&sc.rated>=3&&sc.avg<5)out.bad.push(`Nota media baja de los coordinadores: ${sc.avg.toLocaleString('es-ES')}/10 en ${sc.rated} turnos.`);
+ else if(sc&&sc.rated>=3&&sc.avg>=8)out.good.push(`Muy buena nota media: ${sc.avg.toLocaleString('es-ES')}/10.`);
+ if(sc&&sc.fails>=2)out.warn.push(`${sc.fails} turnos con nota suspendida.`);
+ const ns=mine.filter(a=>a.noShow&&a.date>=since).length;if(ns)(ns>=2?out.bad:out.warn).push(`${ns} no presentado${ns>1?'s':''} en los últimos 6 meses.`);
+ const al=(data.staffAlerts||[]).filter(x=>x.workerId===w.id&&(x.createdAt||'')>=recent),un=al.filter(x=>x.status==='unjustified').length;if(un)(un>=2?out.bad:out.warn).push(`${un} baja${un>1?'s':''} injustificada${un>1?'s':''} reciente${un>1?'s':''}.`);
+ else if(al.length>=3)out.warn.push(`${al.length} bajas en los últimos 4 meses.`);
+ const inc=(data.incidents||[]).filter(i=>!i.archived&&i.workerId===w.id&&(i.createdAt||'')>=recent&&(i.severity==='high'||i.ai?.important||i.ai?.toOffice));if(inc.length)out.warn.push(`Incidencia${inc.length>1?'s':''} importante${inc.length>1?'s':''} reciente${inc.length>1?'s':''}: ${inc.slice(0,2).map(i=>i.ai?.summary||i.text||i.type||'').map(t=>String(t).slice(0,80)).join(' · ')}.`);
+ if(clientId){const withC=mine.filter(a=>(find('services',a.serviceId)||{}).clientId===clientId),gs=withC.map(fitGrade).filter(g=>g!=null),avg=gs.length?gs.reduce((x,y)=>x+y,0)/gs.length:null,nsC=withC.filter(a=>a.noShow).length;
+  const incC=(data.incidents||[]).filter(i=>!i.archived&&i.workerId===w.id&&withC.some(a=>a.serviceId===i.serviceId));
+  if(nsC||incC.length||(avg!=null&&avg<2.5))out.bad.push(`Con ${clientName||'este cliente'} no fue bien antes${nsC?` (${nsC} no presentado${nsC>1?'s':''})`:''}${incC.length?` (${incC.length} incidencia${incC.length>1?'s':''})`:''}${avg!=null&&avg<2.5?` (nota ${Math.round(avg*20)/10}/10)`:''}.`);
+  else if(withC.length)out.good.push(`Ya ha trabajado ${withC.length} ${withC.length>1?'veces':'vez'} con ${clientName||'este cliente'}${avg!=null?` (nota ${Math.round(avg*20)/10}/10)`:''}.`);
+  else out.warn.push(`Nunca ha trabajado con ${clientName||'este cliente'}.`);}
+ const team=fitMates(l).filter(x=>x!==w.id);
+ if(team.length){const shared=team.map(id=>({id,n:fitShared(w.id,id)})).filter(x=>x.n);
+  const clash=(data.incidents||[]).filter(i=>!i.archived&&i.scope==='colleagues'&&((i.reporterWorkerId===w.id&&team.some(id=>normCat(find('workers',id)?.name||'').includes(normCat(i.colleague||'-')||'#')))||(team.includes(i.reporterWorkerId)&&normCat(w.name).includes(normCat(i.colleague||'-')||'#'))));
+  if(clash.length)out.bad.push(`Tuvo un problema con un compañero que ya está en este turno (${clash.map(i=>esc(find('workers',i.reporterWorkerId)?.name||i.colleague||'')).join(', ')}).`);
+  if(shared.length)out.good.push(`Ya ha coincidido con ${shared.length} del equipo: ${shared.slice(0,3).map(x=>(find('workers',x.id)?.name||'').split(' ')[0]+' ('+x.n+')').join(', ')}.`);}
+ const level=out.bad.length?'bad':out.warn.length>=2?'warn':'ok';
+ return {...out,level};
+}
+function fitSuggest(l,limit=3){
+ const category=find('tariffs',l.categoryId)?.name||l.role||'',team=fitMates(l),svc=find('services',l.serviceId)||{};
+ const cand=list('workers').filter(w=>w.active!==false&&!team.includes(w.id)&&hasCategory(w,category)&&workerAvailability(w,l).ok);
+ const scored=cand.map(w=>{const f=assignFit(w,l);if(f.level==='bad')return null;const sc=(data.workerScores||{})[w.id];
+  const mine=fitIdx().byW.get(w.id)||[];
+  const withTeam=team.reduce((n,id)=>n+fitShared(w.id,id),0);
+  const withClient=svc.clientId?mine.filter(a=>(find('services',a.serviceId)||{}).clientId===svc.clientId).length:0;
+  const pts=(sc&&sc.rated?sc.avg:6)+Math.min(withTeam,6)*.6+Math.min(withClient,5)*.5-f.warn.length*1.2;
+  return {w,f,pts};}).filter(Boolean).sort((a,b)=>b.pts-a.pts).slice(0,limit);
+ return scored;
+}
+function fitBlock(l){const sg=fitSuggest(l);if(!sg.length)return '';
+ return `<div class="fit-suggest"><div class="fit-h"><b>Sugeridos por NOVA IA</b><small>Buena nota, conocen al cliente o ya han trabajado bien con el equipo</small></div>${sg.map(({w,f})=>`<div class="fit-row">${avatar(w,38)}<div class="grow"><strong>${esc(w.name)}</strong><small>${esc((f.good[0]||'Disponible y con la categoría.').replace(/\.$/,''))}</small></div>${button('picker-assign','Asignar','check',`data-id="${esc(w.id)}"`,'small')}</div>`).join('')}</div>`;}
+function fitConfirm(w,l){return new Promise(res=>{const f=assignFit(w,l);if(f.level==='ok'){res(true);return;}
+ const d=document.createElement('dialog');d.className='fit-dialog';
+ d.innerHTML=`<div class="fit-card ${f.level}"><span class="fit-tag">NOVA IA · revisa esta asignación</span><h3>${esc(w.name)} ${f.level==='bad'?'puede no encajar en este turno':'tiene algún punto a revisar'}</h3><ul>${[...f.bad,...f.warn].map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${f.good.length?`<p class="fit-good">${f.good.map(esc).join(' ')}</p>`:''}${(()=>{const sg=fitSuggest(l,2).filter(x=>x.w.id!==w.id);return sg.length?`<p class="fit-alt">Encajan mejor: ${sg.map(x=>`<b>${esc(x.w.name)}</b>`).join(', ')}.</p>`:'';})()}<div class="fit-act"><button type="button" class="btn" data-fit="no">Elegir a otra persona</button><button type="button" class="btn primary" data-fit="yes">Asignar igualmente</button></div></div>`;
+ document.body.appendChild(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-fit]');if(!b)return;d.close();d.remove();res(b.dataset.fit==='yes');});d.addEventListener('cancel',()=>{d.remove();res(false);});d.showModal();});}
 function assignPicker(slotId){
  const l=find('orderLines',slotId);if(!l)return;pickerSlot=slotId;
  const category=find('tariffs',l.categoryId)?.name||l.role||'';
@@ -1318,7 +1370,7 @@ function assignPicker(slotId){
  const runner=isRunnerCat(category);
  const html=`${offerBlock(slotId)}${runner?`<div class="picker-vehicle">${vehicleChoiceHTML('picker-veh',l,pickerVehicle)}</div>`:''}<div class="picker-slot"><div><span class="eyebrow">${esc(category||'Puesto')}</span><strong>${esc(name('services',l.serviceId))}</strong><small>${fmt(l.date)} · ${l.start}–${l.end}${l.serviceType?' · '+esc(l.serviceType):''}${l.team?' · '+esc(l.team):''}</small></div><div class="picker-count"><b>${available}</b><small>disponibles de ${eligible.length} con la categoría</small></div></div>
  <div class="picker-tools"><div class="searchbox">${icon('search')}<input id="picker-search" placeholder="Buscar trabajador…" value="${esc(pickerQuery)}" autocomplete="off"></div>${button('picker-external','Asignar externo','plus',`data-id="${esc(l.id)}"`,'small')}<label class="checkbox-label"><input type="checkbox" id="picker-all" ${pickerShowAll?'checked':''}>Ver también no disponibles</label></div>
- <div class="picker-list">${rows.map(({w,av})=>`<div class="picker-row ${av.ok?'':'off'}">${avatar(w,46)}<div class="grow"><strong>${esc(w.name)}</strong><small>${esc(w.specialty||'—')} · ${contractLabel(w)} · ${esc(seniorityText(w).split(' · ')[0])} de antigüedad</small><span class="av-tag ${av.kind}">${esc(av.label)}</span>${w.internalNotes?`<span class="pk-note">📝 ${esc(w.internalNotes.slice(0,180))}</span>`:''}</div><div class="row-actions"><button class="icon-btn" data-action="picker-profile" data-id="${esc(w.id)}" title="Ver ficha" aria-label="Ver ficha de ${esc(w.name)}">${icon('eye')}</button>${av.kind==='busy'?'':button('picker-assign','Asignar','check',`data-id="${esc(w.id)}"`,av.ok?'primary small':' small')}</div></div>`).join('')||`<div class="empty"><h3>Nadie disponible</h3><p>Ningún trabajador con la categoría ${esc(category)} abierta tiene disponibilidad en este tramo.${pickerShowAll?'':' Marca «Ver también no disponibles» para ver al resto.'}</p></div>`}</div>
+ ${pickerQuery?'':fitBlock(l)}<div class="picker-list">${rows.map(({w,av})=>`<div class="picker-row ${av.ok?'':'off'}">${avatar(w,46)}<div class="grow"><strong>${esc(w.name)}</strong><small>${esc(w.specialty||'—')} · ${contractLabel(w)} · ${esc(seniorityText(w).split(' · ')[0])} de antigüedad</small><span class="av-tag ${av.kind}">${esc(av.label)}</span>${w.internalNotes?`<span class="pk-note">📝 ${esc(w.internalNotes.slice(0,180))}</span>`:''}</div><div class="row-actions"><button class="icon-btn" data-action="picker-profile" data-id="${esc(w.id)}" title="Ver ficha" aria-label="Ver ficha de ${esc(w.name)}">${icon('eye')}</button>${av.kind==='busy'?'':button('picker-assign','Asignar','check',`data-id="${esc(w.id)}"`,av.ok?'primary small':' small')}</div></div>`).join('')||`<div class="empty"><h3>Nadie disponible</h3><p>Ningún trabajador con la categoría ${esc(category)} abierta tiene disponibilidad en este tramo.${pickerShowAll?'':' Marca «Ver también no disponibles» para ver al resto.'}</p></div>`}</div>
  ${unconfigured?`<p class="footnote">${unconfigured} trabajador(es) aún no tienen categorías abiertas; para ellos se usa su especialidad. Ábrelas desde su ficha.</p>`:''}<p class="footnote">Orden: disponibles primero y por antigüedad (fecha de alta). Los trabajadores fijos se consideran disponibles salvo que hayan indicado lo contrario.</p>
  <div class="form-footer">${offersFor(slotId).some(o=>o.status==='open')?'':button('offer-slot','Ofrecer a un grupo','message',`data-id="${esc(l.id)}"`,'')}${button('picker-advanced','Asignación avanzada','edit',`data-id="${esc(l.id)}"`,'')}<button class="btn" data-action="close">Cerrar</button></div>`;
  modal('Asignar trabajador',html);$('#modal').classList.add('wide-modal');
@@ -1410,6 +1462,7 @@ async function pickerAssign(workerId){
  const l=find('orderLines',pickerSlot),w=find('workers',workerId);if(!l||!w||busy)return;
  if(isRunnerCat(find('tariffs',l.categoryId)?.name||l.role)&&!pickerVehicle){toast('Elige primero el vehículo del runner.',true);$('#picker-veh')?.focus();return;}
  const av=workerAvailability(w,l);if(!av.ok&&!confirm(w.name+': '+av.label+'. ¿Asignar igualmente?'))return;
+ if(!(await fitConfirm(w,l)))return;
  busy=true;try{await api('save',{kind:'assignments',record:{serviceId:l.serviceId,orderLineId:l.id,workerId:w.id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||'',...(isRunnerCat(find('tariffs',l.categoryId)?.name||l.role)?{vehicleId:pickerVehicle}:{})}});pickerVehicle='';$('#modal').close();toast('Puesto asignado a '+w.name);load();}catch(e){toast(e.message,true);}finally{busy=false;}
 }
 
