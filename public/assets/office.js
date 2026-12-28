@@ -465,7 +465,7 @@ function serviceWorkspacePage(){
     blocksOn.map(block=>{
      const posts=positions.filter(p=>p.blockId===block.id).sort((a,b)=>catRank(a.role||find('tariffs',a.categoryId)?.name)-catRank(b.role||find('tariffs',b.categoryId)?.name)||(a.start+a.end).localeCompare(b.start+b.end)),hrs=[...new Set(posts.map(p=>p.start+'–'+p.end))];
      return '<article class="service-block"><div class="service-block-heading"><div><span class="eyebrow">'+posts.length+' puesto'+(posts.length===1?'':'s')+(hrs.length>1?' · '+hrs.length+' horarios':'')+'</span><div class="blk-time">'+esc(hrs.length===1?hrs[0]:(block.start||'')+(block.end?'–'+block.end:''))+'</div><h4>'+esc(block.serviceType)+'</h4>'+
-     '<p>'+esc(block.team||'Sin equipo')+' · '+esc(servicePlaceName(block.placeId))+'</p><p class="blk-tags">'+[block.clientCatering?'Cátering cliente':'Sin cátering',block.hasPause?'Con pausa':'Sin pausa',block.uniform||'Uniformidad PW','EPI: '+((block.epi||'Guantes+Botas+Chaleco+Casco')==='Guantes+Botas+Chaleco+Casco'?'completo':String(block.epi).replace(/\+/g,' + '))].map(t=>'<span>'+esc(t)+'</span>').join('')+'</p>'+(block.notes?'<p class="blk-notes">'+esc(block.notes)+'</p>':'')+'<p><strong>Coordinador:</strong> '+(coordinatorLabel(block)?esc(coordinatorLabel(block)):'<span class="muted">Sin asignar</span>')+'</p>'+(blockCrewHeads(block).length?'<p><strong>Crew Head:</strong> '+esc(blockCrewHeads(block).map(id=>name('workers',id)).join(', '))+'</p>':'')+'</div>'+
+     '<p>'+esc(block.team||'Sin equipo')+' · '+esc(servicePlaceName(block.placeId))+'</p><p class="blk-tags">'+[block.clientCatering?'Cátering cliente':'Sin cátering',block.hasPause?'Con pausa':'Sin pausa',block.uniform||'Uniformidad PW','EPI: '+((block.epi||'Guantes+Botas+Chaleco+Casco')==='Guantes+Botas+Chaleco+Casco'?'completo':String(block.epi).replace(/\+/g,' + '))].map(t=>'<span>'+esc(t)+'</span>').join('')+'</p>'+(block.notes?'<p class="blk-notes">'+esc(block.notes)+'</p>':'')+'<p><strong>Coordinador:</strong> '+(coordinatorLabel(block)?esc(coordinatorLabel(block)):'<span class="muted">Sin asignar</span>'+(()=>{const sg=coordSuggest(block,1);return sg.length?' · <button type="button" class="text-btn coord-sugg" data-action="block-coordinator" data-id="'+esc(block.id)+'">NOVA IA propone a '+esc(sg[0].w.name)+'</button>':'';})())+'</p>'+(blockCrewHeads(block).length?'<p><strong>Crew Head:</strong> '+esc(blockCrewHeads(block).map(id=>name('workers',id)).join(', '))+'</p>':'')+'</div>'+
      '<div class="service-block-tools">'+button('service-block-add-positions','Añadir puestos','plus','data-id="'+esc(block.id)+'"','')+
      (posts.some(p=>!p.reserve&&!assigned.some(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected'))?button('block-propose','Proponer equipo','users','data-id="'+esc(block.id)+'"',' primary'):'')+
      button('block-coordinator','Coordinador','users','data-id="'+esc(block.id)+'"','')+
@@ -1353,7 +1353,7 @@ function assignFit(w,l){
  const all=list('assignments').filter(a=>a.workerId===w.id&&!a.archived&&a.status!=='rejected'&&a.orderLineId!==l.id);
  const span=a=>{const s0=toMs(a.date,a.start);let e0=toMs(a.endDate||a.date,a.end);if(e0<=s0)e0+=864e5;return [s0,e0];};
  const rest=all.map(span).filter(([s0,e0])=>e0<=lS?lS-e0<12*36e5:s0>=lE?s0-lE<12*36e5:false);
- if(rest.length)out.warn.push('Menos de 12 h de descanso con otro turno suyo.');
+ if(rest.length)out.info.push('Menos de 12 h de descanso con otro turno suyo.');
  const wk=(()=>{const d=new Date(l.date+'T12:00:00Z'),dow=(d.getUTCDay()+6)%7,st=ms(l.date)-dow*864e5,en=st+7*864e5;return all.filter(a=>ms(a.date)>=st&&ms(a.date)<en).reduce((n,a)=>{const [s0,e0]=span(a);return n+(e0-s0)/36e5-Number(a.pause||0);},0)+(lE-lS)/36e5-Number(l.pause||0);})();
  if(wk>48)out.warn.push(`Esa semana sumaría ${Math.round(wk)} h.`);
  const punt=mine.map(a=>Number(a.ratingPuntualidad||0)).filter(v=>v>0);if(punt.length>=3&&punt.reduce((x,y)=>x+y,0)/punt.length<3)out.warn.push('Puntualidad baja según los coordinadores.');
@@ -1365,7 +1365,7 @@ function assignFit(w,l){
  if(isRunnerCat(cat)&&prof.drivingLicense!=null&&!/s[ií]|yes|b|true/i.test(String(prof.drivingLicense)))out.bad.push('Puesto de runner y no consta carnet de conducir.');
  try{const p=monthMoney(w);if(w.contractType==='indefinite'&&p.gap>0)out.good.push('Fijo por debajo de su objetivo del mes: conviene darle turnos.');else if(w.contractType!=='indefinite'&&p.target&&p.projected>p.target)out.info.push('Supera el límite orientativo del mes.');else if(w.contractType!=='indefinite'&&p.target&&p.projected>=p.target*.85)out.info.push('Cerca del límite orientativo del mes.');}catch{}
  if(mine.length<3&&/coord|crew head|jefe|responsable/i.test(cat))out.warn.push(`Poca experiencia para ${cat} (${mine.length} turno${mine.length===1?'':'s'}).`);else if(mine.length<3)out.info.push('Es nuevo: pocos turnos hechos.');
- const city=String(prof.city||'').trim();if(city&&normCat([svc.venue,(find('servicePlaces',svc.placeId)||{}).address].join(' ')).includes(normCat(city)))out.good.push(`Vive en ${city}, cerca del recinto.`);
+ const city=String(prof.city||'').trim();if(city&&normCat([svc.venue,(find('servicePlaces',svc.placeId)||{}).address].join(' ')).includes(normCat(city)))out.info.push(`Vive en ${city}, cerca del recinto.`);
  const level=out.bad.length?'bad':out.warn.length>=2?'warn':'ok';
  return {...out,level};
 }
@@ -1376,8 +1376,8 @@ function fitSuggest(l,limit=3){
   const mine=fitIdx().byW.get(w.id)||[];
   const withTeam=team.reduce((n,id)=>n+fitShared(w.id,id),0);
   const withClient=svc.clientId?mine.filter(a=>(find('services',a.serviceId)||{}).clientId===svc.clientId).length:0;
-  const fixedBoost=f.good.some(t=>t.startsWith('Fijo por debajo'))?1.5:0,near=(f.info||[]).some(t=>/límite/.test(t))?.8:0,closeBy=f.good.some(t=>t.startsWith('Vive en'))?.6:0;
-  const pts=(sc&&sc.rated?sc.avg:6)+Math.min(withTeam,6)*.6+Math.min(withClient,5)*.5+fixedBoost+closeBy-near-f.warn.length*1.2;
+  const fixedBoost=f.good.some(t=>t.startsWith('Fijo por debajo'))?1.5:0,near=(f.info||[]).some(t=>/límite/.test(t))?.8:0;
+  const pts=(sc&&sc.rated?sc.avg:6)+Math.min(withTeam,6)*.6+Math.min(withClient,5)*.5+fixedBoost-near-f.warn.length*1.2;
   return {w,f,pts};}).filter(Boolean).sort((a,b)=>b.pts-a.pts).slice(0,limit);
  return scored;
 }
@@ -1777,6 +1777,24 @@ function blockCoordinatorId(block){return block.coordinatorId||list('serviceBloc
 function blockCrewHeads(block){const days=new Set();let d=block.date;while(d&&d<=(block.endDate||block.date)){days.add(d);d=new Date(Date.parse(d+'T12:00:00Z')+864e5).toISOString().slice(0,10);}
  return [...new Set(list('assignments').filter(a=>a.serviceId===block.serviceId&&a.status!=='rejected'&&isCrewHeadName(a.role)&&days.has(a.date)).map(a=>a.workerId))];}
 function coordinatorLabel(block){const cid=blockCoordinatorId(block),u=cid?find('users',cid):null,w=u?.workerId?find('workers',u.workerId):null;return u?(w?.name||u.name)+(w?.phone?' · '+w.phone:''):'';}
+/* v233 · NOVA IA propone coordinador cuando el turno no tiene Crew Head, según su experiencia */
+function coordSuggest(block,limit=2){
+ if(blockCrewHeads(block).length)return [];
+ const days=new Set();let d=block.date;while(d&&d<=(block.endDate||block.date)){days.add(d);d=new Date(Date.parse(d+'T12:00:00Z')+864e5).toISOString().slice(0,10);}
+ const svc=find('services',block.serviceId)||{},t=day(),I=fitIdx();
+ const ids=[...new Set(list('assignments').filter(a=>a.serviceId===block.serviceId&&a.status!=='rejected'&&!a.archived&&days.has(a.date)).map(a=>a.workerId))];
+ const coordBlocks=list('serviceBlocks').filter(b=>b.date<t);
+ return ids.map(wid=>{const w=find('workers',wid),u=list('users').find(x=>x.workerId===wid&&x.active&&x.role==='worker');if(!w||!u)return null;
+  const mine=I.byW.get(wid)||[],sc=(data.workerScores||{})[wid];
+  const asCoord=coordBlocks.filter(b=>blockCoordinatorId(b)===u.id).length,asCH=mine.filter(a=>isCrewHeadName(a.role)).length;
+  const att=mine.map(a=>Number(a.ratingActitud||0)).filter(v=>v>0),attAvg=att.length?att.reduce((x,y)=>x+y,0)/att.length:0;
+  const withC=svc.clientId?mine.filter(a=>(find('services',a.serviceId)||{}).clientId===svc.clientId).length:0;
+  const since=new Date(Date.now()-180*864e5).toLocaleDateString('en-CA'),ns=mine.filter(a=>a.noShow&&a.date>=since).length;
+  if(ns>=2||(sc&&sc.rated>=3&&sc.avg<5))return null;
+  const pts=asCoord*1.5+asCH*1.2+Math.min(mine.length,60)/10+(sc&&sc.rated?sc.avg/2:2.5)+(attAvg>=4.5?1:0)+Math.min(withC,5)*.4-ns*2;
+  const why=[asCoord?`ha coordinado ${asCoord} ${asCoord>1?'turnos':'turno'}`:'',asCH?`${asCH} ${asCH>1?'veces':'vez'} Crew Head`:'',`${mine.length} turnos hechos`,sc&&sc.rated?`nota ${sc.avg.toLocaleString('es-ES')}/10`:'',attAvg>=4.5?'muy buena actitud':'',withC?`conoce al cliente (${withC})`:''].filter(Boolean);
+  return {w,u,pts,why};}).filter(Boolean).sort((a,b)=>b.pts-a.pts).slice(0,limit);
+}
 let coordPickBlock='',coordPickQuery='';
 function coordinatorPicker(blockId){
  const block=find('serviceBlocks',blockId);if(!block)return;coordPickBlock=blockId;
@@ -1791,6 +1809,7 @@ function coordinatorPicker(blockId){
  modal('Coordinador del turno',`<div class="picker-slot"><div><span class="eyebrow">${esc(block.serviceType||'Turno')}</span><strong>${esc(name('services',block.serviceId))}</strong><small>${fmt(block.date)}</small></div></div>
  <p class="footnote">Solo puede coordinar alguien asignado a este servicio ese día. El personal del turno verá su nombre y teléfono. Un Crew Head ya tiene Crew Control de todo el servicio ese día; nómbralo aquí solo si quieres que salga como coordinador del turno.</p>
  ${curU?`<div class="line-worker">${curW?avatar(curW,44):''}<div class="grow"><b>${esc(curW?.name||curU.name)}</b><small>Coordinador actual${curW?.phone?' · '+esc(curW.phone):''}</small></div><button class="btn small" data-action="coord-pick-clear" data-id="${esc(block.id)}">Quitar</button></div>`:''}
+ ${(()=>{const sg=cid?[]:coordSuggest(block);return sg.length?`<div class="fit-suggest"><div class="fit-h"><b>Propuesta de NOVA IA</b><small>Este turno no tiene Crew Head: quién tiene más experiencia para coordinarlo</small></div>${sg.map(x=>`<div class="fit-row">${avatar(x.w,38)}<div class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(x.why.join(' · '))}</small></div><button class="btn small primary" data-action="coord-pick" data-id="${esc(x.u.id)}">Nombrar</button></div>`).join('')}</div>`:'';})()}
  <div class="searchbox picker-search">${icon('search')}<input id="coord-pick-search" placeholder="Buscar por nombre o categoría…" value="${esc(coordPickQuery)}"></div>
  <div class="picker-list">${people.length?people.map(x=>`<button class="picker-row ${x.u?'':'disabled'} ${x.u?.id===cid?'current':''}" ${x.u?`data-action="coord-pick" data-id="${esc(x.u.id)}"`:'disabled'}>${avatar(x.w,48)}<span class="grow"><b>${esc(x.w.name)}</b><small>${esc([...x.roles].join(' · '))}${x.w.phone?' · '+esc(x.w.phone):''}</small></span>${x.crew?'<span class="badge issued">Crew Head</span>':''}${x.here?'<span class="badge confirmed">En este turno</span>':''}${x.u?'':'<span class="badge unavailable">Sin acceso a la app</span>'}</button>`).join(''):empty('Nadie asignado todavía','Asigna primero el personal del servicio; luego elige aquí quién coordina.')}</div>
  <div class="form-footer"><button class="btn" data-action="close">Cerrar</button></div>`);
