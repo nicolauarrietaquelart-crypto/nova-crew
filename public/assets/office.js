@@ -1442,22 +1442,35 @@ function proposeFor(lines,taken,seed){
   .map(w=>{const sc=scoreOf(w.id),cl=withClient(w),ind=w.contractType==='indefinite',pr=fixedProgress(w,l.date);
    /* v162 · eventuales/discontinuos cerca o por encima del límite mensual: solo se marca, no resta en la propuesta. */
    const shiftCost=(slotHours(l).length||Number(l.hours)||0)*(Number(w.costRate)||9.3),after=pr.projected+shiftCost;
-   return {w,sc,load:load(w),cl,bonus:Math.min(cl,5)*0.2,capNote:ind?'':(after>pr.target?'over':after>=pr.target*.85?'near':''),fixed:FIXED_CT.has(w.contractType),ind,pr:ind?pr:null,mo:pr,behind:ind?Math.max(0,pr.gapRef):0,newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
+   return {w,rk:r(),sc,load:load(w),cl,bonus:Math.min(cl,5)*0.2,capNote:ind?'':(after>pr.target?'over':after>=pr.target*.85?'near':''),fixed:FIXED_CT.has(w.contractType),ind,pr:ind?pr:null,mo:pr,behind:ind?Math.max(0,pr.gapRef):0,newbie:sc.rated<3,fail:sc.rated>=3&&sc.avg<6};});
+ /* v234 · sin sesgo por orden alfabético: el desempate es aleatorio y fijo para cada propuesta */
+ pool.sort((a,b)=>a.rk-b.rk);
  const pick=[],used=new Set(),take=(arr,k,tag)=>{for(const x of arr){if(pick.length>=n||k<=0)break;if(used.has(x.w.id))continue;used.add(x.w.id);pick.push({...x,tag});k--;}};
- const jitter=x=>x.sc.avg+x.bonus-Math.max(0,x.load-4)*0.15+r()*1.6;
+ const jitter=x=>x.sc.avg+x.bonus-Math.max(0,x.load-4)*0.15+x.rk*1.6;
  const qFix=Math.round(n*.4),qTop=Math.round(n*.2),qNew=n>=4?Math.max(1,Math.round(n*.15)):(n===3?1:0);
  // Fijos: primero indefinidos por detrás del objetivo (más atrasado primero), después el resto de fijos por nota.
- const fixedOk=pool.filter(x=>x.fixed&&!x.fail),behind=fixedOk.filter(x=>x.behind>0).sort((a,b)=>b.behind-a.behind),others=fixedOk.filter(x=>!(x.behind>0)).sort((a,b)=>jitter(b)-jitter(a));
+ const fixedOk=pool.filter(x=>x.fixed&&!x.fail),behind=fixedOk.filter(x=>x.behind>0).sort((a,b)=>b.behind-a.behind||a.rk-b.rk),others=fixedOk.filter(x=>!(x.behind>0)).sort((a,b)=>jitter(b)-jitter(a));
  take([...behind,...others],qFix,'Fijo');
- const exp=pool.filter(x=>!x.fixed&&!x.newbie&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),cut=Math.max(1,Math.ceil(exp.length/3));
- const top=exp.slice(0,cut).sort((a,b)=>jitter(b)-jitter(a)),mid=exp.slice(cut).sort((a,b)=>jitter(b)-jitter(a)),nov=pool.filter(x=>!x.fixed&&x.newbie).sort((a,b)=>b.cl-a.cl||a.load-b.load||r()-.5);
+ const exp=pool.filter(x=>!x.fixed&&!x.newbie&&!x.fail).sort((a,b)=>b.sc.avg-a.sc.avg||a.rk-b.rk),cut=Math.max(1,Math.ceil(exp.length/3));
+ const top=exp.slice(0,cut).sort((a,b)=>jitter(b)-jitter(a)),mid=exp.slice(cut).sort((a,b)=>jitter(b)-jitter(a)),nov=pool.filter(x=>!x.fixed&&x.newbie).sort((a,b)=>b.cl-a.cl||a.load-b.load||a.rk-b.rk);
  take(top,qTop,'Top');take(nov,qNew,'Nuevo');take(mid,n-pick.length,'Medio');
  // Si falta gente en algún grupo, se completa: más experimentados, más fijos, más nuevos y, al final, nota baja.
  take(top,n-pick.length,'Top');take([...behind,...others],n-pick.length,'Fijo');take(nov,n-pick.length,'Nuevo');
- take(pool.filter(x=>x.fail).sort((a,b)=>b.sc.avg-a.sc.avg),n-pick.length,'Nota baja');
+ take(pool.filter(x=>x.fail).sort((a,b)=>b.sc.avg-a.sc.avg||a.rk-b.rk),n-pick.length,'Nota baja');
  pick.forEach(x=>taken.add(x.w.id));
  return {cat,lines,pick,available:pool.length};
 }
+/* v234 · motivo de cada persona, al momento (sin esperar a la IA) */
+function propWhy(x,l){const nota=x.sc.rated?x.sc.avg.toLocaleString('es-ES'):'',p=[];
+ if(x.tag==='Fijo')p.push(x.ind&&x.behind>0?'Indefinido por debajo de su objetivo del mes (le faltan '+euro(x.behind)+')':'Fijo de la plantilla'+(nota?' · nota '+nota:''));
+ else if(x.tag==='Top')p.push('De los mejor valorados'+(nota?' (nota '+nota+')':''));
+ else if(x.tag==='Medio')p.push(nota?'Perfil fiable · nota '+nota:'Disponible y con la categoría');
+ else if(x.tag==='Nuevo')p.push('Nuevo: así gana experiencia junto a gente con tablas');
+ else if(x.tag==='Nota baja')p.push('Solo porque no queda nadie más disponible');
+ if(x.cl)p.push('ya conoce al cliente ('+x.cl+' '+(x.cl===1?'turno':'turnos')+')');
+ if(x.load<=1)p.push('pocos turnos estos días');else if(x.load>4)p.push('ya lleva '+x.load+' turnos esta semana');
+ try{const f=assignFit(x.w,l);const sh=f.good.find(t=>t.startsWith('Ya ha coincidido'));if(sh)p.push(sh.replace(/\.$/,'').replace(/^./,c=>c.toLowerCase()));if(f.bad.length)p.push('ojo: '+f.bad[0].replace(/\.$/,'').replace(/^./,c=>c.toLowerCase()));else if(f.warn.length)p.push('a tener en cuenta: '+f.warn[0].replace(/\.$/,'').replace(/^./,c=>c.toLowerCase()));}catch{}
+ return p.join(' · ')+'.';}
 function proposeModal(blockId){
  const {positions,assigned}=serviceRows();
  const open=positions.filter(p=>p.blockId===blockId&&!p.reserve&&!assigned.some(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected'));
@@ -1465,12 +1478,12 @@ function proposeModal(blockId){
  const blockLines=new Set(positions.filter(p=>p.blockId===blockId).map(p=>p.id)),taken=new Set(assigned.filter(a=>a.status!=='rejected'&&!a.archived&&blockLines.has(a.orderLineId)).map(a=>a.workerId));
  const groups=[...byCat.values()].map(ls=>proposeFor(ls,taken,proposeSeed));
  const b=find('serviceBlocks',blockId),tagCls={Fijo:'fx',Top:'top',Medio:'mid',Nuevo:'new','Nota baja':'low'};
- const html=`<p class="footnote">Propuesta equilibrada para los huecos libres. Nada se asigna hasta que pulses «Asignar seleccionados». Mezcla equilibrada: ~40 % fijos (primero los indefinidos que van por detrás de su objetivo mensual), ~20 % experimentados top, ~25 % medios y ~15 % nuevos. Da un pequeño bonus a quien ya conoce al cliente.</p>
+ const html=`<p class="footnote">Propuesta equilibrada para los huecos libres. Nada se asigna hasta que pulses «Asignar seleccionados». Mezcla equilibrada: ~40 % fijos (primero los indefinidos que van por detrás de su objetivo mensual), ~20 % experimentados top, ~25 % medios y ~15 % nuevos. Da un pequeño bonus a quien ya conoce al cliente. Debajo de cada persona tienes el motivo.</p>
  ${groups.map((g,gi)=>{const runner=isRunnerCat(g.cat);return `<section class="prop-group"><header><b>${esc(g.cat)}</b><span>${g.lines.length} ${g.lines.length===1?'hueco':'huecos'} · ${fmt(g.lines[0].date)} ${esc(g.lines[0].start)}–${esc(g.lines[0].end)}</span><small>${g.available} disponibles con la categoría</small></header>
   ${runner?'<p class="footnote">Los runners se asignan uno a uno desde «Asignar» porque hay que elegir el vehículo.</p>':''}
-  ${g.pick.length?g.pick.map(x=>`<label class="prop-row"><input type="checkbox" name="prop" value="${esc(x.w.id)}" data-g="${gi}" ${runner?'disabled':'checked'}>${avatar(x.w,38)}<span class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(contractLabel(x.w))} · ${x.sc.rated?x.sc.points.toLocaleString('es-ES')+' pts · nota '+x.sc.avg.toLocaleString('es-ES'):'sin valoraciones'} · ${x.load} ${x.load===1?'turno':'turnos'} ±7 días</small>${x.cl?`<span class="prop-client">Conoce al cliente · ${x.cl} ${x.cl===1?'turno':'turnos'}</span>`:''}${x.capNote?`<span class="prop-cap ${x.capNote}">${x.capNote==='over'?'Con este turno pasaría de '+euro(x.mo.target)+' este mes':'Cerca del límite mensual · lleva '+euro(x.mo.projected)}</span>`:''}${x.pr?`<span class="prop-target ${x.behind>0?'behind':''}">${x.behind>0?'Le faltan '+euro(x.behind)+' para ir al día':'Va al día con su objetivo'} · lleva ${euro(x.pr.done+x.pr.planned)} de ${euro(x.pr.target)}</span>`:''}</span><span class="prop-tag ${tagCls[x.tag]}">${x.tag}</span></label>`).join(''):'<div class="empty"><p>Nadie disponible con esta categoría en ese horario.</p></div>'}
+  ${g.pick.length?g.pick.map(x=>`<label class="prop-row"><input type="checkbox" name="prop" value="${esc(x.w.id)}" data-g="${gi}" ${runner?'disabled':'checked'}>${avatar(x.w,38)}<span class="grow"><strong>${esc(x.w.name)}</strong><small>${esc(contractLabel(x.w))} · ${x.sc.rated?x.sc.points.toLocaleString('es-ES')+' pts · nota '+x.sc.avg.toLocaleString('es-ES'):'sin valoraciones'} · ${x.load} ${x.load===1?'turno':'turnos'} ±7 días</small><span class="prop-why"><b>NOVA IA</b> · ${esc(propWhy(x,g.lines[0]))}</span>${x.capNote?`<span class="prop-cap ${x.capNote}">${x.capNote==='over'?'Con este turno pasaría de '+euro(x.mo.target)+' este mes':'Cerca del límite mensual · lleva '+euro(x.mo.projected)}</span>`:''}${x.pr?`<span class="prop-target ${x.behind>0?'behind':''}">${x.behind>0?'Le faltan '+euro(x.behind)+' para ir al día':'Va al día con su objetivo'} · lleva ${euro(x.pr.done+x.pr.planned)} de ${euro(x.pr.target)}</span>`:''}</span><span class="prop-tag ${tagCls[x.tag]}">${x.tag}</span></label>`).join(''):'<div class="empty"><p>Nadie disponible con esta categoría en ese horario.</p></div>'}
   ${g.pick.length<g.lines.length?`<p class="footnote warn">Faltan ${g.lines.length-g.pick.length}: no hay más gente disponible. Puedes ofrecer el hueco a un grupo desde «Asignar».</p>`:''}</section>`;}).join('')}
- <div class="form-footer"><button class="btn ai-btn" id="ai-team-btn" data-action="ai-team-explain">${AI_SPARK}Explicar con IA</button><button class="btn" data-action="propose-again" data-id="${esc(blockId)}">Otra propuesta</button><button class="btn" data-action="close">Cancelar</button><button class="btn primary" data-action="propose-assign" data-id="${esc(blockId)}">Asignar seleccionados</button></div>`;
+ <div class="form-footer"><button class="btn" data-action="propose-again" data-id="${esc(blockId)}">Otra propuesta</button><button class="btn" data-action="close">Cancelar</button><button class="btn primary" data-action="propose-assign" data-id="${esc(blockId)}">Asignar seleccionados</button></div>`;
  modal('Proponer equipo · '+(b?.serviceType||b?.name||'Bloque'),html);$('#modal').classList.add('wide-modal');
  proposeState={blockId,groups};
 }
@@ -1478,12 +1491,13 @@ let proposeState=null;
 async function proposeAssign(){
  if(!proposeState||busy)return;const chosen=[...document.querySelectorAll('#modal [name=prop]:checked')].map(x=>({id:x.value,g:Number(x.dataset.g)}));
  if(!chosen.length)return toast('Marca al menos a una persona.',true);
- busy=true;let ok=0;const errs=[];
- try{for(const [gi,g] of proposeState.groups.entries()){const ids=chosen.filter(c=>c.g===gi).map(c=>c.id);const free=g.lines.slice();
-   const jobs=[];for(const id of ids){const l=free.shift();if(!l)break;jobs.push([id,l]);}
-   /* v175 · se envían de 4 en 4 a la vez: con conexión lenta tarda mucho menos que una a una. */
-   for(let i=0;i<jobs.length;i+=4)await Promise.all(jobs.slice(i,i+4).map(async([id,l])=>{try{await api('save',{kind:'assignments',record:{serviceId:l.serviceId,orderLineId:l.id,workerId:id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||''}});ok++;}catch(e){errs.push(name('workers',id)+': '+e.message);}}));}
- }finally{busy=false;}
+ const recs=[];for(const [gi,g] of proposeState.groups.entries()){const ids=chosen.filter(c=>c.g===gi).map(c=>c.id);const free=g.lines.slice();for(const id of ids){const l=free.shift();if(!l)break;recs.push({serviceId:l.serviceId,orderLineId:l.id,workerId:id,categoryId:l.categoryId,date:l.date,endDate:l.endDate||l.date,start:l.start,end:l.end,pause:l.pause||0,team:l.team||''});}}
+ /* v234 · todo en una sola petición: asignar un equipo entero tarda lo mismo que asignar a una persona */
+ busy=true;const btn=document.querySelector('#modal [data-action=propose-assign]');if(btn){btn.disabled=true;btn.textContent='Asignando '+recs.length+'…';}
+ let ok=0,errs=[];
+ try{const r=await api('assignments-batch',{records:recs});ok=(r.saved||[]).length;errs=(r.errors||[]).map(e=>name('workers',e.workerId)+': '+e.error);}
+ catch(e){errs=[e.message];}
+ finally{busy=false;}
  $('#modal').close();load();toast(ok+(ok===1?' persona asignada':' personas asignadas')+(errs.length?' · '+errs.length+' sin asignar':''),!!errs.length);if(errs.length)alert('No se han podido asignar:\n\n'+errs.join('\n'));
 }
 async function pickerAssign(workerId){

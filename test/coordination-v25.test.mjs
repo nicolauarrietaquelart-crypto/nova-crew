@@ -750,3 +750,10 @@ test('v225 · al quedar certificado un servicio, NOVA prepara la factura en borr
  const inv=(await f.call('state',null,f.g)).body.invoices.filter(i=>i.serviceId===s.id);
  assert.equal(inv.length,1,'una factura preparada');assert.equal(inv[0].autoDraft,true);assert.equal(inv[0].status,'draft');assert.ok(inv[0].lines.length>=1);
 });
+test('v234 · asignar un equipo de una vez (assignments-batch)',async()=>{
+ const f=await setup();
+ const s=await f.save('services',{name:'Lote',clientId:f.svc.clientId,venue:'X',date:'2027-02-01',endDate:'2027-02-01',start:'08:00',end:'16:00',required:2});
+ const r=await f.call('assignments-batch',{records:[{serviceId:s.id,workerId:f.aHand.workerId,date:'2027-02-01',endDate:'2027-02-01',start:'08:00',end:'16:00',status:'pending'},{serviceId:s.id,workerId:'no-existe',date:'2027-02-01',start:'08:00',end:'16:00'}]},f.g);
+ assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.saved.length,1);assert.equal(r.body.errors.length,1);
+ const r2=await f.call('assignments-batch',{records:[]},f.c);assert.notEqual(r2.status,200,'solo la oficina');
+});

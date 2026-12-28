@@ -1186,6 +1186,10 @@ export function createOfficeApi(storage,env={},ctx=null){
     for(const r of (await rows(db,'clientRequests')).filter(r=>r.serviceId===s.id&&r.type==='names'&&['pending','in_review'].includes(r.status)))await db.put(key('clientRequests',r.id),{...r,status:'done',handledBy:actor.name,handledAt:now(),revision:r.revision+1});
     await audit(db,actor,b.show?'client-names-on':'client-names-off','services',s.id);return {record:value};
    }
+   /* v234 · asignar varios puestos de una vez (propuesta de equipo): una sola petición en vez de una por persona */
+   if(op==='assignments-batch'){managerOnly(actor);const recs=Array.isArray(b.records)?b.records.slice(0,200):[];const saved=[],errors=[];const offers=await rows(db,'offers');
+     for(const rec of recs){try{const sv=await saveEntity(db,actor,'assignments',rec||{});saved.push(sv);if(sv.orderLineId&&sv.status!=='rejected')for(const o of offers.filter(o=>o.orderLineId===sv.orderLineId&&o.status==='open')){o.status='filled';await db.put(key('offers',o.id),{...o,filledBy:sv.workerId,closedAt:now(),closedBy:actor.id,revision:o.revision+1});}}catch(e){errors.push({workerId:rec?.workerId||'',error:e.message||String(e)});}}
+     return {saved,errors};}
    if(op==='save'){
      const kind=text(b.kind),input=b.record||{},saved=await saveEntity(db,actor,kind,input);
      if(kind==='assignments'&&saved.orderLineId&&saved.status!=='rejected')for(const o of (await rows(db,'offers')).filter(o=>o.orderLineId===saved.orderLineId&&o.status==='open'))await db.put(key('offers',o.id),{...o,status:'filled',filledBy:saved.workerId,closedAt:now(),closedBy:actor.id,revision:o.revision+1});
