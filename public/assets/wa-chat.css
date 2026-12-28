@@ -824,3 +824,11 @@ body.nova-open .nova-fab{opacity:0;pointer-events:none}
 .inc-risks{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.inc-risks i{font-style:normal;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;background:rgba(0,0,0,.06);border-radius:6px;padding:2px 6px}
 .inc-more{margin-top:6px;font-size:12.5px;line-height:1.45}.inc-more summary{cursor:pointer;font-weight:700;list-style:none}.inc-more summary::before{content:'▸ '}.inc-more[open] summary::before{content:'▾ '}.inc-more p{margin:6px 0 0;white-space:pre-wrap}
 .inc-files{display:flex;flex-wrap:wrap;gap:6px 12px}
+/* v222 · cambios pendientes de enviar (sin cobertura) */
+#obx-pill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:1200;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 24px));background:#1f2430;color:#fff;border-radius:16px;padding:10px 12px 10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:13px}
+#obx-pill b{font-size:13.5px}#obx-pill small{flex:1 1 200px;opacity:.8;font-size:12px}
+#obx-pill button{border:0;border-radius:99px;padding:6px 12px;font:inherit;font-weight:700;font-size:12px;background:#f97316;color:#fff;cursor:pointer}
+#obx-pill.bad{background:#7a1d16}#obx-pill.bad button{background:#fff;color:#7a1d16}
+@media(min-width:900px){#obx-pill{bottom:24px}}
+body.wa-open #obx-pill{bottom:calc(76px + env(safe-area-inset-bottom))}
+.qrc-q .qrc-ok{background:#f59e0b!important}

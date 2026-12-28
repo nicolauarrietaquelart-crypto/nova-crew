@@ -804,7 +804,7 @@ export function createOfficeApi(storage,env={},ctx=null){
   }
   if(op==='status'&&req.method==='GET')return reply({ok:true,version:NOVA_VERSION,configured:Boolean(await storage.get('office/initialized')),setupAvailable:Boolean(env.NOVA_SETUP_TOKEN&&env.NOVA_SETUP_TOKEN.length>=24),setupState:!env.NOVA_SETUP_TOKEN?'missing':env.NOVA_SETUP_TOKEN.length<24?'too_short':'ready'});
   /* v181 · tarea programada (cada 5 min): recordatorios de turno. Solo llega desde el propio Worker (la ruta pública está bloqueada). */
-  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);let ai={};try{ai=await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch);}catch(e){console.error('NOVA IA cron',e?.message);}try{await runWithdrawAi();}catch(e){console.error('NOVA IA bajas cron',e?.message);}
+  if(op==='__cron'&&req.headers.get('x-nova-internal')==='cron'){const r=await shiftReminders(storage,env,env.__pushFetch||globalThis.fetch);let ai={};try{ai=await aiIncidents(storage,env,env.__pushFetch||globalThis.fetch);}catch(e){console.error('NOVA IA cron',e?.message);}try{await runWithdrawAi();}catch(e){console.error('NOVA IA bajas cron',e?.message);}try{const t=Date.now();for(const [k,v] of await storage.list({prefix:'office/ops/'}))if(!v||t-Number(v.at||0)>3*864e5)await storage.delete(k);for(const [k,v] of await storage.list({prefix:'office/qr/'}))if(!v||Number(v.expires||0)<t-13*3600000)await storage.delete(k);}catch(e){console.error('limpieza',e?.message);}
    /* v207 · resumen de la mañana a las 7:30 (hora de Madrid) para la oficina */
    try{const hhmm=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()),day=madridToday(),F='office/ai/dailyPushed/'+day;
     if(hhmm>='07:30'&&hhmm<'10:00'&&!(await storage.get(F))){await storage.put(F,{at:now()});const R=kind=>kind==='tariffs'?tariffCatalog(storage):rows(storage,kind),facts=await dailyFacts(R,day),text=await dailySummary(env,facts,env.__aiFetch||globalThis.fetch);
@@ -1002,6 +1002,9 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='workers-import'){managerOnly(actor);const list=Array.isArray(b.rows)?b.rows.slice(0,25):[];if(!list.length)fail('No hay personas para importar.');b.importRows=[];for(const r of list){const name=upperName(text(r.name,120));if(name.length<3)continue;b.importRows.push({name,phone:text(r.phone,30).replace(/[^0-9+]/g,''),username:loginName(name),fields:await passwordFields(String(b.password||''))});}}
    if(op==='save'&&b.kind==='workers'&&b.record&&(b.record.external===true||b.record.external==='true'))b.record.createAccess=false;
    if(op==='save'&&b.kind==='workers'&&b.record?.createAccess!==false){managerOnly(actor);b.onboardingPassword=random().slice(0,32);b.onboardingPasswordFields=await passwordFields(b.onboardingPassword);}
+  /* v222 · cambios hechos con mala conexión: cada cambio lleva un identificador; si llega dos veces (reintento), se aplica una sola vez y se devuelve la misma respuesta */
+  const opKey=/^[A-Za-z0-9_-]{8,64}$/.test(String(b.opId||''))?'office/ops/'+actor.id+'/'+b.opId:'';
+  if(opKey&&!READ_ONLY_POST.has(op)){const done=await storage.get(opKey);if(done)return reply({ok:true,...(done.res||{}),replayed:true});}
   const pushEvents=[];let aiKick=false;const extraNotes=[];
   const result=await storage.transaction(async db0=>{const db=watchDb(db0,pushEvents);
    const currentActor=await record(db,'users',actor.id);if(!currentActor.active||currentActor.version!==actor.version)fail('La sesión ha cambiado. Inicia sesión de nuevo.',401);
@@ -2003,22 +2006,26 @@ export function createOfficeApi(storage,env={},ctx=null){
    if(op==='qr-issue'){
     const a=await record(db,'assignments',b.id);if(!actor.workerId||a.workerId!==actor.workerId||a.archived)fail('Solo puedes generar tu propio QR.',403);
     const service=await record(db,'services',a.serviceId);if(service.archived||['completed','cancelled'].includes(service.status)||a.checkOut||a.status==='rejected')fail('La asignación no admite fichajes.',409);
-    const token=b.qrToken,hash=b.qrHash;const old=await db.get('office/qr-active/'+a.id);if(old)await db.delete('office/qr/'+old);
+    const token=b.qrToken,hash=b.qrHash;const old=await db.get('office/qr-active/'+a.id);if(old){const ot=await db.get('office/qr/'+old);if(ot&&!ot.supersededAt)await db.put('office/qr/'+old,{...ot,supersededAt:Date.now()});}
     await db.put('office/qr/'+hash,{assignmentId:a.id,expires:Date.now()+90000,action:a.checkIn?'out':'in'});await db.put('office/qr-active/'+a.id,hash);return {token,expiresAt:Date.now()+90000,action:a.checkIn?'out':'in'};
    }
    if(op==='qr-redeem'){
     if(actor.role==='worker'||actor.role==='coordinator'){const ticket=await db.get('office/qr/'+b.qrHash);if(!ticket)fail('QR no válido o caducado.',409);const assignment=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,assignment);}
-    const ticket=await db.get('office/qr/'+b.qrHash);if(!ticket||ticket.expires<Date.now())fail('QR caducado, utilizado o sustituido. Genera uno nuevo.',409);
+    /* v222 · QR escaneado sin cobertura: vale con la hora del escaneo si en ese momento era válido (se envía hasta 12 h después) */
+    const ticket=await db.get('office/qr/'+b.qrHash);const scanAt=Number(b.scannedAt)>0&&Number(b.scannedAt)<=Date.now()+60000&&Number(b.scannedAt)>=Date.now()-12*3600000?Math.min(Number(b.scannedAt),Date.now()):Date.now();
+    if(ticket?.usedAt){if(ticket.usedBy===actor.id&&ticket.result)return ticket.result;fail('Este QR ya se ha utilizado.',409);}
+    if(!ticket||ticket.expires<scanAt||(ticket.supersededAt&&ticket.supersededAt<scanAt))fail('QR caducado, utilizado o sustituido. Genera uno nuevo.',409);
     const a=await record(db,'assignments',ticket.assignmentId);await canCoordinateAssignment(db,actor,a);await canService(db,actor,a.serviceId);const service=await record(db,'services',a.serviceId);if(actor.role!=='manager')if(a.certifiedAt)fail('Esta línea ya está certificada y no se puede modificar.',409);
     if(a.archived||service.archived||['completed','cancelled'].includes(service.status))fail('Servicio no disponible.',409);
     const effectivePlace=a.placeId?await db.get(key('servicePlaces',a.placeId)):null;
     validateGeofence(effectivePlace?.lat!=null?{venueLat:effectivePlace.lat,venueLng:effectivePlace.lng,radiusMeters:effectivePlace.radiusMeters}:service,b);
-     const stamp=now();if(ticket.action==='in'&&a.checkIn||ticket.action==='out'&&(!a.checkIn||a.checkOut))fail('El estado del fichaje ha cambiado. Genera otro QR.',409);
+     const stamp=new Date(scanAt).toISOString();if(ticket.action==='in'&&a.checkIn||ticket.action==='out'&&(!a.checkIn||a.checkOut))fail('El estado del fichaje ha cambiado. Genera otro QR.',409);
     clockGuard(actor.role==='manager'?actor:{role:'x'},a,{...a,...(ticket.action==='in'?{checkIn:stamp}:{checkOut:stamp})});
     await db.put(key('assignments',a.id),{...a,...(ticket.action==='in'?{checkIn:stamp,status:'confirmed',noShow:false,present:true}:{checkOut:stamp}),revision:a.revision+1,updatedAt:stamp});
-    await db.delete('office/qr/'+b.qrHash);await db.delete('office/qr-active/'+a.id);await audit(db,actor,'qr-'+ticket.action,'assignments',a.id);
+    await db.delete('office/qr-active/'+a.id);await audit(db,actor,'qr-'+ticket.action,'assignments',a.id,scanAt<Date.now()-60000?'escaneado sin cobertura a las '+madridHM(stamp):'');
     const w=await db.get(key('workers',a.workerId)),ln=a.orderLineId?await db.get(key('orderLines',a.orderLineId)):null,bk=ln?.blockId?await db.get(key('serviceBlocks',ln.blockId)):null;
-    return {workerId:a.workerId,action:ticket.action,time:stamp,status:ticket.action==='in'?'present':'done',info:{name:w?.name||'',phone:w?.phone||'',role:a.role||ln?.role||'',serviceType:bk?.serviceType||ln?.serviceType||'',team:a.team||bk?.team||'',start:a.start,end:a.end,date:a.date,serviceName:service.name}};
+    const qrRes={workerId:a.workerId,action:ticket.action,time:stamp,status:ticket.action==='in'?'present':'done',info:{name:w?.name||'',phone:w?.phone||'',role:a.role||ln?.role||'',serviceType:bk?.serviceType||ln?.serviceType||'',team:a.team||bk?.team||'',start:a.start,end:a.end,date:a.date,serviceName:service.name}};
+    await db.put('office/qr/'+b.qrHash,{...ticket,usedAt:Date.now(),usedBy:actor.id,result:qrRes});return qrRes;
    }
    
     if(op==='crew-attendance'){
@@ -2120,11 +2127,14 @@ export function createOfficeApi(storage,env={},ctx=null){
      if(new Set(items.map(i=>i.id)).size!==items.length)fail('Trabajador duplicado en la selección.',409);
      const all=(await rows(db,'assignments')).filter(x=>!x.archived),prepared=[];
      for(const item of items){
-      const a=await record(db,'assignments',item.id);revision(a,item);await requireCoordinatorEdit(db,actor,a);
+      const a=await record(db,'assignments',item.id);if(!b.at)revision(a,item);await requireCoordinatorEdit(db,actor,a);
       const service=await record(db,'services',a.serviceId);
       if(service.archived||['completed','cancelled'].includes(service.status)||service.settlementStatus==='confirmed')fail('Servicio cerrado.',409);
       const name=op==='coord-bulk'?((await db.get(key('workers',a.workerId)))?.name||'Personal')+': ':'';
-      try{prepared.push({a,...coordApply(a,b.changes||{},all)});}catch(e){if(e.status)e.message=name+e.message;throw e;}
+      /* v222 · cada campo guarda cuándo se cambió: un cambio más antiguo (p. ej. hecho sin cobertura y enviado después) no pisa uno más nuevo de otro coordinador */
+      const at=Number(b.at)>0?Math.min(Number(b.at),Date.now()+60000):0,ch={...(b.changes||{})};
+      if(at){for(const k of Object.keys(ch))if(Number(a.coordAt?.[k]||0)>at)delete ch[k];if(!Object.keys(ch).length){prepared.push({a,next:{...a},events:[]});continue;}}
+      try{const r=coordApply(a,ch,all);if(at&&r.events.length)r.next.coordAt={...(a.coordAt||{}),...Object.fromEntries(Object.keys(ch).map(k=>[k,at]))};prepared.push({a,...r});}catch(e){if(e.status)e.message=name+e.message;throw e;}
      }
      // Nothing is written until every worker, revision and permission has been checked.
      const out=[];
@@ -2373,7 +2383,7 @@ export function createOfficeApi(storage,env={},ctx=null){
     const id=uid(),chunks=Math.ceil(content.length/60000);for(let i=0;i<chunks;i++)await db.put(`office/file/${id}/${i}`,content.slice(i*60000,(i+1)*60000));const d={id,name,size,chunks,workerId,clientId,serviceId,shareWithStaff:!personal&&!!serviceId&&!workerId&&(b.shareWithStaff===true||b.shareWithStaff==='on'),type:personal?text(b.type):(text(b.type)||'contract'),expires:b.expires?date(b.expires):'',...(!personal&&(text(b.type)||'contract')==='contract'?{contractKind:text(b.contractKind,80),periodStart:b.periodStart?date(b.periodStart):'',periodEnd:b.periodEnd?date(b.periodEnd):''}:{}),notes:text(b.notes,2000),...(dk?{docKey:String(b.docKey),docGroup:dk.group}:{}),source:personal?'employee':'manager',createdAt:now(),createdBy:actor.id,revision:1};await db.put(key('documents',id),d);await audit(db,actor,'upload','documents',id);return {record:d};
    }
    fail('Operación desconocida.',404);
-  });if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);if(extraNotes.length){try{await deliver(storage,env,extraNotes,env.__pushFetch||globalThis.fetch);}catch{}}if(aiKick||op==='crew-snapshot'){aiNow();await kickAi(60000);}return reply({ok:true,...result});
+  });if(opKey&&!READ_ONLY_POST.has(op)){try{let res=result;try{if(JSON.stringify(result).length>20000)res={};}catch{res={};}await storage.put(opKey,{at:Date.now(),op,res});}catch{}}if(!READ_ONLY_POST.has(op)){try{await storage.put('office/meta/rev',Number(await storage.get('office/meta/rev')||0)+1);}catch{}}if(pushEvents.length)await sendPush(actor,pushEvents);if(extraNotes.length){try{await deliver(storage,env,extraNotes,env.__pushFetch||globalThis.fetch);}catch{}}if(aiKick||op==='crew-snapshot'){aiNow();await kickAi(60000);}return reply({ok:true,...result});
  }catch(e){if(!e.status)console.error('NOVA Office request failed',e.name);return reply({ok:false,error:e.status?e.message:'No se ha podido guardar. Inténtalo de nuevo.'},e.status||500);}}
 }
 export class OfficeState {

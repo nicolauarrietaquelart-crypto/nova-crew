@@ -386,7 +386,54 @@ function serviceDetailPage(){
 
 /* Coordinación: selector de servicios y vista reducida tipo Crew Control (sin equipos). */
 let coordKey='',coordFilter='all',coordSearch='',coordShiftSel='all',geoCache=null,coordRefreshTimer=null;
-const coordRoster=()=>state.coordinatorRoster||[];
+/* v222 · Cola de cambios: con mala cobertura nada se pierde. Cada cambio de coordinación (presente, entrada, salida, estado, ficha) y cada QR
+   escaneado se intenta enviar; si no hay red, se guarda en el móvil (sobrevive a cerrar la app) y se reenvía solo, en orden, al volver la conexión.
+   Cada cambio lleva un identificador único (el servidor lo aplica una sola vez aunque llegue repetido) y la hora en que se hizo
+   (un cambio antiguo nunca pisa uno más nuevo de otro coordinador). Mientras tanto se ve aplicado y marcado como pendiente. */
+const OBX=()=>'nova-outbox-'+(state.user?.id||'x'),OBXF=()=>'nova-outbox-failed-'+(state.user?.id||'x');
+const obxRead=()=>{try{return JSON.parse(localStorage.getItem(OBX())||'[]')}catch{return []}},obxWrite=l=>{try{localStorage.setItem(OBX(),JSON.stringify(l))}catch{}};
+const obxFailedRead=()=>{try{return JSON.parse(localStorage.getItem(OBXF())||'[]')}catch{return []}},obxFailedWrite=l=>{try{localStorage.setItem(OBXF(),JSON.stringify(l.slice(-20)))}catch{}};
+const obxNewId=()=>{try{return 'op'+crypto.randomUUID().replace(/-/g,'').slice(0,30)}catch{return 'op'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)}};
+const obxNet=e=>!!e&&(e.offline||!e.status||e.status>=500||e.status===408||e.status===429);
+async function safeSend(op,body,label){
+ const id=obxNewId(),at=Date.now(),b={...body,opId:id};if(/^coord-/.test(op))b.at=at;if(op==='qr-redeem'&&!b.scannedAt)b.scannedAt=at;
+ if(navigator.onLine!==false){try{return {ok:true,r:await api(op,b)};}catch(e){if(!obxNet(e))throw e;}}
+ const l=obxRead();l.push({id,op,body:b,label:label||'Cambio',at});obxWrite(l);obxPaint();obxSoon();return {ok:false,queued:true};
+}
+let obxBusy=false,obxTimer=0;
+function obxSoon(ms=4000){clearTimeout(obxTimer);obxTimer=setTimeout(obxFlush,ms);}
+async function obxFlush(){
+ if(obxBusy||!state.user)return;const l=obxRead();if(!l.length)return obxPaint();if(navigator.onLine===false){obxSoon(8000);return;}
+ obxBusy=true;let sent=0,stuck=false;
+ try{for(const it of l){try{await api(it.op,it.body);}catch(e){if(obxNet(e)){stuck=true;break;}obxFailedWrite([...obxFailedRead(),{label:it.label,error:e.message,at:it.at}]);}
+   obxWrite(obxRead().filter(x=>x.id!==it.id));sent++;}}
+ finally{obxBusy=false;obxPaint();}
+ if(stuck)obxSoon(10000);
+ if(sent){if(!obxRead().length&&!obxFailedRead().length)notice('✓ Cambios guardados sin cobertura enviados');await load().catch(()=>{});}
+}
+/* lo que está en la cola se ve ya aplicado en la coordinación */
+function obxPatch(rows){const q=obxRead().filter(x=>/^coord-/.test(x.op));if(!q.length)return rows;const by=new Map(rows.map(r=>[r.id,{...r}]));
+ const iso=(d,t)=>{try{return new Date(d+'T'+t+':00').toISOString()}catch{return ''}};
+ for(const it of q){const ids=it.body.id?[it.body.id]:(it.body.items||[]).map(i=>i.id),c=it.body.changes||{};
+  for(const id of ids){const r=by.get(id);if(!r)continue;r._pending=true;
+   if(c.status==='present'){r.present=true;r.noShow=false;}else if(c.status==='absent'){r.noShow=true;r.present=false;r.checkIn='';r.checkOut='';}else if(c.status==='contacted'){r.contacted=true;r.present=false;}else if(c.status==='pending'){r.contacted=false;r.present=false;}
+   if(c.absent===false)r.noShow=false;
+   if(c.realIn!=null)r.checkIn=c.realIn?iso(r.date,c.realIn):'';
+   if(c.realOut!=null){if(!c.realOut)r.checkOut='';else{let o=iso(r.date,c.realOut);if(r.checkIn&&o&&o<r.checkIn)o=new Date(Date.parse(o)+864e5).toISOString();r.checkOut=o;}}
+   for(const k of ['dietCount','coordNotes','actualPause','rating','start','end'])if(c[k]!=null)r[k]=c[k];}}
+ return rows.map(r=>by.get(r.id)||r);}
+function obxPaint(){let el=document.getElementById('obx-pill');const n=obxRead().length,fl=obxFailedRead();
+ if(!n&&!fl.length){if(el)el.remove();return;}
+ if(!el){el=document.createElement('div');el.id='obx-pill';document.body.appendChild(el);el.addEventListener('click',e=>{if(e.target.closest('[data-obx-ok]')){obxFailedWrite([]);obxPaint();return;}if(e.target.closest('[data-obx-retry]'))obxFlush();});}
+ el.className=fl.length?'bad':'';
+ el.innerHTML=fl.length?'<b>⚠️ No se han podido guardar '+fl.length+' cambio'+(fl.length>1?'s':'')+'</b><small>'+esc(fl.slice(-3).map(x=>x.label+': '+x.error).join(' · '))+'</small><button type="button" data-obx-ok>Entendido</button>'
+  :'<b>⏳ '+n+' cambio'+(n>1?'s':'')+' pendiente'+(n>1?'s':'')+' de enviar</b><small>'+(navigator.onLine===false?'Sin conexión: se enviarán solos al volver la cobertura. No cierres sesión.':'Enviando…')+'</small><button type="button" data-obx-retry>Reintentar</button>';}
+window.addEventListener('online',()=>obxSoon(500));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)obxSoon(800);});
+setInterval(()=>{if(obxRead().length)obxFlush();},15000);
+window.addEventListener('beforeunload',e=>{if(obxRead().length&&navigator.onLine!==false)obxFlush();});
+const coordRoster=()=>obxPatch(state.coordinatorRoster||[]);
+window.NovaOutbox={send:safeSend,flush:obxFlush,pending:()=>obxRead().length};
 const coordWorkerName=id=>(state.coordinatorWorkers||[]).find(w=>w.id===id)?.name||'Personal';
 const coordWorkerPhone=id=>(state.coordinatorWorkers||[]).find(w=>w.id===id)?.phone||'';
 const normalCoordIds=()=>new Set(state.normalCoordinationServiceIds||[]);
@@ -496,8 +543,8 @@ async function coordSend(ids,changes,msg){
  const all=ids.map(id=>coordRoster().find(x=>x.id===id)).filter(Boolean),rows=all.filter(a=>!a.certified);
  if(all.length&&!rows.length){notice('Línea certificada: no se puede modificar.');return;}if(!rows.length)return;
  try{
-  if(rows.length===1)await api('coord-update',{id:rows[0].id,revision:rows[0].revision,changes});
-  else await api('coord-bulk',{items:rows.map(a=>({id:a.id,revision:a.revision})),changes});
+  const r=rows.length===1?await safeSend('coord-update',{id:rows[0].id,revision:rows[0].revision,changes},msg):await safeSend('coord-bulk',{items:rows.map(a=>({id:a.id,revision:a.revision})),changes},msg);
+  if(r.queued){render();notice('Sin cobertura: guardado en el móvil. Se enviará solo al volver la conexión.');return;}
   await load();notice(msg||'Cambios guardados');
  }catch(err){error(err);await load().catch(()=>{});}
 }
@@ -538,7 +585,7 @@ function coordEditModal(id){
   if(!f.querySelector('.ccm-planned-edit').hidden){changes.start=d.start;changes.end=d.end;}
   if(d.status==='present'){changes.absent=false;changes.realIn=d.realIn||hmNow();changes.realOut=d.realOut||'';if(d.actualPause)changes.actualPause=d.actualPause;}
   else changes.status=d.status;
-  try{await api('coord-update',{id:a.id,revision:a.revision,changes});$('#employee-modal').close();await load();notice('Ficha guardada');}catch(err){error(err)}};
+  try{const r=await safeSend('coord-update',{id:a.id,revision:a.revision,changes},'Ficha de '+coordWorkerName(a.workerId));$('#employee-modal').close();if(r.queued){render();notice('Sin cobertura: ficha guardada en el móvil. Se enviará sola al volver la conexión.');return;}await load();notice('Ficha guardada');}catch(err){error(err)}};
 }
 async function coordHistory(id){
  const a=coordRoster().find(x=>x.id===id);if(!a)return;
@@ -570,15 +617,17 @@ function coordBulkModal(){
   $('#employee-modal').close();await coordSend(ids,changes,'Edición masiva aplicada a '+ids.length);coordSel.clear();coordinationPage();};
 }
 async function redeemToken(token,serviceId){
- try{return await api('qr-redeem',{token});}
+ const scannedAt=Date.now();
+ try{return await api('qr-redeem',{token,scannedAt,opId:obxNewId()});}
  catch(e){
+  if(obxNet(e)){const geo=geoCache&&Date.now()-geoCache.at<600000?{latitude:geoCache.latitude,longitude:geoCache.longitude}:{};await safeSend('qr-redeem',{token,scannedAt,...geo},'Fichaje con QR');return {queued:true,time:new Date(scannedAt).toISOString()};}
   if(!/ubicaci/i.test(e.message))throw e;
   if(!geoCache||Date.now()-geoCache.at>60000){
    if(!navigator.geolocation)throw new Error('Este recinto exige ubicación y el navegador no la admite.');
    const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:12000,maximumAge:30000})).catch(err=>{throw new Error(err.code===1?'Permite la ubicación para validar fichajes en este recinto.':'No se ha podido obtener tu ubicación.')});
    geoCache={latitude:pos.coords.latitude,longitude:pos.coords.longitude,at:Date.now()};
   }
-  return api('qr-redeem',{token,latitude:geoCache.latitude,longitude:geoCache.longitude});
+  try{return await api('qr-redeem',{token,scannedAt,latitude:geoCache.latitude,longitude:geoCache.longitude,opId:obxNewId()});}catch(e2){if(!obxNet(e2))throw e2;await safeSend('qr-redeem',{token,scannedAt,latitude:geoCache.latitude,longitude:geoCache.longitude},'Fichaje con QR');return {queued:true,time:new Date(scannedAt).toISOString()};}
  }
 }
 let scanReload=null;
@@ -586,6 +635,7 @@ function scanQr(serviceId){
  const s=service(serviceId);
  window.NovaQrScanner.open({title:'Escanear QR',subtitle:(s.name||'')+' · el fichaje se registra al instante',onToken:async token=>{
   const r=await redeemToken(token,serviceId);
+  if(r.queued){const t=hmOf(r.time);return {label:'Sin cobertura · fichaje guardado '+t,short:'guardado '+t,card:'<div class="qrc qrc-q"><div class="qrc-head"><span class="qrc-ok">⏳</span><div><small>FICHAJE GUARDADO EN EL MÓVIL</small><strong>Se enviará solo al volver la cobertura</strong></div><b class="qrc-time">'+esc(t)+'</b></div><p style="margin:8px 0 0;font-size:13px">Cuenta con la hora del escaneo. Puedes seguir escaneando.</p></div>'};}
   const name=coordWorkerName(r.workerId),time=hmOf(r.time);
   clearTimeout(scanReload);scanReload=setTimeout(()=>load(),600);
   return {label:name+' · '+(r.action==='in'?'Entrada':'Salida')+' '+time,short:name.split(' ')[0]+' '+(r.action==='in'?'entrada':'salida'),card:qrCardHtml(r,name,time)};
@@ -1466,6 +1516,7 @@ async function load(){
    try{state=await api('state');if(state.user?.role==='worker')snapWrite(state);offlineMode(false);}
    catch(e){if(!e.offline)throw e;const x=snapAny();if(!state.user){if(x?.st?.user?.role!=='worker')throw e;state=x.st;}offlineMode(true,x?.at);}}}
   if(state.user.role!=='worker'){window.location.replace('/');return}
+  try{obxPaint();if(obxRead().length)obxSoon(navigator.onLine===false?8000:600);}catch{}
   /* v114 · usuario de oficina en «Modo trabajador»: botón para volver a NOVA Office (y Crew Control sabe que va en modo trabajador). */
   try{sessionStorage.setItem('nova-mode',state.officeMode?'worker':'');}catch{}
 

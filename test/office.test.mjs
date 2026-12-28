@@ -28,7 +28,7 @@ test('coordinator QR redemption is scoped, atomic and single use; another coordi
  await f.call('user',{record:{name:'Employee',username:'employee',role:'worker',workerId:s.worker.id,password:'employee-long-pass'}});
  const emp=(await f.call('login',{username:'employee',password:'employee-long-pass'})).cookie,coord1=(await f.call('login',{username:'coord1',password:'coordinator-one-pass'})).cookie,coord2=(await f.call('login',{username:'coord2',password:'coordinator-two-pass'})).cookie;
  const qr=await f.call('qr-issue',{id:s.assignment.id},emp);assert.equal(qr.status,200);assert.equal((await f.call('qr-redeem',{token:qr.data.token},coord2)).status,403);
- const redeemed=await Promise.all([f.call('qr-redeem',{token:qr.data.token},coord1),f.call('qr-redeem',{token:qr.data.token},coord1)]);assert.deepEqual(redeemed.map(r=>r.status).sort(),[200,409]);
+ const redeemed=await Promise.all([f.call('qr-redeem',{token:qr.data.token},coord1),f.call('qr-redeem',{token:qr.data.token},coord1)]);assert.deepEqual(redeemed.map(r=>r.status).sort(),[200,200],'v222: el mismo escaneo repetido (reintento) devuelve el mismo fichaje');assert.equal(redeemed[0].data.time,redeemed[1].data.time);
  const qr2=await f.call('qr-issue',{id:s.assignment.id},emp);assert.equal(qr2.data.action,'out');assert.equal((await f.call('qr-redeem',{token:qr2.data.token},coord1)).status,200);
  const state=(await f.call('state',undefined,coord1)).data;assert.equal(state.clients,undefined);assert.equal(state.coordinatorWorkers[0].costRate,undefined);assert.ok(state.coordinatorRoster.find(r=>r.id===s.assignment.id).checkOut);
 });

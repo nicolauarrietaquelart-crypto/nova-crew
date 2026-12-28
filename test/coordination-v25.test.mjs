@@ -670,3 +670,28 @@ test('v221 · datos móviles: si el estado no ha cambiado, el servidor responde 
  await f.call('worker-incident',{scope:'general',description:'algo'},f.h);
  const c=await get(a.d.stateTag);assert.ok(!c.d.same,'si cambia algo, vuelve el estado completo');assert.notEqual(c.d.stateTag,a.d.stateTag);
 });
+test('v222 · mala conexión: el mismo cambio enviado dos veces se aplica una vez; un cambio antiguo no pisa uno nuevo; cada persona por separado',async()=>{
+ const f=await setup();
+ const a0=(await f.call('state',null,f.c)).body.coordinatorRoster.find(x=>x.id===f.aHand.id);
+ const t=Date.now();
+ /* reintento: mismo opId */
+ let r1=await f.call('coord-update',{id:a0.id,changes:{status:'contacted'},at:t-5000,opId:'op-aaaaaaaa1'},f.c);assert.equal(r1.status,200,JSON.stringify(r1.body));
+ let r2=await f.call('coord-update',{id:a0.id,changes:{status:'contacted'},at:t-5000,opId:'op-aaaaaaaa1'},f.c);assert.equal(r2.status,200);assert.equal(r2.body.replayed,true);
+ /* el más nuevo gana aunque llegue antes; el antiguo (sin cobertura) llega después y no lo pisa */
+ await f.call('coord-update',{id:a0.id,changes:{status:'present'},at:t,opId:'op-bbbbbbbb2'},f.c);
+ const late=await f.call('coord-update',{id:a0.id,changes:{status:'pending'},at:t-60000,opId:'op-cccccccc3'},f.c);assert.equal(late.status,200);
+ let ro=(await f.call('state',null,f.c)).body.coordinatorRoster;assert.equal(ro.find(x=>x.id===a0.id).present,true,'el cambio antiguo no pisa al nuevo');
+ /* revisión antigua ya no bloquea cambios con hora (se fusionan por campo) */
+ const stale=await f.call('coord-update',{id:a0.id,revision:1,changes:{dietCount:1},at:Date.now(),opId:'op-dddddddd4'},f.c);assert.equal(stale.status,200,JSON.stringify(stale.body));
+ ro=(await f.call('state',null,f.c)).body.coordinatorRoster;const me=ro.find(x=>x.id===a0.id);assert.equal(me.present,true);
+});
+test('v222 · QR escaneado sin cobertura vale con la hora del escaneo, aunque el trabajador haya generado otro después',async()=>{
+ const f=await setup();
+ const a=f.aHand;
+ const q1=await f.call('qr-issue',{id:a.id},f.h);assert.equal(q1.status,200,JSON.stringify(q1.body));
+ const scannedAt=Date.now()-1000;
+ const q2=await f.call('qr-issue',{id:a.id},f.h);assert.equal(q2.status,200);
+ const r=await f.call('qr-redeem',{token:q1.body.token,scannedAt},f.c);assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(Date.parse(r.body.time),scannedAt);
+ const again=await f.call('qr-redeem',{token:q1.body.token,scannedAt},f.c);assert.equal(again.status,200,'reintento idempotente');
+ assert.equal((await f.call('qr-redeem',{token:q2.body.token},f.c)).status,409,'el estado ya cambió');
+});
