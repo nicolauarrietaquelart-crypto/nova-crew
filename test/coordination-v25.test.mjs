@@ -741,3 +741,12 @@ test('v224 · con sospecha de justificante falso (también riesgo medio) la IA n
  const me=(await f.call('state',null,f.h)).body;assert.ok(!(me.messages||[]).slice(before).some(m=>/retoc|falso|justificad|no justificada|aceptad|rechaz/i.test(m.content)),'al trabajador no le llega ninguna decisión: '+JSON.stringify((me.messages||[]).slice(before).map(m=>m.content)));
  const w=me.myWithdrawals.find(x=>x.id===al.id);assert.equal(w.motive,'','el trabajador no ve la sospecha');
 });
+test('v225 · al quedar certificado un servicio, NOVA prepara la factura en borrador',async()=>{
+ const f=await setup();
+ const s=await f.save('services',{name:'Factura auto',clientId:f.svc.clientId,venue:'X',date:'2026-01-09',endDate:'2026-01-09',start:'08:00',end:'16:00',required:1});
+ const a=await f.save('assignments',{serviceId:s.id,workerId:f.aHand.workerId,role:'HAND B',date:'2026-01-09',endDate:'2026-01-09',start:'08:00',end:'16:00',costRate:10,chargeRate:20});
+ const r=await f.call('line-certify',{ids:[a.id]},f.g);assert.equal(r.status,200,JSON.stringify(r.body));assert.deepEqual(r.body.settled,[s.id]);
+ await new Promise(r=>setTimeout(r,120));
+ const inv=(await f.call('state',null,f.g)).body.invoices.filter(i=>i.serviceId===s.id);
+ assert.equal(inv.length,1,'una factura preparada');assert.equal(inv[0].autoDraft,true);assert.equal(inv[0].status,'draft');assert.ok(inv[0].lines.length>=1);
+});

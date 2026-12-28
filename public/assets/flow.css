@@ -2249,3 +2249,6 @@ body.side-open #side-scrim{opacity:1}
 .aisa-item header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}.aisa-item header small{color:#6b7280}.aisa-item header .tag{margin-left:auto;font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;background:#fff1e6;color:#9a4b00}.aisa-item header .tag.ok{background:#ecfbf1;color:#14603a}
 .aisa-item.r0{border-left:4px solid #dc2626}.aisa-item.r1{border-left:4px solid #f59e0b}.aisa-item.r3{opacity:.85}.aisa-item p{margin:0;font-size:13px}
 @media(max-width:760px){.inc-prio article{flex-direction:column}.inc-prio>header{flex-wrap:wrap}.inc-prio>header small{margin-left:0;width:100%}}
+/* v225 · borradores preparados automáticamente */
+.auto-chip{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:800;letter-spacing:.02em;background:#f4f1ff;color:#4b3aa8;border:1px solid #e1d9ff;border-radius:99px;padding:2px 8px;vertical-align:middle}
+.auto-note{background:#f4f1ff!important;border-color:#e1d9ff!important;color:#3b2a8c!important}

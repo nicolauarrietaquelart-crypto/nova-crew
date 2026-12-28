@@ -188,3 +188,20 @@ test('v125 · client bills each day of a service to a different company; one inv
  const is=await call('issue',{kind:'invoices',id:fil.id,revision:fil.revision},g);assert.equal(is.status,200,JSON.stringify(is.body));assert.equal(is.body.record.customer.taxId,'B22222222');assert.equal(is.body.record.customer.name,'Filial Eventos SL');
  const main=inv.body.records.find(r=>!r.billingEntityId);const im=await call('issue',{kind:'invoices',id:main.id,revision:main.revision},g);assert.equal(im.body.record.customer.taxId,'B11111111');
 });
+test('v225 · borradores automáticos: la petición del cliente trae su presupuesto preparado; la oficina lo revisa y lo valida',async()=>{
+ const {call,g}=await base();
+ const reg=await call('client-register',{company:'Auto SL',contact:'Ana',email:'a@auto.es',phone:'600',taxId:'b11111111',username:'autosl',password:'client-pass-1234'});const c=reg.cookie;
+ const st=(await call('state',null,c)).body;const hand=st.categories[0];
+ const rq=await call('client-request-save',{record:{title:'Feria auto',venue:'Fira',contactName:'Ana',contactPhone:'600',lines:[{categoryId:hand.id,quantity:3,date:'2027-05-10',start:'08:00',end:'18:00',pause:1},{categoryId:hand.id,quantity:2,date:'2027-05-11',start:'09:00',end:'13:00'}]}},c);
+ assert.equal(rq.status,200,JSON.stringify(rq.body));
+ await new Promise(r=>setTimeout(r,120));
+ let gs=(await call('state',null,g)).body;const q=gs.quotes.find(x=>x.requestDraftFor===rq.body.record.id);
+ assert.ok(q,'presupuesto preparado: '+JSON.stringify(gs.clientRequests.find(x=>x.id===rq.body.record.id)?.autoQuoteError));assert.equal(q.autoDraft,true);assert.equal(q.status,'draft');
+ assert.equal(q.staffPlan.find(x=>x.date==='2027-05-10').dietCount,1,'9 h de trabajo → con dieta');assert.equal(q.staffPlan.find(x=>x.date==='2027-05-11').dietCount,0,'4 h → sin dieta');
+ assert.ok(q.lines.length>=2);
+ const r0=gs.clientRequests.find(x=>x.id===rq.body.record.id);assert.equal(r0.status,'pending','el cliente no ve nada hasta que la oficina lo valida');assert.equal(r0.autoQuoteId,q.id);
+ assert.equal((await call('state',null,c)).body.quotes.length,0,'el borrador no lo ve el cliente');
+ /* la oficina lo valida (lo guarda) y queda ligado a la petición */
+ const v=await call('quote-plan-save',{record:{id:q.id,revision:q.revision,clientId:q.clientId,schedule:q.schedule,serviceName:q.serviceName,staffPlan:q.staffPlan}},g);assert.equal(v.status,200,JSON.stringify(v.body));
+ gs=(await call('state',null,g)).body;assert.equal(gs.clientRequests.find(x=>x.id===rq.body.record.id).status,'quoted');
+});
