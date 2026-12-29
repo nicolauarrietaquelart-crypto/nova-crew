@@ -490,7 +490,8 @@ const CI=(()=>{const w=p=>'<svg viewBox="0 0 24 24" width="20" height="20" fill=
  qr:w('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>')};})();
 const COORD_STATUS=[['pending','NO CONTACTADO'],['contacted','CONTACTADO'],['present','PRESENTE'],['absent','NO PRESENTADO']];
 const coordStatus=a=>a.noShow?'absent':(a.checkIn||a.present)?'present':a.contacted?'contacted':'pending';
-const coordState=a=>a.noShow?'absent':a.checkOut?'done':a.checkIn?'present':a.contacted?'contacted':'pending';
+/* v238 · «Presente» marcado a mano cuenta como presente (antes solo contaba quien tenía entrada) */
+const coordState=a=>a.noShow?'absent':a.checkOut?'done':(a.checkIn||a.present)?'present':a.contacted?'contacted':'pending';
 const coordShiftKey=a=>(a.serviceType||'Servicio')+' · '+a.start+'–'+a.end;
 function coordDayClosed(e){const s=service(e.serviceId);return ['completed','cancelled'].includes(s.status)||(state.crewDayClosures||[]).some(c=>c.serviceId===e.serviceId&&c.date===e.date)}
 function coordinationPage(){
@@ -510,9 +511,9 @@ function coordinationPage(){
  }
  const e=entries.find(x=>x.key===coordKey),s=service(e.serviceId),closed=coordDayClosed(e);
  for(const id of [...coordSel])if(!e.rows.some(a=>a.id===id))coordSel.delete(id);
- const counts={all:e.rows.length};for(const k of ['pending','contacted','present','done','absent'])counts[k]=e.rows.filter(a=>k==='present'?a.checkIn&&!a.noShow:coordState(a)===k).length;
+ const counts={all:e.rows.length};for(const k of ['pending','contacted','present','done','absent'])counts[k]=e.rows.filter(a=>k==='present'?(a.checkIn||a.present)&&!a.noShow:coordState(a)===k).length;
  const q=coordSearch.toLocaleLowerCase();
- const visible=e.rows.filter(a=>(coordFilter==='all'||(coordFilter==='present'?a.checkIn&&!a.noShow:coordState(a)===coordFilter))&&(!q||[coordWorkerName(a.workerId),a.role,a.serviceType].join(' ').toLocaleLowerCase().includes(q)));
+ const visible=e.rows.filter(a=>(coordFilter==='all'||(coordFilter==='present'?(a.checkIn||a.present)&&!a.noShow:coordState(a)===coordFilter))&&(!q||[coordWorkerName(a.workerId),a.role,a.serviceType].join(' ').toLocaleLowerCase().includes(q)));
  /* v118 · puestos sin cubrir: categoría y horario, sin nombre ni teléfono */
  const vac=(state.coordinatorVacancies||[]).filter(v=>(v.serviceId===e.serviceId||(e.services||[]).includes(v.serviceId))&&v.date<=e.date&&(v.endDate||v.date)>=e.date&&(!e.blockId||v.blockId===e.blockId));
  const groups=[...new Set([...e.rows.map(coordShiftKey),...vac.map(coordShiftKey)])].sort((x,y)=>x.split(' · ')[1].localeCompare(y.split(' · ')[1]));
@@ -551,11 +552,11 @@ function coordinationPage(){
 }
 function coordCloseModal(k){
  const e=coordEntries().find(x=>x.key===k);if(!e)return;
- const open=e.rows.filter(a=>a.checkIn&&!a.checkOut&&!a.noShow),pending=e.rows.filter(a=>!a.checkIn&&!a.noShow);
+ const open=e.rows.filter(a=>a.checkIn&&!a.checkOut&&!a.noShow),pending=e.rows.filter(a=>!a.checkIn&&!a.present&&!a.noShow);
  /* v181 · no se puede cerrar sin valorar a quien ha venido */
  const unrated=e.rows.filter(a=>(a.checkIn||a.present===true)&&!a.noShow&&!(['ratingUniformidad','ratingPuntualidad','ratingActitud'].every(k=>Number(a[k])>0)||Number(a.rating)>0));
  modal('Cerrar el día','<div class="ccm"><p><b>'+esc(service(e.serviceId).name||'Servicio')+'</b> · '+esc(human(e.date))+'</p>'+
- '<div class="cc-close-sum"><div><b>'+e.rows.filter(a=>a.checkIn).length+'</b><small>con entrada</small></div><div><b>'+e.rows.filter(a=>a.noShow).length+'</b><small>no presentados</small></div><div><b>'+pending.length+'</b><small>sin marcar</small></div></div>'+
+ '<div class="cc-close-sum"><div><b>'+e.rows.filter(a=>(a.checkIn||a.present)&&!a.noShow).length+'</b><small>presentes</small></div><div><b>'+e.rows.filter(a=>a.noShow).length+'</b><small>no presentados</small></div><div><b>'+pending.length+'</b><small>sin marcar</small></div></div>'+
  (open.length?'<div class="notice">'+open.length+' persona(s) siguen sin hora de fin: '+esc(open.map(a=>coordWorkerName(a.workerId)).join(', '))+'. Regístrala antes de cerrar.</div>':'')+(unrated.length?'<div class="notice">Falta valorar a '+unrated.length+' persona(s): '+esc(unrated.map(a=>coordWorkerName(a.workerId)).join(', '))+'.</div>':'')+(open.length||unrated.length?'':'<p class="muted">Una vez cerrado ya no se puede modificar.</p>')+
  '<div class="ccm-actions"><span></span><div><button type="button" class="ccm-link" data-action="modal-close-x">Cancelar</button>'+(open.length||unrated.length?'':'<button class="primary" data-action="coord-close-confirm" data-id="'+esc(k)+'">Cerrar día</button>')+'</div></div></div>');
 }
