@@ -2,9 +2,13 @@
 (() => {
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const euro=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n||0);
-const today=()=>new Date().toLocaleDateString('en-CA');
+/* v242 · horarios siempre en hora de España peninsular, esté donde esté el móvil (Canarias, Londres…) */
+const TZ='Europe/Madrid';
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+const tzOff=ms=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute,+p.second)-Math.floor(ms/1000)*1000;};
+const madridMs=(d,hm)=>{const g=Date.parse(d+'T'+(hm||'00:00')+':00Z');if(isNaN(g))return NaN;let t=g-tzOff(g);t=g-tzOff(t);return t;};
 const human=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'2-digit',month:'short'}):'—';
-const stamp=d=>d?new Date(d).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+const stamp=d=>d?new Date(d).toLocaleString('es-ES',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 const names={dashboard:'Inicio',clock:'Fichaje',availability:'Disponibilidad',services:'Mis servicios',calendar:'Mi agenda',coordination:'Coordinación',crewControl:'Crew Control',company:'Datos empresa',training:'Formación',documents:'Documentación',tutorials:'Tutoriales',settlements:'Liquidaciones',contracts:'Contratos',messages:'Mensajes',incidents:'Incidencias',profile:'Mi ficha',service:'Servicio'};
 const navPaths={
  crewControl:'M3 4h18v16H3z M8 9h8 M8 13h8 M8 17h5',
@@ -69,9 +73,9 @@ function modal(title,html){$('#employee-modal').classList.remove('clock-dialog',
 /* ---------- NOVA Crew · área de empleado v18 ---------- */
 const STATUS_ES={confirmed:'Confirmado',pending:'Por confirmar',rejected:'Rechazado',planned:'Planificado',completed:'Finalizado',in_progress:'En curso',cancelled:'Cancelado',live:'En curso ahora',done:'Fichaje cerrado'};
 function status(s){return '<span class="badge '+esc(s)+'">'+esc(STATUS_ES[s]||s)+'</span>'}
-const startMs=a=>Date.parse(a.date+'T'+(a.start||'00:00')+':00');
+const startMs=a=>madridMs(a.date,a.start||'00:00');
 /* v203 · turno nocturno (p. ej. 18:00–14:00 con el mismo día de fin): termina al día siguiente */
-const endMs=a=>{let e=Date.parse((a.endDate||a.date)+'T'+(a.end||'23:59')+':00');if(e<=startMs(a))e+=864e5;return e;};
+const endMs=a=>{let e=madridMs(a.endDate||a.date,a.end||'23:59');if(e<=startMs(a))e+=864e5;return e;};
 /* v74 · Un turno solo se cierra en la app cuando la gestoría certifica la liquidación (o se cancela el servicio). */
 const shiftClosed=a=>a.payStatus==='confirmed'||service(a.serviceId).status==='cancelled';
 const shiftEndDay=a=>{let d=a.endDate||a.date;if(d===a.date&&a.end&&a.start&&a.end<=a.start)d=new Date(Date.parse(a.date+'T12:00:00Z')+864e5).toISOString().slice(0,10);return d;};
@@ -433,7 +437,7 @@ async function obxFlush(){
 }
 /* lo que está en la cola se ve ya aplicado en la coordinación */
 function obxPatch(rows){const q=obxRead().filter(x=>/^coord-/.test(x.op));if(!q.length)return rows;const by=new Map(rows.map(r=>[r.id,{...r}]));
- const iso=(d,t)=>{try{return new Date(d+'T'+t+':00').toISOString()}catch{return ''}};
+ const iso=(d,t)=>{try{return new Date(madridMs(d,t)).toISOString()}catch{return ''}};
  for(const it of q){const ids=it.body.id?[it.body.id]:(it.body.items||[]).map(i=>i.id),c=it.body.changes||{};
   for(const id of ids){const r=by.get(id);if(!r)continue;r._pending=true;
    if(c.status==='present'){r.present=true;r.noShow=false;}else if(c.status==='absent'){r.noShow=true;r.present=false;r.checkIn='';r.checkOut='';}else if(c.status==='contacted'){r.contacted=true;r.present=false;}else if(c.status==='pending'){r.contacted=false;r.present=false;}
@@ -613,7 +617,7 @@ async function coordHistory(id){
  const a=coordRoster().find(x=>x.id===id);if(!a)return;
  modal('Historial · '+coordWorkerName(a.workerId),'<div id="ccm-hist"><p class="muted">Cargando…</p></div><button class="secondary" data-action="coord-edit" data-id="'+esc(id)+'">‹ Volver a la ficha</button>');
  try{const {entries}=await api('assignment-history',{id});const L={'coord-update':'Coordinación','coord-bulk':'Edición masiva','qr-in':'Entrada por QR','qr-out':'Salida por QR','clock-in':'Entrada','clock-out':'Salida',create:'Asignado',update:'Modificado',confirmed:'Confirmado',rejected:'Rechazado','crew-control-shift':'Crew Control · horario','attendance-adjust':'Corrección'};
-  $('#ccm-hist').innerHTML=entries.length?'<div class="history-list">'+entries.map(x=>'<div class="history-item"><span class="history-time">'+esc(new Date(x.time).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</span><span class="history-dot"></span><div><p><b>'+esc(x.name||'Sistema')+'</b> · '+esc(L[x.action]||x.action)+'</p>'+(x.detail?'<small>'+esc(x.detail)+'</small>':'')+'</div></div>').join('')+'</div>':'<p class="muted">Sin cambios registrados.</p>';
+  $('#ccm-hist').innerHTML=entries.length?'<div class="history-list">'+entries.map(x=>'<div class="history-item"><span class="history-time">'+esc(new Date(x.time).toLocaleString('es-ES',{timeZone:TZ,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</span><span class="history-dot"></span><div><p><b>'+esc(x.name||'Sistema')+'</b> · '+esc(L[x.action]||x.action)+'</p>'+(x.detail?'<small>'+esc(x.detail)+'</small>':'')+'</div></div>').join('')+'</div>':'<p class="muted">Sin cambios registrados.</p>';
  }catch(err){$('#ccm-hist').innerHTML='<p class="muted">'+esc(err.message)+'</p>'}
 }
 function coordBulkModal(){
@@ -674,7 +678,7 @@ function clockPage(){
  const now=Date.now(),todayShifts=as.filter(a=>canClock(a)).sort((a,b)=>startMs(a)-startMs(b));
  const months=[...new Set([today().slice(0,7),...as.filter(a=>a.checkIn).map(a=>a.date.slice(0,7))])].sort().reverse();
  if(!clockMonth||!months.includes(clockMonth))clockMonth=months[0];
- const hm=iso=>iso?new Date(iso).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'—';
+ const hm=iso=>iso?new Date(iso).toLocaleTimeString('es-ES',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}):'—';
  const worked=a=>a.checkIn&&a.checkOut?Math.max(0,(Date.parse(a.checkOut)-Date.parse(a.checkIn))/3600000):0;
  const history=as.filter(a=>a.date.startsWith(clockMonth)&&(a.checkIn||endMs(a)<now)).sort((a,b)=>startMs(b)-startMs(a));
  const total=history.reduce((n,a)=>n+worked(a),0),days=new Set(history.filter(a=>a.checkIn).map(a=>a.date)).size,missing=history.filter(a=>!a.checkIn).length;
@@ -720,7 +724,7 @@ function rejectModal(id){
 let nextCountTimer=null;
 function nextServiceCountdown(){
  const root=$('#next-countdown');if(!root)return;
- const date=root.dataset.date,start=root.dataset.start,target=new Date(date+'T'+start+':00').getTime();
+ const date=root.dataset.date,start=root.dataset.start,target=madridMs(date,start);
  if(!Number.isFinite(target)){root.textContent='—';return}
  const delta=Math.max(0,target-Date.now()),seconds=Math.floor(delta/1000);
  const units=[Math.floor(seconds/86400),Math.floor(seconds%86400/3600),Math.floor(seconds%3600/60),seconds%60],labels=['días','horas','min','seg'];
@@ -1227,7 +1231,7 @@ let incTab='mine';
 const INC_SCOPE={service:['Servicio','briefcase'],general:['General','info'],colleagues:['Compañeros','users'],software:['App / software','phone']};
 const INC_ICON={service:'M4 8h16v11H4z M9 8V5h6v3',general:'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 8v5 M12 16h.01',colleagues:'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8z M2 21c0-4 3-6 7-6s7 2 7 6 M17 11a3 3 0 1 0 0-6 M22 20c0-3-2-5-5-5',software:'M7 2h10v20H7z M11 18h2'};
 const incSvg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(INC_ICON[k]||INC_ICON.general)+'"/></svg>';
-const incWhen=t=>t?new Date(t).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const incWhen=t=>t?new Date(t).toLocaleString('es-ES',{timeZone:TZ,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 function incStatus(i){if(i.status==='resolved')return ['Resuelta','ok'];if(i.question)return ['Pendiente de tu respuesta','ask'];if(!i.analyzed)return ['Revisando…','wait'];return i.toOffice?['En gestión','office']:['Registrada','neutral'];}
 const WD_ST={open:['Pendiente de revisar','wait'],removed:['Aceptada · falta valorar','office'],justified:['Aceptada · justificada','ok'],unjustified:['No justificada · no presentado','bad'],declined:['Rechazada · sigues en el turno','bad'],replaced:['Aceptada · sustituido','ok'],cancelled:['Anulada por ti','neutral']};
 function incidentsPage(){
@@ -1814,7 +1818,7 @@ function offlineMode(on,at){
  if(!on){if(el)el.remove();document.body.classList.remove('is-offline');return;}
  offlineAt=at||offlineAt||Date.now();document.body.classList.add('is-offline');
  if(!el){el=document.createElement('div');el.id='nova-offline';el.setAttribute('role','status');document.body.appendChild(el);}
- const d=new Date(offlineAt),t=d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),same=d.toDateString()===new Date().toDateString();
+ const d=new Date(offlineAt),t=d.toLocaleTimeString('es-ES',{timeZone:TZ,hour:'2-digit',minute:'2-digit'}),same=d.toDateString()===new Date().toDateString();
  el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5a15 15 0 0 1 11.3 3.8M5 12.6a10 10 0 0 1 5.2-2.5M16.8 11.4a10 10 0 0 1 2.2 1.2M8.5 16.3a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg><span><b>Sin conexión</b> · datos de '+(same?'las '+t:d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})+' '+t)+'</span>';
 }
 window.addEventListener('offline',()=>{if(state.user)offlineMode(true,Date.now());});

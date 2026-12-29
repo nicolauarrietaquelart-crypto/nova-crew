@@ -200,3 +200,11 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
  #employee-content .cc-lite .cc-scan svg{width:30px;height:30px}
  #employee-content .cc-lite .cc-scan span{display:none}
 }
+
+/* v242 · ficha de coordinación en el móvil: horarios sin solaparse y pausa compacta */
+.ccm-planned-edit{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;box-sizing:border-box}
+.ccm-planned-edit label{display:flex;flex-direction:column;gap:6px;min-width:0;font-weight:700;font-size:14px}
+.ccm-planned-edit input,.ccm input[type=time]{width:100%!important;min-width:0!important;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;height:48px!important;font-size:17px!important;text-align:center}
+.ccm-now{display:flex!important;gap:10px;align-items:center;flex-wrap:nowrap}
+.ccm-now input[name=actualPause]{flex:0 0 120px!important;width:120px!important}
+.ccm-now button{flex:0 0 auto;height:44px;padding:0 14px;border-radius:12px;border:0;background:#F1F1EE;font-weight:700;font-size:14px;white-space:nowrap}
