@@ -193,3 +193,10 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .coord-sugg{color:#B4500F!important;font-weight:700!important;background:#FFF0E5!important;border-radius:999px!important;padding:3px 10px!important;border:0!important}
 .prop-why{display:block;margin-top:4px;font-size:12.5px;line-height:1.4;color:#3C3F46}
 .prop-why b{color:#B4500F;font-weight:700}
+
+/* v239 · Coordinación en el móvil: botón de escanear QR flotante, siempre a mano */
+@media (max-width:900px){
+ #employee-content .cc-lite .cc-scan{position:fixed!important;right:18px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:60;width:64px!important;height:64px!important;min-width:0!important;padding:0!important;border-radius:22px!important;background:#FF6B1A!important;color:#16110D!important;box-shadow:0 10px 26px rgba(255,107,26,.38)!important;display:flex!important;align-items:center;justify-content:center}
+ #employee-content .cc-lite .cc-scan svg{width:30px;height:30px}
+ #employee-content .cc-lite .cc-scan span{display:none}
+}
