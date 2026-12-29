@@ -414,3 +414,14 @@ test('v235 · «No presentado» y «Contactado» van de Coordinación a Crew Con
  assert.equal(st.find(a=>a.id===s.a1.id).noShow,true,'Crew Control → NOVA');
  assert.equal(!!st.find(a=>a.id===s.a2.id).noShow,false,'deshacer en Crew Control quita el no presentado');
 });
+
+test('v236 · horas reales y valoraciones de Coordinación aparecen en Crew Control',async()=>{
+ const s=await scenario();globalThis.NOVA_CLOCK_WINDOW_OFF=true;
+ const env={OFFICE_STATE:{idFromName:()=>1,get:()=>({fetch:r=>s.api(r)})}};
+ const cc=async(code,cookie)=>{const r=await worker.fetch(new Request('https://nova.test/api/services/'+code+'?format=snapshot',{headers:{cookie,'x-service-code':code}}),env);return r.json();};
+ const code=(await s.request('crew-open',{serviceId:s.service.id,date:'2027-03-01'},s.people.head.cookie)).body.code;
+ let a2=(await s.request('state',null,s.people.coord.cookie)).body.coordinatorRoster.find(x=>x.id===s.a2.id);
+ let up=await s.request('coord-update',{id:a2.id,revision:a2.revision,changes:{realIn:'08:10',ratingUniformidad:4,ratingActitud:5,ratingPuntualidad:4}},s.people.coord.cookie);assert.equal(up.status,200,JSON.stringify(up.body));
+ const w=(await cc(code,s.people.head.cookie)).service.workers.find(x=>x.id===s.a2.id);
+ assert.equal(w.actualStart,'08:10');assert.equal(w.ratingActitud,5);assert.equal(w.ratingUniformidad,4);
+});

@@ -101,6 +101,11 @@ export function createCrewBridge(h){
   }
   if(row.actualDiet!==''&&row.actualDiet!=null&&a.dietCount!=null&&Number(row.actualDiet)!==Number(a.dietCount))row.actualDiet=String(Number(a.dietCount||0));
   if(a.checkOut)row.actualEnd=localHM(a.checkOut);
+  /* v236 · horas reales, pausa y valoraciones hechas en Coordinación (o guardadas en NOVA) también se ven en Crew Control */
+  if(a.coordStart&&a.coordStart!==row.actualStart)row.actualStart=a.coordStart;
+  if(a.coordEnd&&a.coordEnd!==row.actualEnd&&!a.checkOut)row.actualEnd=a.coordEnd;
+  if(a.actualPause&&a.actualPause!==row.actualPause)row.actualPause=a.actualPause;
+  for(const k of ['ratingUniformidad','ratingActitud','ratingPuntualidad']){const v=Number(a[k]||0);if(v>0&&v!==Number(row[k]||0))row[k]=v;}
   row._fieldTimes=ft;
   return row;
  }

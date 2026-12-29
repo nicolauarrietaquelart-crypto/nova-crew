@@ -236,13 +236,13 @@ function coordApply(a,c,all){
  }
  if(c.realIn!=null){
   const t=hm(c.realIn);
-  if(t){if(madridHM(a.checkIn)!==t){next.checkIn=madridISO(next.date,t);next.noShow=false;if(next.status==='pending')next.status='confirmed';events.push('entrada '+t);}}
-  else if(a.checkIn){next.checkIn='';next.checkOut='';events.push('deshace entrada');}
+  if(t){next.coordStart=t;if(madridHM(a.checkIn)!==t){next.checkIn=madridISO(next.date,t);next.noShow=false;if(next.status==='pending')next.status='confirmed';events.push('entrada '+t);}}
+  else if(a.checkIn){next.checkIn='';next.checkOut='';next.coordStart='';next.coordEnd='';events.push('deshace entrada');}
  }
  if(c.realOut!=null){
   const t=hm(c.realOut);if(t)next.lateCheckOut=false;
-  if(t){if(!next.checkIn)fail('Registra primero la entrada.',409);const inT=madridHM(next.checkIn),inDay=madridDay(next.checkIn);if(madridHM(a.checkOut)!==t||!a.checkOut||next.checkIn!==a.checkIn){next.checkOut=madridISO(t<=inT?addDay(inDay,1):inDay,t);events.push('salida '+t);}}
-  else if(next.checkOut){next.checkOut='';events.push('deshace salida');}
+  if(t){if(!next.checkIn)fail('Registra primero la entrada.',409);next.coordEnd=t;const inT=madridHM(next.checkIn),inDay=madridDay(next.checkIn);if(madridHM(a.checkOut)!==t||!a.checkOut||next.checkIn!==a.checkIn){next.checkOut=madridISO(t<=inT?addDay(inDay,1):inDay,t);events.push('salida '+t);}}
+  else if(next.checkOut){next.checkOut='';next.coordEnd='';events.push('deshace salida');}
  }
  if(c.absent!=null){
   const absent=c.absent===true;

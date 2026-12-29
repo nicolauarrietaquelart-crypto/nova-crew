@@ -979,7 +979,7 @@ function crewCard(a,locked){
  return '<article class="cc-person '+(checked?'cc-selected':'')+' '+(present?'cc-present':'')+'" data-id="'+esc(a.id)+'">'+
  '<div class="cc-person-top"><label class="cc-pick">'+(locked?'':'<input type="checkbox" data-crew-select="'+esc(a.id)+'" '+(checked?'checked':'')+'>')+'<span class="cc-person-name">'+esc(crewName(a))+'</span></label>'+
  '<button type="button" class="cc-presence '+(present?'on':a.checkOut?'done':'')+'" '+(locked?'disabled':'data-action="crew-attendance" data-id="'+esc(a.id)+'"')+'>'+(present?'Presente':a.checkOut?'Finalizado':'Pendiente')+'</button></div>'+
- '<div class="cc-person-role">'+esc(a.role)+' · '+esc(a.start)+'–'+esc(a.end)+(a.checkIn?' · Entrada '+esc(stamp(a.checkIn).split(', ').pop()):'')+(a.checkOut?' · Salida '+esc(stamp(a.checkOut).split(', ').pop()):'')+'</div>'+
+ '<div class="cc-person-role">'+esc(a.role)+' · '+esc(a.start)+'–'+esc(a.end)+(a.checkIn?' · Entrada '+esc(stamp(a.checkIn).split(', ').pop()):a.coordStart?' · Entrada '+esc(a.coordStart):'')+(a.checkOut?' · Salida '+esc(stamp(a.checkOut).split(', ').pop()):a.coordEnd?' · Salida '+esc(a.coordEnd):'')+'</div>'+
  '<div class="cc-person-fields">'+
  '<button type="button" '+(locked?'disabled':'data-action="crew-team" data-id="'+esc(a.id)+'"')+' class="cc-mini"><span>Equipo</span><b>'+esc(a.team||'Sin equipo')+'</b></button>'+
  '<button type="button" '+(locked?'disabled':'data-action="crew-details" data-id="'+esc(a.id)+'"')+' class="cc-mini"><span>Chaleco</span><b>'+esc(a.vestColor||'—')+'</b></button>'+

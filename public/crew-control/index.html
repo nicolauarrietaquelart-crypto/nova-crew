@@ -192,6 +192,7 @@ html.crew-on-start,html.crew-on-start body.crew-on-start{background:#101114!impo
     .arrival-record.empty-arrival strong{font-size:11px;color:#777}
     .arrival-record-note{font-size:9px;color:#6f786f}
     .rating-row{display:grid;grid-template-columns:130px 1fr;align-items:center;gap:8px;padding:6px 0}
+    .crew-low-why{margin-top:10px;display:flex;flex-direction:column;gap:6px}.crew-low-why textarea{width:100%;min-height:58px;border-radius:12px;border:1.5px solid #f2b48c;padding:10px;font:inherit;box-sizing:border-box}.crew-low-why label b{color:#b4500f;font-weight:700}
     .stars{display:flex;gap:3px}.star-btn{min-height:30px;padding:0 3px;background:transparent;color:#c8c8c8;font-size:24px;line-height:1}
     .star-btn.on{color:#f0b400}
     textarea.worker-notes{min-height:88px;resize:vertical}
@@ -11179,7 +11180,7 @@ body.crew-day-closed #initialPdfUploadPanel .file-button{pointer-events:none;opa
 </style>
 <link rel="stylesheet" href="/crew-control/pause-return.css">
 <link rel="stylesheet" href="/crew-control/service-tools.css?v=9">
-<link rel="stylesheet" href="/crew-control/nova-bridge.css?v=235">
+<link rel="stylesheet" href="/crew-control/nova-bridge.css?v=236">
 <style>/* v186 */html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}a,button,input,select,textarea,label,[role=button]{touch-action:manipulation}@media (max-width:900px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,1em)}}</style>
 </head>
 <body class="crew-on-start">
@@ -11623,6 +11624,10 @@ body.crew-day-closed #initialPdfUploadPanel .file-button{pointer-events:none;opa
             <div class="rating-row">
               <strong>Puntualidad</strong>
               <div id="starsPuntualidad" class="stars"></div>
+            </div>
+            <div id="modalLowWhyWrap" class="crew-low-why" hidden>
+              <label class="field" for="modalLowWhy">Motivo de la valoración baja <b>(obligatorio · solo lo ve la oficina)</b></label>
+              <textarea id="modalLowWhy" rows="2" maxlength="500" placeholder="¿Por qué menos de 3 estrellas?"></textarea>
             </div>
           </div>
 
@@ -21677,6 +21682,7 @@ function deleteCurrentWorker(){
 function openWorkerModal(id){
   const w=state.service.workers.find(x=>x.id===id);if(!w)return;
   state.modalWorkerId=id;
+  {const ta=document.getElementById('modalLowWhy');if(ta)ta.value=w.ratingReason||'';}
   state.modalDraft={
     ratingUniformidad:Number(w.ratingUniformidad||0),
     ratingActitud:Number(w.ratingActitud||0),
@@ -21724,6 +21730,9 @@ function renderModalStars(){
   renderStarRow('starsUniformidad','ratingUniformidad',state.modalDraft.ratingUniformidad);
   renderStarRow('starsActitud','ratingActitud',state.modalDraft.ratingActitud);
   renderStarRow('starsPuntualidad','ratingPuntualidad',state.modalDraft.ratingPuntualidad);
+  /* v236 · con menos de 3 estrellas aparece el motivo, obligatorio */
+  const low=['ratingUniformidad','ratingActitud','ratingPuntualidad'].some(k=>{const v=Number(state.modalDraft[k]||0);return v>0&&v<3;});
+  const wrap=document.getElementById('modalLowWhyWrap');if(wrap){wrap.hidden=!low;const ta=document.getElementById('modalLowWhy');if(ta&&low&&!ta.value){const w=state.service?.workers?.find(x=>x.id===state.modalWorkerId);ta.value=w?.ratingReason||'';}}
 }
 
 function renderStarRow(containerId,field,value){
@@ -21782,7 +21791,10 @@ function saveWorkerModal(){
 
   w.notes=document.getElementById('modalNotes').value||'';
   /* v153 · menos de 3 estrellas: motivo obligatorio (lo ve solo la oficina) */
-  {const why=crewLowRatingReason(before,state.modalDraft,w.personal);if(why===null)return;if(why)w.ratingReason=why;}
+  {const low=['ratingUniformidad','ratingActitud','ratingPuntualidad'].some(k=>{const v=Number(state.modalDraft[k]||0);return v>0&&v<3;});
+   if(low){const ta=document.getElementById('modalLowWhy'),why=String(ta?.value||'').trim();
+    if(why.length<4){alert('Has puesto menos de 3 estrellas. Escribe el motivo para poder guardar (solo lo ve la oficina).');document.getElementById('modalLowWhyWrap').hidden=false;ta?.focus();return;}
+    w.ratingReason=why.slice(0,500);}}
   w.ratingUniformidad=Number(state.modalDraft.ratingUniformidad||0);
   w.ratingActitud=Number(state.modalDraft.ratingActitud||0);
   w.ratingPuntualidad=Number(state.modalDraft.ratingPuntualidad||0);
@@ -23515,6 +23527,6 @@ html body #personnelGroups details.work-group > .table-wrap > table > thead > tr
 }
 </style>
 <script src="/assets/qr-scanner.js?v=9cbe4512ba"></script>
-<script src="/crew-control/nova-bridge.js?v=235"></script>
+<script src="/crew-control/nova-bridge.js?v=236"></script>
 </body>
 </html>
