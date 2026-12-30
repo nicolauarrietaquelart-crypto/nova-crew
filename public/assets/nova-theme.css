@@ -338,3 +338,16 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .clock-v2 .clock-popup-actions .primary{width:100%!important;min-height:54px;font-size:16px!important;border-radius:16px!important}
 .clock-v2 .clock-popup-actions+.muted.compact{text-align:center;font-size:12px!important;margin-top:8px!important}
 .clock-v2 .clock-opts:not(:has(.clock-opt + .clock-opt)){display:none!important}
+/* v250 · botones de la barra superior iguales en Office y NOVA Crew */
+#emp-bell,#emp-bell-panel{display:none!important}
+html body header.top .nova-bell,html body header.top #emp-top-msg,header.top .mode-btn,header.top #mode-office,header.top #worker-mode,header.top #emp-top-msg,header.top #top-msg,header.top #refresh,.topbar .nova-bell,.topbar #top-msg,.topbar #refresh,.topbar .mode-btn{width:42px!important;height:42px!important;min-width:42px;padding:0!important;border-radius:14px!important;border:1px solid #E6E8EC!important;background:#fff!important;color:#16181d!important;box-shadow:none!important;display:inline-grid!important;place-items:center;flex:none;position:relative;margin:0!important}
+header.top .nova-bell svg,header.top .mode-btn svg,header.top #emp-top-msg svg,header.top #top-msg svg,header.top #refresh svg,.topbar .nova-bell svg,.topbar #top-msg svg,.topbar #refresh svg,.topbar .mode-btn svg{width:20px!important;height:20px!important;margin:0!important}
+header.top .mode-btn,header.top #mode-office,header.top #worker-mode,.topbar .mode-btn{color:#d9600a!important}
+header.top .mode-btn span,.topbar .mode-btn span{display:none!important}
+header.top .nova-bell.has,header.top #emp-top-msg.has,header.top #top-msg.has{border-color:#ffb27a!important;color:#d9600a!important}
+header.top .nova-bell:hover,header.top .mode-btn:hover,header.top #emp-top-msg:hover,header.top #top-msg:hover,header.top #refresh:hover{background:#fff7f0!important;border-color:#ffb27a!important}
+header.top #emp-top-msg .emp-bell-n,header.top .nova-bell .nb-n{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e5484d;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+#employee-app header.top #emp-top-msg,#employee-app#employee-app header.top button.nova-bell,#employee-app header.top #mode-office{width:42px!important;height:42px!important;border-radius:14px!important;border:1px solid #E6E8EC!important;background:#fff!important;color:#16181d!important;box-shadow:none!important;display:inline-grid!important;place-items:center}
+#employee-app header.top #mode-office{color:#d9600a!important}
+#employee-app header.top #emp-top-msg.has,#employee-app#employee-app header.top .nova-bell.has{border-color:#ffb27a!important;color:#d9600a!important}
+#employee-app header.top #emp-top-msg .emp-bell-n{top:-6px!important;right:-6px!important}
