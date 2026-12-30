@@ -40,12 +40,12 @@ test('v87 · subscriptions receive signed, encrypted pushes for messages, offers
  assert.equal(JSON.parse(Buffer.from(jwt[1],'base64url')).aud,'https://push.example.com');
  const msg=JSON.parse(await decrypt(gb,new Uint8Array(sent[0].init.body)));assert.match(msg.title,/Mensaje de cliente/);assert.match(msg.body,/camión/);
  sent.length=0;const st=(await call('state',null,c)).body;await call('client-message-reply',{clientId:st.client.id,text:'Sí, a las 8'},g);
- assert.equal(sent.length,1);assert.equal(sent[0].url,cb.sub.endpoint);{const pl=JSON.parse(await decrypt(cb,new Uint8Array(sent[0].init.body)));assert.equal(pl.title,'💬 Nuevo mensaje');assert.equal(pl.url,'/cliente#chat','v97 · el aviso abre el chat');}
+ assert.equal(sent.length,1);assert.equal(sent[0].url,cb.sub.endpoint);{const pl=JSON.parse(await decrypt(cb,new Uint8Array(sent[0].init.body)));assert.equal(pl.title,'Nuevo mensaje','v248 · sin emojis');assert.equal(pl.url,'/cliente#chat','v97 · el aviso abre el chat');}
  // gone subscriptions are cleaned up
  const api2Fetch=async()=>new Response(null,{status:410});sent.length=0;
  const {deliver}=await import('../src/push.mjs');await deliver(db,{},[{userIds:[(await call('state',null,c)).body.client&&[...(await db.list({prefix:'office/pushSubs/'})).values()].find(s=>s.endpoint===cb.sub.endpoint).userId],title:'x',body:'y'}],api2Fetch);
  assert.ok(![...(await db.list({prefix:'office/pushSubs/'})).values()].some(s=>s.endpoint===cb.sub.endpoint),'410 removes the subscription');
- sent.length=0;const t=await call('push-test',{},g);assert.equal(t.status,200,JSON.stringify(t.body));assert.equal(t.body.sent,1);assert.equal(JSON.parse(await decrypt(gb,new Uint8Array(sent[0].init.body))).title,'🔔 Aviso de prueba');
+ sent.length=0;const t=await call('push-test',{},g);assert.equal(t.status,200,JSON.stringify(t.body));assert.equal(t.body.sent,1);assert.equal(JSON.parse(await decrypt(gb,new Uint8Array(sent[0].init.body))).title,'Aviso de prueba');
  const ps=(await call('push-status',null,g)).body;assert.equal(ps.devices.length,1);assert.ok(ps.log.length>=1);
  assert.equal((await call('push-unsubscribe',{endpoint:gb.sub.endpoint},g)).status,200);assert.equal((await db.list({prefix:'office/pushSubs/'})).size,0);
 });

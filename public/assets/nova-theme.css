@@ -278,3 +278,63 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .emp-bell-panel .ebp-item .nv-ic{margin-right:2px}
 .emp-bell-panel .ebp-item b{font-weight:600;font-size:13.5px}
 .emp-bell-panel .ebp-item small{font-size:13px;color:#4b5058}
+/* v249 · contacto del recinto */
+.vc-box{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #EEEEEA;border-radius:18px;padding:12px 14px;margin:10px 0 4px}
+.vc-ic{width:38px;height:38px;border-radius:12px;background:#fff1e6;color:#c2410c;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.vc-ic svg{width:19px;height:19px}
+.vc-txt{display:grid;gap:1px;flex:1;min-width:0}
+.vc-txt small{font-size:12px;color:#6b7280}
+.vc-txt b{font-size:15px}
+.vc-call{display:inline-flex;align-items:center;gap:6px;background:#ff6a1a;color:#fff!important;border-radius:12px;padding:9px 12px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+.vc-call svg{width:16px;height:16px}
+/* v249 · campana de NOVA Crew igual que la de Office */
+.emp-bell-panel{background:#fff!important;border:1px solid #e6e8ec!important;border-radius:18px!important;box-shadow:0 20px 50px rgba(17,19,23,.18)!important;padding:10px!important}
+.emp-bell-panel .ebp-head{display:flex;align-items:center;gap:8px;padding:4px 6px 8px}
+.emp-bell-panel .ebp-head b{flex:1}
+.emp-bell-panel .ebp-enable{display:flex!important;align-items:center;gap:6px;width:100%;border:0!important;border-radius:12px!important;background:#effaf3!important;color:#18794e!important;font-size:12.5px!important;font-weight:500!important;padding:9px 10px!important;margin:0 0 8px!important;text-align:left;box-shadow:none!important}
+.emp-bell-panel .ebp-enable:not(.ebp-test){background:#fff4ea!important;color:#9a4300!important}
+.emp-bell-panel .ebp-enable u{text-decoration:none;font-weight:700;margin-left:auto}
+.emp-bell-panel .ebp-item{display:grid!important;grid-template-columns:32px 1fr;gap:12px;align-items:start;text-align:left;border:0!important;background:#fff!important;border-radius:12px!important;padding:12px!important;width:100%;box-shadow:none!important}
+.emp-bell-panel .ebp-item:hover,.emp-bell-panel .ebp-inbox:hover{background:#f6f7f9!important}
+.emp-bell-panel .ebp-item .grow{display:grid;gap:3px}
+.emp-bell-panel .ebp-item em{font-style:normal;font-size:11.5px;color:#c2410c;font-weight:600}
+.emp-bell-panel .ebp-inbox{text-decoration:none;color:inherit;background:#fff;padding:12px!important}
+.emp-bell-panel .ebp-sep{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9aa0a8;padding:10px 12px 4px}
+.emp-bell-panel .ebp-empty{text-align:center;color:#8a8f98;font-size:13px;padding:22px 0}
+/* v249 · Fichaje más limpio: selector compacto, tarjeta del turno, ubicación en una fila y botón ancho */
+#employee-modal.clock-dialog{max-width:520px!important;width:calc(100vw - 24px)!important}
+.clock-v2 .clock-opts{display:flex!important;gap:4px!important;background:#F1F1EE;padding:4px;border-radius:14px;margin-bottom:14px!important}
+.clock-v2 .clock-opt{flex:1;display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 10px!important;border:0!important;background:transparent!important;border-radius:11px!important;box-shadow:none!important;color:#5b5f66}
+.clock-v2 .clock-opt small{display:none!important}
+.clock-v2 .clock-opt b{font-size:14px;font-weight:600}
+.clock-v2 .clock-opt .clock-opt-icon{width:auto!important;height:auto!important;background:none!important;color:inherit!important;padding:0!important}
+.clock-v2 .clock-opt .clock-opt-icon svg{width:18px;height:18px}
+.clock-v2 .clock-opt.active{background:#fff!important;color:#16181d;box-shadow:0 1px 3px rgba(0,0,0,.08)!important}
+.clock-v2 .clock-opt.active .clock-opt-icon{color:#ff6a1a!important}
+.clk-card{background:#fff!important;border:1px solid #EEEEEA!important;border-radius:18px!important;padding:16px 18px!important;margin:0 0 10px!important;box-shadow:none!important}
+.clk-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.clk-state{font-size:12px;font-weight:700;color:#c2410c;background:#fff1e6;border-radius:999px;padding:3px 10px;display:inline-flex;align-items:center;gap:6px}
+.clk-state.live{color:#15803d;background:#ecfdf3}
+.clk-when{font-size:13px;color:#6b7280;font-weight:500}
+.clk-card h3{font-size:20px!important;margin:10px 0 12px!important;letter-spacing:-.01em}
+.clk-times{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.clk-times div{background:#F6F6F3;border-radius:12px;padding:8px 12px;display:grid}
+.clk-times small{font-size:11.5px;color:#8a8f98}
+.clk-times b{font-size:16px}
+.clk-loc{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #EEEEEA;border-radius:18px;padding:12px 14px}
+.clk-pin{width:38px;height:38px;border-radius:12px;background:#F1F1EE;color:#4b5563;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.clk-pin svg{width:19px;height:19px}
+.clk-loc-t{flex:1;min-width:0;display:grid;gap:2px}
+.clk-loc-t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clk-loc-t small{font-size:12.5px;color:#6b7280}
+.clk-dist{text-align:right;display:grid;flex:none}
+.clk-dist strong{font-size:18px}
+.clk-dist small{font-size:11px;color:#9aa0a8}
+.clk-loc.ok{border-color:#bbf7d0}.clk-loc.ok .clk-pin{background:#ecfdf3;color:#15803d}.clk-loc.ok #clock-my-location{color:#15803d;font-weight:600}
+.clk-loc.bad{border-color:#fecaca}.clk-loc.bad .clk-pin{background:#fef2f2;color:#dc2626}.clk-loc.bad #clock-my-location{color:#dc2626;font-weight:600}
+.clk-check{display:inline-flex;align-items:center;gap:6px;margin:8px 0 4px 4px;border:0;background:none;color:#c2410c;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;padding:4px 0}
+.clk-check svg{width:16px;height:16px}
+.clock-v2 .clock-popup-actions{margin-top:12px!important;display:block!important}
+.clock-v2 .clock-popup-actions .primary{width:100%!important;min-height:54px;font-size:16px!important;border-radius:16px!important}
+.clock-v2 .clock-popup-actions+.muted.compact{text-align:center;font-size:12px!important;margin-top:8px!important}
+.clock-v2 .clock-opts:not(:has(.clock-opt + .clock-opt)){display:none!important}

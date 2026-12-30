@@ -632,6 +632,7 @@ async function serviceCreateCore(db,actor,b){
       const service=await saveEntity(db,actor,'services',{
         fromQuoteRef:quote?.ref||'',name:info.name||quote?.serviceName,clientId:quote?.clientId||info.clientId,tariffSchedule:quote?.schedule||info.tariffSchedule||'Tarifa estándar 2026',
         clientCatering:info.clientCatering,hasPause:info.hasPause,uniform:info.uniform,epi:info.epi,
+        venueContactName:info.venueContactName||'',venueContactPhone:info.venueContactPhone||'',
         venue:info.venue||quote?.serviceVenue||items[0]?.locationName||'Ubicación por asignar',
         venueLat:info.venueLat!==''&&info.venueLat!=null?info.venueLat:(quote?.serviceVenueLat??null),venueLng:info.venueLng!==''&&info.venueLng!=null?info.venueLng:(quote?.serviceVenueLng??null),
         date:startDate,start:info.start||firstStart||'08:00',
