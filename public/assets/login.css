@@ -1,16 +1,16 @@
 /* v251 · inicio de sesión rediseñado: sin emblema, tipográfico y sobrio */
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#F6F6F3;color:#16181D;font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;min-height:100%;background:#F6F6F3;color:#16181D;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .nl{min-height:100dvh;display:grid;grid-template-columns:minmax(380px,46%) 1fr;gap:0;padding:16px}
 .nl-side{position:relative;overflow:hidden;border-radius:28px;background:#16181D;color:#fff;padding:40px 44px;display:flex;flex-direction:column;justify-content:space-between;gap:40px;min-height:calc(100dvh - 32px)}
 .nl-side::before{content:"";position:absolute;width:620px;height:620px;right:-240px;bottom:-280px;border-radius:50%;background:radial-gradient(circle,rgba(255,106,26,.55),rgba(255,106,26,0) 65%);pointer-events:none}
 .nl-side::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(180deg,#000,transparent 70%);pointer-events:none}
 .nl-side>*{position:relative;z-index:1}
 .nl-wm,.nl-brand{display:flex;align-items:baseline;gap:8px}
-.nl-wm b,.nl-brand b{font-family:"Manrope",sans-serif;font-weight:700;font-size:22px;letter-spacing:.04em}
+.nl-wm b,.nl-brand b{font-family:"Plus Jakarta Sans",sans-serif;font-weight:700;font-size:22px;letter-spacing:.04em}
 .nl-wm i,.nl-brand i{width:7px;height:7px;border-radius:50%;background:#FF6A1A;display:inline-block;transform:translateY(-1px)}
 .nl-wm small,.nl-brand small{font-size:13px;opacity:.6}
-.nl-pitch h2{font-family:"Manrope",sans-serif;font-weight:600;font-size:clamp(30px,3.2vw,44px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px}
+.nl-pitch h2{font-family:"Plus Jakarta Sans",sans-serif;font-weight:600;font-size:clamp(30px,3.2vw,44px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px}
 .nl-pitch p{margin:0;font-size:16px;line-height:1.5;color:rgba(255,255,255,.68);max-width:420px}
 .nl-apps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .nl-apps li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);max-width:380px}
@@ -20,7 +20,7 @@ html,body{margin:0;min-height:100%;background:#F6F6F3;color:#16181D;font-family:
 .nl-apps small{font-size:13px;color:rgba(255,255,255,.6)}
 .nl-brand{display:none}
 .nl-card{align-self:center;justify-self:center;width:100%;max-width:400px;padding:32px 8px}
-.nl-card h1{font-family:"Manrope",sans-serif;font-weight:600;font-size:34px;letter-spacing:-.02em;margin:0}
+.nl-card h1{font-family:"Plus Jakarta Sans",sans-serif;font-weight:600;font-size:34px;letter-spacing:-.02em;margin:0}
 .nl-sub{margin:6px 0 26px;color:#6B7079;font-size:15.5px}
 .nl-note{background:#fff;border:1px solid #E6E6E1;border-radius:12px;padding:11px 14px;font-size:14px;color:#3F444C;margin:-8px 0 18px}
 .nl-field{display:grid;gap:7px;margin-bottom:16px}
