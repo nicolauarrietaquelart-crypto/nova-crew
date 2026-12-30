@@ -256,3 +256,6 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .sf-day-h,.qp-dayhead,.day-block-h{position:relative!important;padding-right:50px!important}
 .sf-day-h>.day-del,.qp-dayhead>.day-del,.day-block-h>.day-del{position:absolute!important;right:0;top:50%;transform:translateY(-50%);margin:0!important}
 .sf-day-h>.day-del{top:calc(50% - 7px)}
+/* v247 · foto de la persona asignada en cada puesto */
+.pt-who{display:inline-flex;align-items:center;gap:10px}
+.pt-who .avatar-img,.pt-who .avatar-ph{border-radius:50%;object-fit:cover;flex:none}

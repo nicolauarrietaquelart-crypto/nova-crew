@@ -428,11 +428,11 @@ function servicePostTable(posts,assignments){
  posts.map(p=>{
    const a=assignments.find(x=>x.orderLineId===p.id&&!x.archived&&x.status!=='rejected');
    return '<tr'+(p.reserve?' class="reserve-row"':'')+'><td><strong>'+(p.reserve?'RESERVA':esc(p.role))+'</strong>'+(p.reserve?'<small class="reserve-tag">Hand A · 3 h si sigue de reserva</small>':'')+'<small>'+esc(p.serviceType||'')+'</small></td>'+
-   '<td>'+(a?esc(name('workers',a.workerId))+(a.withdrawRequested?'<small class="wd-tag" data-action="staff-alerts">Baja solicitada · revisar</small>':'')+(find('workers',a.workerId)?.external?'<small class="ext-tag">Externo · '+esc(name('externalCompanies',find('workers',a.workerId).externalCompanyId))+'</small>':''):'<span class="unfilled-tag">Sin cubrir</span>'+((data.offers||[]).some(o=>o.orderLineId===p.id&&o.status==='open')?(()=>{const o=(data.offers||[]).find(o=>o.orderLineId===p.id&&o.status==='open'),y=Object.values(o.responses||{}).filter(r=>r.answer==='yes').length;return '<span class="offer-tag">Ofrecido · '+y+' interesado'+(y===1?'':'s')+'</span>';})():''))+'</td>'+
+   '<td>'+(a?'<span class="pt-who">'+avatar(find('workers',a.workerId)||{id:a.workerId,name:name('workers',a.workerId)},34)+'<span>'+esc(name('workers',a.workerId))+'</span></span>'+(a.withdrawRequested?'<small class="wd-tag" data-action="staff-alerts">Baja solicitada · revisar</small>':'')+(find('workers',a.workerId)?.external?'<small class="ext-tag">Externo · '+esc(name('externalCompanies',find('workers',a.workerId).externalCompanyId))+'</small>':''):'<span class="unfilled-tag">Sin cubrir</span>'+((data.offers||[]).some(o=>o.orderLineId===p.id&&o.status==='open')?(()=>{const o=(data.offers||[]).find(o=>o.orderLineId===p.id&&o.status==='open'),y=Object.values(o.responses||{}).filter(r=>r.answer==='yes').length;return '<span class="offer-tag">Ofrecido · '+y+' interesado'+(y===1?'':'s')+'</span>';})():''))+'</td>'+
    '<td>'+clockChips(p,a)+(()=>{const on=a?Number(a.dietCount||0)>0:!!p.diets;return '<button type="button" class="diet-chip '+(on?'on':'off')+'" data-action="line-diet" data-id="'+esc(p.id)+'" data-on="'+(on?1:0)+'" title="'+(on?'Quitar la dieta de este puesto':'Poner dieta en este puesto')+'">'+(on?'<svg class="ic-diet" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8M5 3v4a2 2 0 0 0 4 0V3M7 11v10M17 3c-1.7 1-3 3-3 6v3h3v9"/></svg> Con dieta':'Sin dieta')+'<i>'+(on?'Quitar':'Poner')+'</i></button>';})()+'</td><td>'+(a?badge(a.status):'—')+'</td><td><div class="row-actions">'+
    (a?button('line-manage','Gestionar','edit','data-id="'+esc(p.id)+'"',' small'):button('assign-slot','Asignar','plus','data-id="'+esc(p.id)+'"',' small')+action('line-manage','Horario del puesto',p.id,'orderLines','clock'))+
    (p.reserve?button('line-reserve-off','Quitar reserva','check','data-id="'+esc(p.id)+'"',' small'):'')+
-   action('line-dup','Añadir otro puesto igual al bloque',p.id,'orderLines','plus')+action('line-delete','Eliminar puesto',p.id,'orderLines','trash')+'</div></td></tr>';
+   action('line-dup','Añadir otro puesto igual al bloque',p.id,'orderLines','plus')+(a?action('line-unassign-quick','Quitar a la persona del puesto (otro clic elimina el puesto)',p.id,'orderLines','trash'):action('line-delete','Eliminar puesto',p.id,'orderLines','trash'))+'</div></td></tr>';
  }).join('')+'</tbody></table></div>';
 }
 function serviceWorkspacePage(){
@@ -1771,9 +1771,9 @@ function lineModal(lineId){
   if(a&&'vehicleId' in d&&(d.vehicleId||'')!==(a.vehicle||''))await api('assignment-vehicle',{id:a.id,vehicleId:d.vehicleId});
   $('#modal').close();await load();toast('Puesto actualizado');}catch(ex){err.className='form-error error';err.textContent=ex.message;err.hidden=false;}};
 }
-async function lineUnassign(lineId,thenPick){
+async function lineUnassign(lineId,thenPick,quick){
  const a=list('assignments').find(x=>x.orderLineId===lineId&&!x.archived&&x.status!=='rejected');if(!a)return;
- if(!confirm(thenPick?'Se quitará a '+name('workers',a.workerId)+' de este puesto para elegir a otra persona. ¿Seguir?':'¿Quitar a '+name('workers',a.workerId)+' de este puesto?'))return;
+ if(!quick&&!confirm(thenPick?'Se quitará a '+name('workers',a.workerId)+' de este puesto para elegir a otra persona. ¿Seguir?':'¿Quitar a '+name('workers',a.workerId)+' de este puesto?'))return;
  try{await api('archive',{kind:'assignments',id:a.id,revision:a.revision});await load();toast('Trabajador retirado del puesto');if(thenPick)assignPicker(lineId);else{$('#modal').close();}}catch(e){toast(e.message,true);}
 }
 async function lineDelete(lineId){
@@ -2110,6 +2110,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
  if(a==='coord-pick-clear')return setBlockCoordinator(id,'');
  if(a==='line-change')return lineUnassign(id,true);
  if(a==='line-unassign')return lineUnassign(id,false);
+ if(a==='line-unassign-quick')return lineUnassign(id,false,true);
  if(a==='line-delete')return lineDelete(id);
  if(a==='line-dup')return lineDuplicate(id);
  if(a==='offer-slot')return offerModal(id);
