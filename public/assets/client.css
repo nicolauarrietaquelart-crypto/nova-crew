@@ -410,3 +410,10 @@ a,button,input,select,textarea,label,[role=button],[data-action],[data-page]{tou
 /* v192 · cerrar ventana: X vectorial en círculo */
 .cl-modal-head [data-action=modal-close]{width:40px!important;height:40px!important;min-width:0!important;padding:0!important;border-radius:50%!important;border:0!important;background:#f0f2f5!important;color:#1d2230!important;display:grid!important;place-items:center!important;font-size:0!important}
 .cl-modal-head [data-action=modal-close]:active{transform:scale(.9)}
+/* v246 · X roja para eliminar un día en los creadores */
+.day-del{margin-left:auto!important;width:36px;height:36px;min-width:36px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;border-radius:10px!important;border:1px solid #fecaca!important;background:#fff!important;color:#dc2626!important;cursor:pointer;box-shadow:none!important}
+.day-del svg{width:18px;height:18px}
+.day-del:hover{background:#fef2f2!important;border-color:#f87171!important}
+.sf-day-h,.qp-dayhead,.day-block-h{position:relative!important;padding-right:50px!important}
+.sf-day-h>.day-del,.qp-dayhead>.day-del,.day-block-h>.day-del{position:absolute!important;right:0;top:50%;transform:translateY(-50%);margin:0!important}
+.sf-day-h>.day-del{top:calc(50% - 7px)}
