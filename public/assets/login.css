@@ -1,118 +1,58 @@
-/* v132 · Acceso único de NOVA · pensado primero para el móvil */
+/* v251 · inicio de sesión rediseñado: sin emblema, tipográfico y sobrio */
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#f6f7f9}
-body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#15171b;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
-button,input{font:inherit;color:inherit}
-a{color:inherit}
-.nl{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
- padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));
- background:radial-gradient(120% 60% at 50% -10%,#ffe7d2 0%,rgba(255,231,210,0) 60%),#f6f7f9}
-.nl-brand{display:flex;align-items:center;gap:10px}
-.nl-brand b{font-size:22px;letter-spacing:.08em;font-weight:800}
-.nl-brand small{font-size:10.5px;font-weight:800;letter-spacing:.18em;color:#ff7a1a;margin-left:2px}
-.nl-logo{position:relative;width:44px;height:44px;border-radius:13px;background:#ff7a1a;color:#15171b;display:grid;place-items:center;font-weight:900;font-size:24px;box-shadow:0 8px 20px rgba(255,122,26,.35)}
-.nl-logo i{position:absolute;right:8px;bottom:9px;width:7px;height:7px;border-radius:50%;background:#fff}
-.nl-card{width:100%;max-width:420px;background:#fff;border:1px solid #eceef1;border-radius:28px;padding:28px 22px 22px;box-shadow:0 20px 50px rgba(17,19,23,.08)}
-.nl-card h1{margin:0;font-size:28px;letter-spacing:-.02em;line-height:1.1}
-.nl-sub{margin:8px 0 14px;color:#6b7078;font-size:14.5px;line-height:1.45}
-.nl-areas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
-.nl-areas span{font-size:11.5px;font-weight:800;letter-spacing:.04em;padding:5px 10px;border-radius:99px;background:#fff3e8;color:#d9600a}
-.nl-note{background:#f3f4f6;border-radius:14px;padding:10px 12px;font-size:13.5px;color:#3b3f46;margin-bottom:14px}
-.nl-field{display:block;margin-bottom:14px}
-.nl-field>span{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:#3b3f46}
-.nl-field input{width:100%;height:54px;border:1.5px solid #e3e5e9;border-radius:16px;background:#fbfbfc;padding:0 16px;font-size:17px;outline:none;transition:border-color .15s,box-shadow .15s,background .15s;-webkit-appearance:none;appearance:none}
-.nl-field input:focus{border-color:#ff7a1a;background:#fff;box-shadow:0 0 0 4px rgba(255,122,26,.14)}
+html,body{margin:0;min-height:100%;background:#F6F6F3;color:#16181D;font-family:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.nl{min-height:100dvh;display:grid;grid-template-columns:minmax(380px,46%) 1fr;gap:0;padding:16px}
+.nl-side{position:relative;overflow:hidden;border-radius:28px;background:#16181D;color:#fff;padding:40px 44px;display:flex;flex-direction:column;justify-content:space-between;min-height:calc(100dvh - 32px)}
+.nl-side::before{content:"";position:absolute;width:620px;height:620px;right:-240px;bottom:-280px;border-radius:50%;background:radial-gradient(circle,rgba(255,106,26,.55),rgba(255,106,26,0) 65%);pointer-events:none}
+.nl-side::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(180deg,#000,transparent 70%);pointer-events:none}
+.nl-side>*{position:relative;z-index:1}
+.nl-wm,.nl-brand{display:flex;align-items:baseline;gap:8px}
+.nl-wm b,.nl-brand b{font-family:"Sora",sans-serif;font-weight:700;font-size:22px;letter-spacing:.04em}
+.nl-wm i,.nl-brand i{width:7px;height:7px;border-radius:50%;background:#FF6A1A;display:inline-block;transform:translateY(-1px)}
+.nl-wm small,.nl-brand small{font-size:13px;opacity:.6}
+.nl-pitch h2{font-family:"Sora",sans-serif;font-weight:600;font-size:clamp(30px,3.2vw,44px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px}
+.nl-pitch p{margin:0;font-size:16px;line-height:1.5;color:rgba(255,255,255,.68);max-width:420px}
+.nl-apps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.nl-apps li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);max-width:380px}
+.nl-apps span{width:38px;height:38px;border-radius:12px;background:rgba(255,106,26,.16);color:#FF8A4C;display:inline-grid;place-items:center;flex:none}
+.nl-apps svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nl-apps b{display:block;font-size:14.5px;font-weight:600}
+.nl-apps small{font-size:13px;color:rgba(255,255,255,.6)}
+.nl-brand{display:none}
+.nl-card{align-self:center;justify-self:center;width:100%;max-width:400px;padding:32px 8px}
+.nl-card h1{font-family:"Sora",sans-serif;font-weight:600;font-size:34px;letter-spacing:-.02em;margin:0}
+.nl-sub{margin:6px 0 26px;color:#6B7079;font-size:15.5px}
+.nl-note{background:#fff;border:1px solid #E6E6E1;border-radius:12px;padding:11px 14px;font-size:14px;color:#3F444C;margin:-8px 0 18px}
+.nl-field{display:grid;gap:7px;margin-bottom:16px}
+.nl-field>span{font-size:13.5px;font-weight:600;color:#3F444C}
+.nl-field input{width:100%;height:52px;border-radius:14px;border:1px solid #E1E1DC;background:#fff;padding:0 16px;font:inherit;font-size:16px;color:#16181D;outline:none;transition:border-color .15s,box-shadow .15s}
+.nl-field input:focus{border-color:#FF6A1A;box-shadow:0 0 0 4px rgba(255,106,26,.14)}
 .nl-pass{position:relative}
-.nl-pass input{padding-right:54px}
-.nl-pass button{position:absolute;right:6px;top:6px;width:42px;height:42px;border:0;border-radius:12px;background:transparent;color:#8a8f98;display:grid;place-items:center;cursor:pointer}
-.nl-pass button svg{width:21px;height:21px}
-.nl-pass button.on{color:#ff7a1a}
-.nl-error{background:#fff1f0;border:1px solid #ffd1cc;color:#b42318;border-radius:14px;padding:10px 12px;font-size:14px;margin:2px 0 12px}
-.nl-btn{width:100%;height:56px;border:0;border-radius:18px;background:#ff7a1a;color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 10px 24px rgba(255,122,26,.3);display:grid;place-items:center;margin-top:4px;-webkit-tap-highlight-color:transparent}
+.nl-pass input{padding-right:52px}
+#nl-eye{position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;background:none;border-radius:10px;color:#8A8F98;cursor:pointer;display:grid;place-items:center}
+#nl-eye:hover{background:#F3F3F0;color:#16181D}
+#nl-eye svg{width:20px;height:20px}
+#nl-eye[aria-pressed="true"]{color:#FF6A1A}
+.nl-error{background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:12px;padding:10px 14px;font-size:14px;margin:-4px 0 14px}
+.nl-btn{width:100%;height:52px;border:0;border-radius:14px;background:#FF6A1A;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer;display:grid;place-items:center;margin-top:6px;transition:background .15s,transform .05s}
+.nl-btn:hover{background:#F25E10}
 .nl-btn:active{transform:translateY(1px)}
-.nl-btn:disabled{opacity:.75;cursor:default}
+.nl-btn:disabled{opacity:.7;cursor:default}
 .nl-btn.busy span{display:none}
 .nl-btn.busy::after{content:'';width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.45);border-top-color:#fff;animation:nlspin .8s linear infinite}
 @keyframes nlspin{to{transform:rotate(360deg)}}
-.nl-foot{margin-top:18px;text-align:center;font-size:13.5px;color:#6b7078;display:grid;gap:8px}
-.nl-foot a{text-decoration:none}.nl-foot a b{color:#d9600a}
-.nl-foot p{margin:0;font-size:12.5px;color:#8a8f98}
-@media (max-width:480px){
- .nl{justify-content:flex-start;padding-top:calc(36px + env(safe-area-inset-top,0px))}
- .nl-card{border-radius:24px;padding:24px 18px 18px;box-shadow:0 12px 34px rgba(17,19,23,.07)}
+.nl-foot{margin-top:26px;padding-top:20px;border-top:1px solid #E6E6E1;display:grid;gap:8px;font-size:14px;color:#6B7079}
+.nl-foot a{color:#3F444C;text-decoration:none}
+.nl-foot a b{color:#D9560B;font-weight:600}
+.nl-foot p{margin:0}
+.nl-apk{display:inline-block;margin-top:4px;font-weight:600}
+@media (max-width:900px){
+ .nl{grid-template-columns:1fr;padding:0}
+ .nl-side{display:none}
+ .nl-brand{display:flex;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 40px) 24px 0}
+ .nl-brand small{color:#6B7079;opacity:1}
+ .nl-card{align-self:start;padding:36px 24px 40px}
+ .nl-card h1{font-size:30px}
 }
 @media (prefers-reduced-motion:reduce){.nl-btn.busy::after{animation:none}}
-.nl-card h1{margin-bottom:20px}
-.nl-apk{display:block;margin-top:4px;padding:11px;border-radius:14px;border:1.5px solid #ffd2b0;background:#fff7f0;color:#d9600a!important;font-weight:800;text-decoration:none}.nl-apk[hidden]{display:none}
-
-/* v177 · nuevo logo NOVA (Órbita) */
-.nova-mark{background:none!important;padding:0!important;box-shadow:none!important;letter-spacing:0!important;font-size:0!important;line-height:0!important;overflow:visible}
-.nova-mark svg{width:100%;height:100%;display:block}
-.nova-mark img{width:100%;height:100%;display:block;object-fit:contain;border-radius:inherit}
-/* v185 · logo más visible en la pantalla de entrada */
-.nl-brand{flex-direction:column!important;gap:10px!important;align-items:center!important}
-.nl-brand .nl-logo.nova-mark{width:84px!important;height:84px!important;border-radius:22px!important;box-shadow:0 12px 30px rgba(23,26,33,.25)!important}
-
-/* v186 · interfaz táctil: sin zoom por doble toque ni al tocar un campo (iPhone) */
-html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-a,button,input,select,textarea,label,[role=button],[data-action],[data-page]{touch-action:manipulation}
-@media (max-width:900px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:max(16px,1em)}}
-
-/* ===== v189 · pantalla de entrada: minimalista y con el logo protagonista ===== */
-html,body{background:#fff!important}
-body{margin:0}
-.nl{min-height:100dvh!important;display:grid!important;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)!important;align-items:stretch!important;justify-items:stretch!important;padding:0!important;margin:0!important;gap:0!important;max-width:none!important;width:100%!important;background:#fff!important}
-.nl::before,.nl::after{display:none!important}
-.nl-hero{grid-column:1;grid-row:1/span 2;background:#120e0c url(/assets/nova-hero.jpg) center/cover no-repeat;min-height:100dvh}
-.nl-brand{display:none!important}
-.nl-card{grid-column:2;grid-row:1/span 2;align-self:center!important;justify-self:center!important;width:min(400px,calc(100% - 56px))!important;max-width:none!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:40px 0!important;margin:0!important;animation:nlIn .45s cubic-bezier(.2,.8,.2,1) both}
-@keyframes nlIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.nl-card h1{font-size:32px!important;letter-spacing:-.8px!important;margin:0 0 6px!important;color:#15171b!important;font-weight:800!important}
-.nl-card h1::after{content:"Entra en tu cuenta de NOVA";display:block;font-size:15px;font-weight:500;letter-spacing:0;color:#7a7f88;margin-top:6px}
-.nl-card form{margin-top:26px!important;display:flex!important;flex-direction:column!important;gap:16px!important}
-.nl-field>span{font-size:13px!important;font-weight:700!important;color:#3d424b!important;margin-bottom:7px!important;display:block}
-.nl-field input,.nl-pass{height:54px!important;border-radius:15px!important;border:1.5px solid transparent!important;background:#f3f4f6!important;font-size:16px!important;box-shadow:none!important;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
-.nl-field input{padding:0 16px!important;width:100%!important;box-sizing:border-box}
-.nl-pass{display:flex!important;align-items:center;padding:0!important;overflow:hidden}
-.nl-pass input{background:transparent!important;border:0!important;height:100%!important;flex:1}
-.nl-pass button{background:transparent!important;border:0!important;width:50px;height:100%;color:#8b9099}
-.nl-field input:focus,.nl-pass:focus-within{outline:none!important;background:#fff!important;border-color:#ff7f1f!important;box-shadow:0 0 0 4px rgba(255,127,31,.14)!important}
-.nl-pass input:focus{box-shadow:none!important;border:0!important}
-.nl-btn{height:56px!important;border-radius:16px!important;font-size:16px!important;font-weight:800!important;margin-top:8px!important;background:linear-gradient(180deg,#ff8a2b,#ff7414)!important;box-shadow:0 10px 26px rgba(255,116,20,.28)!important;border:0!important;transition:transform .12s ease,box-shadow .15s ease}
-.nl-btn:active{transform:scale(.98)}
-.nl-note{border-radius:14px!important;background:#f3f4f6!important;border:0!important;font-size:14px!important;margin:18px 0 -6px!important}
-.nl-foot{margin-top:26px!important;padding-top:20px!important;border-top:1px solid #eef0f2!important;text-align:center;display:grid;gap:8px;font-size:13.5px!important}
-.nl-foot p{color:#8b9099!important;margin:0!important}
-@media (max-width:899px){
- .nl{grid-template-columns:1fr!important;grid-template-rows:auto 1fr!important}
- .nl-hero{grid-column:1;grid-row:1;min-height:0;height:min(44dvh,420px);border-radius:0 0 34px 34px;background-size:cover;background-position:center 46%}
- .nl-card{grid-column:1;grid-row:2;align-self:start!important;padding:30px 0 calc(28px + env(safe-area-inset-bottom))!important;width:min(440px,calc(100% - 44px))!important}
- .nl-card h1{font-size:28px!important}
-}
-@media (max-width:899px) and (max-height:700px){.nl-hero{height:34dvh}}
-@media (max-width:899px){.nl-hero{background-size:contain!important;background-position:center!important;background-color:#120e0c!important}}
-@media (min-width:900px){.nl-hero{background-size:min(100%,100dvh) auto!important;background-size:contain!important;background-position:center!important}}
-/* v190 · móvil: cabecera oscura con el logo (sin cuadro), formulario como hoja blanca que entra en pantalla */
-.nl-hero-in{display:none}
-@media (max-width:899px){
- html,body{background:#120e0c!important}
- .nl{background:#120e0c!important;grid-template-rows:auto 1fr!important;min-height:100dvh!important}
- .nl-hero{height:auto!important;min-height:0!important;border-radius:0!important;background:radial-gradient(120% 90% at 50% 38%,rgba(255,112,24,.34),rgba(255,112,24,0) 58%),radial-gradient(60% 50% at 20% 10%,rgba(255,160,90,.12),transparent 70%),#120e0c!important;padding:calc(26px + env(safe-area-inset-top)) 20px 46px!important;display:flex!important;justify-content:center}
- .nl-hero-in{display:flex;flex-direction:column;align-items:center;gap:6px;animation:nlLogo .6s cubic-bezier(.2,.8,.2,1) both}
- .nl-hero-in img{width:min(38vw,150px);height:auto;filter:drop-shadow(0 10px 24px rgba(255,112,24,.35))}
- .nl-hero-in b{font-size:30px;font-weight:900;letter-spacing:7px;color:#fff;margin-top:8px;padding-left:7px}
- .nl-hero-in small{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:800;letter-spacing:4px;color:#ffb27a}
- .nl-hero-in small::before,.nl-hero-in small::after{content:"";width:26px;height:2px;border-radius:2px;background:#ff7f1f}
- .nl-card{width:100%!important;max-width:none!important;box-sizing:border-box;background:#fff!important;border-radius:30px 30px 0 0!important;margin-top:-26px!important;padding:28px 24px calc(22px + env(safe-area-inset-bottom))!important;box-shadow:0 -10px 30px rgba(0,0,0,.25)!important;align-self:stretch!important;animation:nlSheet .5s cubic-bezier(.2,.8,.2,1) both}
- .nl-card h1{font-size:26px!important}
- .nl-card h1::after{font-size:14.5px}
- .nl-card form{margin-top:20px!important;gap:12px!important}
- .nl-field>span{margin-bottom:6px!important}
- .nl-field input,.nl-pass{height:52px!important}
- .nl-btn{margin-top:6px!important}
- .nl-foot{margin-top:18px!important;padding-top:14px!important}
-}
-@media (max-width:899px) and (max-height:740px){.nl-hero{padding:calc(14px + env(safe-area-inset-top)) 20px 40px!important}.nl-hero-in img{width:min(28vw,110px)}.nl-hero-in b{font-size:24px}}
-@keyframes nlSheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-@keyframes nlLogo{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
-@media (max-width:899px){.nl-field{margin:0!important}}
+[hidden]{display:none!important}
