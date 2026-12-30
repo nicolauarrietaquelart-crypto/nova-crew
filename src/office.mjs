@@ -50,7 +50,7 @@ const tariffCatalog = async db => {const custom=await rows(db,'tariffs');return 
 const UNIFORMS=['Uniformidad PW','Ropa negra','Ropa del cliente','Sin requisito'],EPIS=['Sin EPI','Chaleco','Guantes+Botas','Guantes+Botas+Chaleco','Guantes+Botas+Chaleco+Casco'];
 const yesNo=(v,d)=>v==null||v===''?d:(v===true||v==='true'||v==='1'||v==='yes');
 const EPI_DEFAULT='Guantes+Botas+Chaleco+Casco';
-const svcExtras=(b,old)=>({clientCatering:yesNo(b.clientCatering,!!old?.clientCatering),hasPause:yesNo(b.hasPause,!!old?.hasPause),uniform:UNIFORMS.includes(b.uniform)?b.uniform:(old?.uniform||'Uniformidad PW'),epi:EPIS.includes(b.epi)?b.epi:(old?.epi||EPI_DEFAULT)});
+const svcExtras=(b,old)=>({clientCatering:yesNo(b.clientCatering,!!old?.clientCatering),hasPause:yesNo(b.hasPause,!!old?.hasPause),uniform:UNIFORMS.includes(b.uniform)?b.uniform:(old?.uniform||'Uniformidad PW'),epi:EPIS.includes(b.epi)?b.epi:(old?.epi||EPI_DEFAULT),venueContactName:b.venueContactName==null?(old?.venueContactName||''):text(b.venueContactName,120),venueContactPhone:b.venueContactPhone==null?(old?.venueContactPhone||''):text(b.venueContactPhone,40)});
 const DIET_DEFAULT={workerRate:10,clientRate:16.5};
 const dietRatesFor=async(db,schedule)=>{const r=await db.get(key('dietRates',schedule||'Tarifa estándar 2026'));return {workerRate:Number(r?.workerRate??DIET_DEFAULT.workerRate),clientRate:Number(r?.clientRate??DIET_DEFAULT.clientRate)};};
 const dietPay=a=>a.noShow?0:Number(a.dietCount||0)*Number(a.dietWorkerRate??DIET_DEFAULT.workerRate);
@@ -337,7 +337,8 @@ async function allCourses(db){const list=await rows(db,'courses');return list.so
 async function view(db,actor){
  const serviceScope=await scope(db,actor);const allServices=await rows(db,'services');
  const clientNames=actor.role==='manager'?null:new Map((await rows(db,'clients')).map(c=>[c.id,c.name]));
- const services=allServices.filter(s=>!serviceScope||serviceScope.has(s.id)).map(s=>{if(actor.role==='manager')return s;const {clientId,notes,...safe}=s;return {...safe,clientName:clientNames.get(clientId)||''};});
+ /* v244 · el contacto del recinto solo lo ven la oficina y quien coordina el servicio (coordinador / Crew Head) */
+ const services=[];for(const s of allServices.filter(s=>!serviceScope||serviceScope.has(s.id))){if(actor.role==='manager'){services.push(s);continue;}const {clientId,notes,venueContactName,venueContactPhone,...safe}=s;const showVc=(venueContactName||venueContactPhone)&&actor.role==='worker'&&await coordinatesService(db,actor,s.id);services.push({...safe,clientName:clientNames.get(clientId)||'',...(showVc?{venueContactName:venueContactName||'',venueContactPhone:venueContactPhone||''}:{})});}
  let assignments=(await rows(db,'assignments')).filter(a=>(!serviceScope||serviceScope.has(a.serviceId))&&(actor.role==='manager'||a.workerId===actor.workerId));
  const workerIds=new Set(assignments.map(a=>a.workerId));
  const workers=(await rows(db,'workers')).filter(w=>actor.role==='manager'||w.id===actor.workerId).map(w=>actor.role==='manager'?w:{id:w.id,name:w.name,phone:w.phone,email:w.email,specialty:w.specialty,contractType:w.contractType||'eventual',revision:w.revision});

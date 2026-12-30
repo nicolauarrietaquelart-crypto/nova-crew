@@ -236,3 +236,10 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .pp-note{border:1.5px solid #1d2a44;padding:2mm 3mm;font-weight:700;line-height:1.4}
 .pp-legal{font-size:6.5pt;margin-top:6mm;color:#333;line-height:1.35}
 .pp-foot{display:flex;justify-content:space-between;margin-top:8mm;font-style:italic;font-weight:700;color:#2a4170}
+/* v244 · referencia del servicio y contacto del recinto */
+.svc-ref{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;color:#c2410c;background:#fff1e6;border-radius:6px;padding:1px 7px;margin-bottom:3px;width:max-content}
+.cc-venue{margin:4px 0 0;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cc-venue span{color:var(--muted,#6b7280)}
+.cc-venue a{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#c2410c;text-decoration:none}
+.cc-venue a svg{width:14px;height:14px}
+.sd-venue{margin-top:14px}

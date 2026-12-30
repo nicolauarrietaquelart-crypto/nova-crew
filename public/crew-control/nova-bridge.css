@@ -47,3 +47,7 @@ header{position:relative}
 /* v235 · volver al área de empleado: solo una flecha */
 header .nova-back,.nova-hdr .nova-back{width:40px!important;height:40px!important;padding:0!important;justify-content:center!important;border-radius:12px!important;gap:0!important}
 header .nova-back span{display:none!important}
+/* v244 · contacto del recinto */
+.nova-venue{margin:6px 0 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 10px}
+.nova-venue span{color:#9a3412;font-weight:600}
+.nova-venue a{font-weight:700;color:#c2410c;text-decoration:none}

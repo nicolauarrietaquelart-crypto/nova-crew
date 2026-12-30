@@ -757,3 +757,13 @@ test('v234 · asignar un equipo de una vez (assignments-batch)',async()=>{
  assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.saved.length,1);assert.equal(r.body.errors.length,1);
  const r2=await f.call('assignments-batch',{records:[]},f.c);assert.notEqual(r2.status,200,'solo la oficina');
 });
+
+test('v244 · el contacto del recinto solo lo ve el coordinador y la oficina',async()=>{
+ const f=await setup();
+ const svc=await f.save('services',{...f.svc,venueContactName:'Marta Recinto',venueContactPhone:'600 111 222'});
+ assert.equal(svc.venueContactName,'Marta Recinto');assert.ok(svc.ref,'el servicio tiene número de referencia');
+ const sc=(await f.call('state',null,f.c)).body.services.find(s=>s.id===svc.id);
+ assert.equal(sc.venueContactName,'Marta Recinto');assert.equal(sc.venueContactPhone,'600 111 222');assert.match(sc.ref,/^\d+\/\d{4}$/);
+ const sh=(await f.call('state',null,f.h)).body.services.find(s=>s.id===svc.id);
+ assert.equal(sh.venueContactName,undefined);assert.equal(sh.venueContactPhone,undefined);assert.equal(sh.ref,sc.ref);
+});

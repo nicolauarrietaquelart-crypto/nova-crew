@@ -50,6 +50,9 @@ async function openDay(day){
   input.value=code;
   await window.openExistingService();
   for(const id of ['serviceName','serviceDate','venue']){const el=document.getElementById(id);if(el){el.readOnly=true;el.title='Se gestiona en NOVA';}}
+  /* v244 · contacto del recinto para el Crew Head */
+  document.querySelector('.nova-venue')?.remove();const sv=services[day.serviceId]||{},vEl=document.getElementById('venue');
+  if(vEl&&(sv.venueContactName||sv.venueContactPhone)){const d=document.createElement('div');d.className='nova-venue';const ph=String(sv.venueContactPhone||'');d.innerHTML='<span>Contacto recinto</span> <b>'+esc(sv.venueContactName||'')+'</b>'+(ph?' <a href="tel:'+esc(ph.replace(/[^+\d]/g,''))+'">Llamar · '+esc(ph)+'</a>':'');(vEl.closest('label,.field,.form-group')||vEl).insertAdjacentElement('afterend',d);}
  }catch(e){status(e.message,true);}
 }
 async function init(){
