@@ -243,3 +243,9 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .cc-venue a{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#c2410c;text-decoration:none}
 .cc-venue a svg{width:14px;height:14px}
 .sd-venue{margin-top:14px}
+/* v245 · el buscador de sitios no se corta: el panel deja salir la lista y «Crear nuevo sitio» va primero */
+#content .panel:has(.place-results),#content .sf-step:has(.place-results),#content .form-grid:has(.place-results),dialog:has(.place-results) .modal-body{overflow:visible!important}
+#content .panel:has(.place-results),#content .sf-step:has(.place-results){position:relative;z-index:30}
+.place-results{max-height:min(360px,55vh)!important;overflow:auto!important}
+.place-results .place-new{position:sticky;top:0;z-index:1;background:#fff7ed!important;color:#c2410c!important;font-weight:700;border-bottom:1px solid #fed7aa!important;display:flex;align-items:center;gap:8px}
+.place-results .place-new svg{width:16px;height:16px;flex:none}
