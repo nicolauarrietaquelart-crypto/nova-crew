@@ -208,3 +208,31 @@ body,button,input,select,textarea,table,.btn{font-family:"Figtree","Plus Jakarta
 .ccm-now{display:flex!important;gap:10px;align-items:center;flex-wrap:nowrap}
 .ccm-now input[name=actualPause]{flex:0 0 120px!important;width:120px!important}
 .ccm-now button{flex:0 0 auto;height:44px;padding:0 14px;border-radius:12px;border:0;background:#F1F1EE;font-weight:700;font-size:14px;white-space:nowrap}
+/* v243 · vista previa del cierre provisional */
+.cdr-preview{max-height:60vh;overflow:auto;border-radius:16px;background:#F5F5F2;padding:12px;margin:10px 0}
+.cdr-preview .doc{box-shadow:none!important;margin:0 auto}
+
+/* v243 · PDF de liquidación (formato Penny Wise) */
+#print-area{display:none}
+@media print{
+ body.print-pp>*:not(#print-area){display:none!important}
+ body.print-pp #print-area{display:block!important}
+ html,body.print-pp{background:#fff!important}
+ @page{size:A4 landscape;margin:10mm}
+}
+.pp{font-family:Arial,Helvetica,sans-serif!important;color:#1d2a44;font-size:8.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pp *{font-family:Arial,Helvetica,sans-serif!important}
+.pp-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8mm}
+.pp-head h1{margin:0 0 3mm;font-size:14pt;color:#2a4170}.pp-head h2{margin:0 0 4mm;font-size:13pt;color:#2a4170}
+.pp-head dl{display:grid;grid-template-columns:auto auto;gap:1mm 4mm;margin:0;font-size:8.5pt}.pp-head dt{color:#55607a}.pp-head dd{margin:0;font-weight:700}
+.pp-head address{font-style:normal;text-align:right;font-family:Georgia,serif!important;font-size:8pt;line-height:1.35}
+.pp-t{width:100%;border-collapse:collapse;font-size:7.6pt}
+.pp-t th{border:1px solid #2a4170;border-width:1.5px 0;color:#2a4170;padding:2px 3px;text-align:left;font-weight:700;vertical-align:bottom}
+.pp-t td{border:1px solid #9aa3b8;padding:1.5px 3px;white-space:nowrap}
+.pp-t .pp-cut{max-width:26mm;overflow:hidden;text-overflow:ellipsis}
+.pp-t .c{text-align:center}.pp-t .r{text-align:right}.pp-t .b{font-weight:700}
+.pp-t tfoot td{font-weight:700;color:#2a4170;border-top:1.5px solid #2a4170}
+.pp-legend{font-weight:700;margin:4mm 0 3mm}
+.pp-note{border:1.5px solid #1d2a44;padding:2mm 3mm;font-weight:700;line-height:1.4}
+.pp-legal{font-size:6.5pt;margin-top:6mm;color:#333;line-height:1.35}
+.pp-foot{display:flex;justify-content:space-between;margin-top:8mm;font-style:italic;font-weight:700;color:#2a4170}

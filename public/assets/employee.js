@@ -274,6 +274,32 @@ function availabilityPage(){
 }
 let availHabitOpen=null;
 /* v135 · Liquidación como en la plataforma anterior: una fila por servicio con salario, coordinación, dietas, suplidos, otros, km y bruto por separado. */
+/* v243 · PDF de liquidación con el formato de Penny Wise: tabla apaisada línea a línea, estado L/R, totales y notas */
+function payrollPaper(month){
+ const all=myAssignments().filter(a=>a.status!=='rejected'&&a.date.startsWith(month)).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+ const w=(state.workers||[]).find(x=>x.id===state.user.workerId)||{},CT={indefinite:'Indefinido',fixed_discontinuous:'Fijo discontinuo',eventual:'Temporal',temporary:'Temporal'};
+ const n2=v=>Number(v||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const hh=v=>{const m=Math.round(Number(v||0)*60);return String(Math.floor(m/60)).padStart(2,'0')+','+String(m%60).padStart(2,'0');};
+ const sched=a=>(a.workerSchedule||[]).length?a.workerSchedule:[{start:a.start,end:a.end,pause:a.pause,hours:a.paidHours??a.hours}];
+ const pz=x=>{const v=Number(x.pause||0);return v>20?v/60:v;};
+ const tot={sal:0,coord:0,diet:0,sup:0,otros:0,km:0,gross:0};
+ const rows=all.flatMap(a=>{const sv=service(a.serviceId)||{},closed=a.payStatus==='confirmed',sc=sched(a);
+  const diet=Number(a.dietPayAmount||0),coord=Number(a.coordPlus||0),otros=Number(a.regularization||0),km=Number(a.kmPay||0),sup=Number(a.expensesPay||0),gross=Number(a.grossPay||0),sal=Math.round((gross-diet-coord-otros-km-sup)*100)/100;
+  if(closed){tot.sal+=sal;tot.coord+=coord;tot.diet+=diet;tot.sup+=sup;tot.otros+=otros;tot.km+=km;tot.gross+=gross;}
+  const dt=new Date(a.date+'T12:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'2-digit'});
+  return sc.map((x,i)=>{const first=i===0;const hrs=Number(x.hours??0)||(sc.length===1?Number(a.paidHours??a.hours??0):0);
+   return '<tr><td>'+dt+'</td><td>'+esc(sv.ref||'')+'</td><td class="pp-cut">'+esc(sv.clientName||'')+'</td><td class="pp-cut">'+esc(sv.name||'')+'</td><td class="c">'+(closed?'R':'L')+'</td><td>'+esc(a.role||'')+'</td>'+
+   (closed?'<td class="c">'+esc(x.start||'')+'</td><td class="c">'+esc(x.end||'')+'</td><td class="c">'+hh(hrs)+'</td><td class="c">'+hh(pz(x))+'</td>'+(first?'<td class="r">'+n2(sal)+'</td><td class="r">'+n2(coord)+'</td><td class="r">'+n2(diet)+'</td><td class="r">'+n2(sup)+'</td><td class="r">'+n2(otros)+'</td><td class="r">'+n2(km)+'</td><td class="r b">'+n2(gross)+'</td>':'<td></td><td></td><td></td><td></td><td></td><td></td><td></td>'):'<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>')+'</tr>';});}).join('');
+ const s=state.company||{};
+ return '<article class="pp"><header class="pp-head"><div><h1>Liquidación empleado: '+esc(state.user.name)+'</h1><h2>Periodo: '+esc((m=>m.charAt(0).toUpperCase()+m.slice(1))(monthLabel(month)))+'</h2><dl><dt>Contrato:</dt><dd>'+esc(CT[w.contractType]||w.contractType||'—')+'</dd>'+(w.code?'<dt>Matrícula:</dt><dd>'+esc(w.code)+'</dd>':'')+'<dt>Plantilla:</dt><dd>BCN</dd></dl></div>'+
+ '<address>Zamora, 45-47, 3º 4ª<br>08005 BARCELONA<br>Tel. 93 207 00 53<br>infobarcelona@grupopennywise.com<br>www.grupopennywise.com</address></header>'+
+ '<table class="pp-t"><thead><tr><th>Fecha</th><th>Servicio</th><th>Cliente</th><th>Referencia</th><th>Estado*</th><th>Categoría</th><th>Inicio</th><th>Fin</th><th>Horas trabajadas</th><th>Horas parada</th><th class="r">Salario</th><th class="r">Coordin.</th><th class="r">Dietas</th><th class="r">Suplidos</th><th class="r">Otros</th><th class="r">Km</th><th class="r">Bruto</th></tr></thead><tbody>'+(rows||'<tr><td colspan="17" class="c">Sin servicios en este periodo</td></tr>')+'</tbody>'+
+ '<tfoot><tr><td colspan="10" class="r">Total '+esc(state.user.name)+'</td><td class="r">'+n2(tot.sal)+'</td><td class="r">'+n2(tot.coord)+'</td><td class="r">'+n2(tot.diet)+'</td><td class="r">'+n2(tot.sup)+'</td><td class="r">'+n2(tot.otros)+'</td><td class="r">'+n2(tot.km)+'</td><td class="r b">'+n2(tot.gross)+'</td></tr></tfoot></table>'+
+ '<p class="pp-legend">*Estado línea: L = Horario previsto. R = Horario cerrado</p>'+
+ '<div class="pp-note"><b>NOTA: Las cantidades expresadas en esta liquidación son en bruto.</b><br>El salario neto a percibir será el resultado de aplicar a este bruto las deducciones de la nómina, como las cotizaciones a la Seguridad Social y la retención por IRPF.</div>'+
+ '<p class="pp-legal"><b>PENNY WISE, S.L.</b> es el responsable del tratamiento de los datos, con domicilio en C/ Zamora, 45-47 3º 4ª - 08005 BARCELONA y email infobarcelona@grupopennywise.com. Sus datos serán tratados con la finalidad de mantener la relación laboral y comercial establecida, se conservarán mientras exista un interés mutuo y no se comunicarán a terceros salvo obligación legal. Puede ejercer los derechos de acceso, rectificación, portabilidad, supresión, limitación y oposición. Más información en www.grupopennywise.com/politica-de-privacidad/</p>'+
+ '<footer class="pp-foot"><span>'+new Date().toLocaleDateString('es-ES',{timeZone:TZ})+'</span><span>Página 1 de 1</span></footer></article>';
+}
 function settlementsPage(){
  const all=myAssignments().filter(a=>a.status!=='rejected').sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
  const months=[...new Set([today().slice(0,7),...all.map(a=>a.date.slice(0,7))])].sort().reverse(),current=selectedPayrollMonth||months[0];
@@ -1739,7 +1765,7 @@ document.addEventListener('click',async ev=>{
   const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+(action==='next-month'?1:-1),1);month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return render();
  }
  if(action==='wdoc-up')return uploadChecklistDoc(id);
- if(action==='print-payroll'){document.body.classList.add('print-liq');window.print();setTimeout(()=>document.body.classList.remove('print-liq'),500);return;}
+ if(action==='print-payroll'){let pa=document.getElementById('print-area');if(!pa){pa=document.createElement('div');pa.id='print-area';document.body.appendChild(pa);}pa.innerHTML=payrollPaper(selectedPayrollMonth);document.body.classList.add('print-pp');window.print();setTimeout(()=>document.body.classList.remove('print-pp'),800);return;}
  if(action==='password')return passwordModal();
 });
 $('#login-form').onsubmit=async e=>{
