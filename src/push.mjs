@@ -72,8 +72,15 @@ export async function removeSubscription(storage, user, endpoint) {
    desde la alarma del Durable Object: 1, 3, 10 y 30 min. Así no se pierden avisos con la app cerrada. */
 export const RETRY_DELAYS = [60000, 180000, 600000, 1800000];
 const retryKey = id => 'office/pushRetry/' + id;
+
+/* v248 · avisos sin emojis: el emoji inicial se convierte en un tipo de icono (lo dibuja la app con vectores) */
+const EMO_RE = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}]/gu;
+const EMO_KIND = [['doc', /[🧾📄📝📃💶💰💳📑]/u], ['sun', /[🌅☀🌞📊📈]/u], ['check', /[✅✔☑🏁]/u], ['pin', /[📍🗺]/u], ['clock', /[⏰⏱⏳⌛🕐]/u], ['alert', /[⚠🚨❗❌⛔🆘]/u], ['msg', /[💬✉📩📨📬]/u], ['cal', /[📅🗓📆]/u], ['people', /[👥👷🧑👤🙋]/u], ['star', /[⭐🌟]/u], ['spark', /[✨🤖]/u]];
+export function noEmoji(t) { return String(t ?? '').replace(EMO_RE, '').replace(/\s{2,}/g, ' ').replace(/^\s*[·:\-]\s*/, '').trim(); }
+export function emojiKind(t) { const s = String(t || ''); for (const [k, re] of EMO_KIND) if (re.test(s)) return k; return ''; }
 export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch, only = null) {
   if (!notes?.length) return { sent: 0 };
+  for (const n of notes) { if (!n.kind) n.kind = emojiKind(n.title); n.title = noEmoji(n.title); n.body = noEmoji(n.body); }
   let keys; try { keys = await vapidKeys(storage, env); } catch { return { sent: 0 }; }
   let sent = 0, retries = 0; const jobs = [], log = [];
   /* v120 · bandeja de avisos por persona (4 días): si el móvil estaba apagado o sin cobertura, Apple/Google solo
@@ -83,7 +90,7 @@ export async function deliver(storage, env, notes, fetchImpl = globalThis.fetch,
     try {
       const k = 'office/pushInbox/' + userId, cut = Date.now() - 4 * 86400000;
       const box = ((await storage.get(k)) || []).filter(x => x.at > cut);
-      for (const n of notes) if ((n.userIds || []).includes(userId)) box.push({ id: n.id, at: Date.now(), title: n.title, body: n.body, url: n.url || '/', tag: n.tag || '' });
+      for (const n of notes) if ((n.userIds || []).includes(userId)) box.push({ id: n.id, at: Date.now(), title: n.title, body: n.body, kind: n.kind || '', url: n.url || '/', tag: n.tag || '' });
       await storage.put(k, box.slice(-40));
     } catch {}
   }
